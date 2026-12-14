@@ -9,6 +9,7 @@ final class Account: ObservableObject {
     @Published var host: String = UserDefaults.standard.string(forKey: "zlib.host") ?? "—"
     @Published var quota: (today: Int, limit: Int)?
     @Published var busy = false
+    @Published var customServer: String = UserDefaults.standard.string(forKey: "zlib.custom") ?? ""
     @Published var filters: SearchFilters = {
         if let d = UserDefaults.standard.data(forKey: "filters"), let f = try? JSONDecoder().decode(SearchFilters.self, from: d) { return f }
         return SearchFilters()
@@ -44,6 +45,14 @@ final class Account: ObservableObject {
     func refreshQuota() async {
         guard signedIn else { return }
         quota = try? await api.profile() ?? nil
+    }
+
+    /// Uses the address the user typed (empty goes back to automatic). Returns false when it isn't a valid address.
+    func applyCustomServer(_ text: String) -> Bool {
+        guard api.setCustomServer(text) else { return false }
+        customServer = UserDefaults.standard.string(forKey: "zlib.custom") ?? ""
+        host = api.base?.host ?? UserDefaults.standard.string(forKey: "zlib.host") ?? "—"
+        return true
     }
 
     func findFastestServer() async {

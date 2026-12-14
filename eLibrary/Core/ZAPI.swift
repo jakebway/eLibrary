@@ -78,8 +78,45 @@ final class ZAPI {
         return out
     }
 
+    /// The server address the user typed in Settings, if any. When set it is the only server used.
+    static var customOrigin: URL? {
+        guard let s = UserDefaults.standard.string(forKey: "zlib.custom"), !s.isEmpty else { return nil }
+        return normalize(s)
+    }
+
+    /// Accepts "z-lib.fo", "https://z-lib.fo/" or "http://host:8080/anything" and returns just scheme://host[:port].
+    static func normalize(_ input: String) -> URL? {
+        var t = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.isEmpty { return nil }
+        if !t.contains("://") { t = "https://" + t }
+        guard let u = URL(string: t), let host = u.host, host.contains("."), let scheme = u.scheme?.lowercased(),
+              scheme == "https" || scheme == "http" else { return nil }
+        var c = URLComponents()
+        c.scheme = scheme; c.host = host.lowercased(); c.port = u.port
+        return c.url
+    }
+
+    /// Switches to a custom server, or back to automatic mirror finding when `input` is empty. False if it isn't a valid address.
+    @discardableResult
+    func setCustomServer(_ input: String) -> Bool {
+        let t = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.isEmpty {
+            UserDefaults.standard.removeObject(forKey: "zlib.custom")
+        } else {
+            guard let u = Self.normalize(t) else { return false }
+            UserDefaults.standard.set(u.absoluteString, forKey: "zlib.custom")
+        }
+        base = nil
+        if let c = Self.customOrigin { base = c; onBaseChange?(c) }
+        return true
+    }
+
     /// Finds a working mirror. `force` ignores the current one (it just failed).
     func connect(force: Bool = false) async throws {
+        if let c = Self.customOrigin {
+            if base != c { base = c; onBaseChange?(c) }
+            return
+        }
         if !force, base != nil { return }
         let bad = force ? base?.host : nil
         let hosts = candidateHosts(excluding: bad)

@@ -6,6 +6,8 @@ struct SettingsView: View {
     @State private var showSignIn = false
     @State private var showFilters = false
     @State private var prefs = ReaderPrefs.load()
+    @State private var serverText = ""
+    @State private var serverError = false
 
     var body: some View {
         ScrollView {
@@ -29,11 +31,28 @@ struct SettingsView: View {
                 }
 
                 card("Server") {
-                    row("Current", account.host)
-                    Button { Task { await account.findFastestServer() } } label: {
-                        HStack { if account.busy { ProgressView().tint(Theme.accent) }; Text(account.busy ? "Looking…" : "Find fastest server") }
-                    }.buttonStyle(SecondaryButtonStyle())
-                    Text("Z-Library moves between addresses often. eLibrary tries them automatically if one stops working.")
+                    row("Current", account.customServer.isEmpty ? account.host : "\(account.host) (yours)")
+                    TextField("Your own address, e.g. z-lib.fo", text: $serverText)
+                        .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .submitLabel(.done).onSubmit { saveServer() }
+                        .padding(.horizontal, 16).frame(height: 50)
+                        .background(Theme.cardHi, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    if serverError { Text("That doesn't look like a web address.").font(.caption).foregroundStyle(Theme.danger) }
+                    HStack(spacing: 10) {
+                        Button("Use this address") { saveServer() }.buttonStyle(PrimaryButtonStyle())
+                            .disabled(serverText.trimmingCharacters(in: .whitespaces).isEmpty)
+                        if !account.customServer.isEmpty {
+                            Button("Back to automatic") { serverText = ""; saveServer() }.buttonStyle(SecondaryButtonStyle())
+                        }
+                    }
+                    if account.customServer.isEmpty {
+                        Button { Task { await account.findFastestServer() } } label: {
+                            HStack { if account.busy { ProgressView().tint(Theme.accent) }; Text(account.busy ? "Looking…" : "Find fastest server") }
+                        }.buttonStyle(SecondaryButtonStyle())
+                    }
+                    Text(account.customServer.isEmpty
+                         ? "Z-Library moves between addresses often. eLibrary tries them automatically if one stops working."
+                         : "Only your address is used. If it stops working, change it here or go back to automatic.")
                         .font(.caption).foregroundStyle(Theme.text3)
                 }
 
@@ -83,7 +102,12 @@ struct SettingsView: View {
         .scrollIndicators(.hidden)
         .sheet(isPresented: $showSignIn) { SignInView().presentationDetents([.medium, .large]).presentationBackground(Theme.bg) }
         .sheet(isPresented: $showFilters) { FiltersView().presentationDetents([.large]).presentationBackground(Theme.bg) }
-        .task { await account.refreshQuota() }
+        .task { await account.refreshQuota(); serverText = account.customServer }
+    }
+
+    private func saveServer() {
+        serverError = !account.applyCustomServer(serverText)
+        if !serverError { serverText = account.customServer; UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
     }
 
     private func card<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
