@@ -1,209 +1,153 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct LibraryView: View {
-    var open: (LocalBook) -> Void
-    @EnvironmentObject var app: AppState
-    @EnvironmentObject var library: Library
-    @State private var shelf: Shelf = .all
-    @State private var sort: Sort = .recent
-    @State private var query = ""
-    @State private var confirmDelete: LocalBook?
+    @EnvironmentObject var library: LibraryStore
+    let openBook: (LocalBook) -> Void
+    let goDiscover: () -> Void
 
-    enum Shelf: String, CaseIterable { case all = "All", reading = "Reading", unread = "Unread", finished = "Finished" }
-    enum Sort: String, CaseIterable { case recent = "Recently read", added = "Recently added", title = "Title", author = "Author" }
+    enum Filter: String, CaseIterable { case all = "All", reading = "Reading", finished = "Finished" }
+    @State private var filter: Filter = .all
+    @State private var toDelete: LocalBook?
+    @State private var shareItem: URL?
+    @State private var notReadable: LocalBook?
 
     private var shown: [LocalBook] {
-        var list = library.books
-        switch shelf {
-        case .all: break
-        case .reading: list = list.filter { $0.progress > 0 && !$0.finished }
-        case .unread: list = list.filter { $0.progress == 0 && !$0.finished }
-        case .finished: list = list.filter(\.finished)
+        switch filter {
+        case .all: return library.books
+        case .reading: return library.books.filter(\.started)
+        case .finished: return library.books.filter(\.finished)
         }
-        let q = query.trimmingCharacters(in: .whitespaces)
-        if !q.isEmpty { list = list.filter { $0.title.localizedCaseInsensitiveContains(q) || $0.author.localizedCaseInsensitiveContains(q) } }
-        switch sort {
-        case .recent: list.sort { ($0.lastOpened ?? $0.added) > ($1.lastOpened ?? $1.added) }
-        case .added: list.sort { $0.added > $1.added }
-        case .title: list.sort { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
-        case .author: list.sort { $0.author.localizedCaseInsensitiveCompare($1.author) == .orderedAscending }
-        }
-        return list
+    }
+
+    private var current: LocalBook? {
+        library.books.filter { $0.started && $0.readable }.max { ($0.lastOpened ?? .distantPast) < ($1.lastOpened ?? .distantPast) }
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                ScreenHeader(title: "Library", subtitle: library.books.isEmpty ? nil : "\(library.books.count) book\(library.books.count == 1 ? "" : "s")") {
+                PageHeader(title: "Library") {
                     Menu {
-                        Picker("Sort", selection: $sort) { ForEach(Sort.allCases, id: \.self) { Text($0.rawValue) } }
+                        Button { addFromFiles() } label: { Label("Add from Files", systemImage: "folder") }
+                        Button { goDiscover() } label: { Label("Find books online", systemImage: "magnifyingglass") }
                     } label: {
-                        Image(systemName: "arrow.up.arrow.down").font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(.white).frame(width: 44, height: 44).modifier(GlassCircle())
+                        Image(systemName: "plus").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
+                            .frame(width: 38, height: 38).glass(Circle(), interactive: true)
                     }
-                    GlassIconButton("plus") { importFiles() }
+                    if library.importing > 0 { ProgressView().tint(Theme.accent) }
                 }
 
                 if library.books.isEmpty {
-                    empty
+                    emptyState
                 } else {
-                    if let current = library.continueReading.first, shelf == .all, query.isEmpty {
-                        ContinueCard(book: current) { open(current) }
-                            .padding(.horizontal, 20)
-                    }
-                    controls
+                    if let c = current, filter == .all { continueCard(c) }
+                    chips
                     grid
                 }
             }
-            .padding(.bottom, 40)
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 110)
         }
         .scrollIndicators(.hidden)
-        .background(Theme.bg)
-        .confirmationDialog("Delete this book?", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
-                            titleVisibility: .visible, presenting: confirmDelete) { b in
-            Button("Delete \u{201C}\(b.title)\u{201D}", role: .destructive) { withAnimation { library.remove(b) } }
-        } message: { _ in Text("The file is removed from this iPhone.") }
+        .confirmationDialog("Delete this book?", isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }), titleVisibility: .visible) {
+            Button("Delete from device", role: .destructive) { if let b = toDelete { library.delete(b) }; toDelete = nil }
+        } message: { Text(toDelete?.title ?? "") }
+        .alert("Can't open this format", isPresented: Binding(get: { notReadable != nil }, set: { if !$0 { notReadable = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text("eLibrary reads EPUB and PDF. Search for the EPUB version of this book, or share the file to another reader.") }
+        .sheet(item: $shareItem) { url in ShareSheet(url: url) }
     }
 
-    private var controls: some View {
-        VStack(spacing: 12) {
-            if library.books.count > 6 {
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(Theme.text2)
-                    TextField("Search your books", text: $query).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    if !query.isEmpty {
-                        Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.text3) }
-                    }
-                }
-                .padding(.horizontal, 16).frame(height: 44)
-                .background(Theme.card, in: Capsule())
-                .padding(.horizontal, 20)
+    private func addFromFiles() {
+        FilePicker.present(types: [.epub, .pdf], multiple: true) { urls in
+            Task { await library.importFiles(urls) }
+        }
+    }
+
+    private func tap(_ b: LocalBook) { b.readable ? openBook(b) : (notReadable = b) }
+
+    private var emptyState: some View {
+        VStack(spacing: 22) {
+            Spacer(minLength: 60)
+            EmptyState(icon: "books.vertical", title: "Your shelf is empty",
+                       message: "Add EPUB or PDF files, or search Z-Library and download books straight to this shelf.")
+            VStack(spacing: 10) {
+                Button("Find books online", action: goDiscover).buttonStyle(PrimaryButtonStyle())
+                Button("Add from Files", action: addFromFiles).buttonStyle(SecondaryButtonStyle())
             }
-            ScrollView(.horizontal) {
-                HStack(spacing: 8) {
-                    ForEach(Shelf.allCases, id: \.self) { s in
-                        Button { withAnimation(.snappy) { shelf = s } } label: { Chip(text: s.rawValue, on: shelf == s) }
-                            .buttonStyle(.plain)
-                    }
+            .frame(maxWidth: 340)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func continueCard(_ b: LocalBook) -> some View {
+        Button { tap(b) } label: {
+            HStack(spacing: 16) {
+                LocalCover(book: b).frame(width: 84)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("CONTINUE READING").font(.caption2.weight(.heavy)).tracking(1.2).foregroundStyle(Theme.accent)
+                    Text(b.title).font(.headline).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.leading)
+                    if !b.author.isEmpty { Text(b.author).font(.subheadline).foregroundStyle(Theme.text2).lineLimit(1) }
+                    Spacer(minLength: 4)
+                    ProgressView(value: b.progress).tint(Theme.accent)
+                    Text("\(Int(b.progress * 100))% read").font(.caption).foregroundStyle(Theme.text3)
                 }
-                .padding(.horizontal, 20)
+                Spacer(minLength: 0)
             }
-            .scrollIndicators(.hidden)
+            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: 150, alignment: .leading)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(Theme.line, lineWidth: 0.5))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var chips: some View {
+        HStack(spacing: 8) {
+            ForEach(Filter.allCases, id: \.self) { f in
+                Button { withAnimation(.snappy) { filter = f } } label: { Chip(text: f.rawValue, selected: filter == f) }.buttonStyle(.plain)
+            }
         }
     }
 
     private var grid: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 104, maximum: 160), spacing: 16, alignment: .top)], spacing: 22) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 108, maximum: 170), spacing: 16, alignment: .top)], spacing: 22) {
             ForEach(shown) { b in
-                Button { open(b) } label: { BookTile(book: b) }
-                    .buttonStyle(PressScale())
-                    .contextMenu {
-                        Button { open(b) } label: { Label(b.isReadable ? "Read" : "Open in…", systemImage: b.isReadable ? "book" : "square.and.arrow.up") }
-                        if b.finished {
-                            Button { library.update(b.id) { $0.finished = false } } label: { Label("Mark as unread", systemImage: "arrow.uturn.backward") }
-                        } else {
-                            Button { library.update(b.id) { $0.finished = true; $0.progress = 1 } } label: { Label("Mark as finished", systemImage: "checkmark.circle") }
-                        }
-                        Button { Share.file(b.fileURL) } label: { Label("Share file", systemImage: "square.and.arrow.up") }
-                        Divider()
-                        Button(role: .destructive) { confirmDelete = b } label: { Label("Delete", systemImage: "trash") }
-                    }
-            }
-        }
-        .padding(.horizontal, 20)
-        .animation(.snappy, value: shown.map(\.id))
-    }
-
-    private var empty: some View {
-        VStack(spacing: 18) {
-            Image(systemName: "books.vertical")
-                .font(.system(size: 54, weight: .light))
-                .foregroundStyle(Theme.accent)
-                .padding(.top, 60)
-            Text("Your shelves are empty").font(.title2.weight(.semibold))
-            Text("Find something in Discover, or add EPUB, PDF and TXT files from the Files app.")
-                .font(.subheadline).foregroundStyle(Theme.text2).multilineTextAlignment(.center)
-            VStack(spacing: 10) {
-                Button { app.tab = .discover } label: { Label("Discover books", systemImage: "sparkle.magnifyingglass") }
-                    .buttonStyle(PrimaryButtonStyle())
-                Button { importFiles() } label: { Label("Add from Files", systemImage: "folder") }
-                    .buttonStyle(SecondaryButtonStyle())
-            }
-            .padding(.top, 8)
-        }
-        .padding(.horizontal, 32)
-        .frame(maxWidth: 460)
-        .frame(maxWidth: .infinity)
-    }
-
-    private func importFiles() {
-        FilePicker.present(types: FilePicker.bookTypes, multiple: true) { urls in
-            Library.shared.importFiles(urls)
-        }
-    }
-}
-
-struct PressScale: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.spring(duration: 0.25), value: configuration.isPressed)
-    }
-}
-
-struct BookTile: View {
-    var book: LocalBook
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            CoverView(title: book.title, author: book.author, local: book.hasCover ? book.coverURL : nil, remote: book.coverRemote)
-                .overlay(alignment: .topTrailing) {
-                    if !book.isReadable {
-                        Text(book.format.uppercased()).font(.system(size: 9, weight: .bold)).padding(.horizontal, 6).padding(.vertical, 3)
-                            .background(.black.opacity(0.7), in: Capsule()).padding(6)
+                Button { tap(b) } label: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        LocalCover(book: b)
+                            .overlay(alignment: .bottom) {
+                                if b.started { ProgressView(value: b.progress).tint(Theme.accent).padding(8) }
+                            }
+                            .overlay(alignment: .topTrailing) {
+                                if b.finished { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent).padding(6).shadow(radius: 3) }
+                                else if !b.readable { Text(b.format.uppercased()).font(.system(size: 9, weight: .heavy)).padding(.horizontal, 5).padding(.vertical, 2).background(.black.opacity(0.7), in: Capsule()).padding(6) }
+                            }
+                        Text(b.title).font(.footnote.weight(.semibold)).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.leading)
+                        if !b.author.isEmpty { Text(b.author).font(.caption).foregroundStyle(Theme.text3).lineLimit(1) }
                     }
                 }
-            Text(book.title).font(.footnote.weight(.semibold)).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.leading)
-            HStack(spacing: 6) {
-                if book.progress > 0 && !book.finished {
-                    ProgressBar(value: book.progress).frame(maxWidth: 60)
+                .buttonStyle(.plain)
+                .contextMenu {
+                    Button { tap(b) } label: { Label("Open", systemImage: "book") }
+                    Button { library.setFinished(b.id, !b.finished) } label: {
+                        Label(b.finished ? "Mark as unread" : "Mark as finished", systemImage: b.finished ? "arrow.uturn.backward" : "checkmark.circle")
+                    }
+                    Button { shareItem = library.fileURL(for: b) } label: { Label("Share file", systemImage: "square.and.arrow.up") }
+                    Divider()
+                    Button(role: .destructive) { toDelete = b } label: { Label("Delete", systemImage: "trash") }
                 }
-                Text(book.progress > 0 || book.finished ? book.percentText : book.author)
-                    .font(.caption2).foregroundStyle(book.finished ? Theme.accent : Theme.text2).lineLimit(1)
             }
         }
     }
 }
 
-/// The big "pick up where you left off" card at the top of the library.
-struct ContinueCard: View {
-    var book: LocalBook
-    var action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 16) {
-                CoverView(title: book.title, author: book.author, local: book.hasCover ? book.coverURL : nil, remote: book.coverRemote, radius: 8)
-                    .frame(width: 78)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("CONTINUE READING").font(.caption2.weight(.bold)).kerning(1.2).foregroundStyle(Theme.accent)
-                    Text(book.title).font(.system(.headline, design: .serif)).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.leading)
-                    Text(book.author).font(.caption).foregroundStyle(Theme.text2).lineLimit(1)
-                    Spacer(minLength: 2)
-                    HStack(spacing: 8) {
-                        ProgressBar(value: book.progress)
-                        Text(book.percentText).font(.caption.monospacedDigit()).foregroundStyle(Theme.text2)
-                    }
-                }
-                Image(systemName: "play.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(.black)
-                    .frame(width: 40, height: 40).background(Theme.accent, in: Circle())
-            }
-            .padding(14)
-            .frame(height: 145)
-            .background(
-                LinearGradient(colors: [Theme.cardHi, Theme.card], startPoint: .topLeading, endPoint: .bottomTrailing),
-                in: RoundedRectangle(cornerRadius: 24, style: .continuous)
-            )
-            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(Color.white.opacity(0.06)))
-        }
-        .buttonStyle(PressScale())
-    }
+extension URL: @retroactive Identifiable { public var id: String { absoluteString } }
+
+struct ShareSheet: UIViewControllerRepresentable {
+    let url: URL
+    func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: [url], applicationActivities: nil) }
+    func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
 }

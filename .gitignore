@@ -1,6 +1,7 @@
 build/
+build-ipa.log
 *.xcodeproj
 *.ipa
-build-ipa.log
 Payload/
 .DS_Store
+xcuserdata/

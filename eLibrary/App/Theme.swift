@@ -45,3 +45,43 @@ struct SecondaryButtonStyle: ButtonStyle {
             .background(Theme.cardHi.opacity(configuration.isPressed ? 0.7 : 1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
+
+// MARK: - Liquid Glass
+
+extension View {
+    /// iOS 26+/27 Liquid Glass, with a frosted-material fallback on older systems.
+    @ViewBuilder
+    func glass<S: Shape>(_ shape: S, tint: Color? = nil, interactive: Bool = false) -> some View {
+        if #available(iOS 26.0, *) {
+            let base: Glass = {
+                var g = Glass.regular
+                if let tint { g = g.tint(tint) }
+                if interactive { g = g.interactive() }
+                return g
+            }()
+            self.glassEffect(base, in: shape)
+        } else {
+            self.background(.ultraThinMaterial, in: shape)
+                .overlay(shape.stroke(Color.white.opacity(0.10), lineWidth: 0.5))
+        }
+    }
+}
+
+/// Round glass icon button, the building block of every header.
+struct GlassIconButton: View {
+    let icon: String
+    var tint: Color? = nil
+    var size: CGFloat = 44
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: size * 0.4, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: size, height: size)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .glass(Circle(), tint: tint, interactive: true)
+    }
+}

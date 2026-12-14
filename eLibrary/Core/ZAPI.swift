@@ -1,0 +1,289 @@
+import Foundation
+
+enum APIError: LocalizedError {
+    case noServer, blocked, badResponse, limit
+    case auth(String)
+    case message(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .noServer: return "Couldn't reach any Z-Library server. Check your connection and try again."
+        case .blocked: return "This server is showing a browser check. Try \"Find fastest server\" in Settings."
+        case .badResponse: return "The server sent something unexpected. Please try again."
+        case .limit: return "Daily download limit reached. Try again tomorrow or check your account."
+        case .auth(let m): return m
+        case .message(let m): return m
+        }
+    }
+}
+
+/// Stops a request from following a redirect to a different host, so a mirror move can be noticed and pinned.
+private final class RedirectGuard: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        let from = task.originalRequest?.url?.host
+        completionHandler(from == request.url?.host ? request : nil)
+    }
+}
+
+/// Talks to Z-Library's app API (the same one the KOReader plugin uses). Unofficial: it can change at any time.
+@MainActor
+final class ZAPI {
+    static let shared = ZAPI()
+
+    struct Resp { let data: Data; let status: Int; let url: URL; let headers: [AnyHashable: Any] }
+
+    static let seeds = [
+        "z-lib.fo", "z-lib.fm", "z-library.do", "z-lib.gd", "1lib.sk", "z-lib.gl", "z-lib.do", "z-lib.gs",
+        "library-oceania.sk", "library-latin.sk", "library-asia.sk", "lib-africa.sk",
+    ]
+    let pageSize = 30
+    static let userAgent = "eLibrary/1.0 (iPhone; +https://github.com/jakebway/elibrary)"
+
+    var base: URL?
+    var userID: String?
+    var userKey: String?
+    var onBaseChange: ((URL) -> Void)?
+
+    private let session: URLSession
+    private let redirectGuard = RedirectGuard()
+
+    private init() {
+        let cfg = URLSessionConfiguration.default
+        cfg.httpShouldSetCookies = false
+        cfg.httpCookieStorage = nil
+        cfg.timeoutIntervalForRequest = 30
+        cfg.waitsForConnectivity = false
+        session = URLSession(configuration: cfg, delegate: redirectGuard, delegateQueue: nil)
+    }
+
+    // MARK: - Servers
+
+    /// Every host worth trying, best guess first: the one that worked last, then what the server last told us, then built-ins.
+    private func candidateHosts(excluding bad: String?) -> [String] {
+        var out: [String] = []
+        func add(_ h: String) {
+            let host = h.trimmingCharacters(in: .whitespaces).lowercased()
+            if !host.isEmpty, host != bad, !out.contains(host) { out.append(host) }
+        }
+        if let h = UserDefaults.standard.string(forKey: "zlib.host") { add(h) }
+        (UserDefaults.standard.stringArray(forKey: "zlib.domains") ?? []).forEach(add)
+        Self.seeds.forEach(add)
+        if let url = Bundle.main.url(forResource: "domains", withExtension: "json"),
+           let data = try? Data(contentsOf: url),
+           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let list = obj["domains"] as? [[String: Any]] {
+            list.compactMap { $0["domain"] as? String }.forEach(add)
+        }
+        return out
+    }
+
+    /// Finds a working mirror. `force` ignores the current one (it just failed).
+    func connect(force: Bool = false) async throws {
+        if !force, base != nil { return }
+        let bad = force ? base?.host : nil
+        let hosts = candidateHosts(excluding: bad)
+        var index = 0
+        while index < hosts.count {
+            let batch = Array(hosts[index..<min(index + 8, hosts.count)])
+            index += 8
+            let found = await withTaskGroup(of: String?.self) { group -> String? in
+                for h in batch { group.addTask { await Self.probe(h) } }
+                for await r in group { if let r { group.cancelAll(); return r } }
+                return nil
+            }
+            if let host = found {
+                setBase(host: host)
+                Task { await self.refreshDomains() }
+                return
+            }
+        }
+        throw APIError.noServer
+    }
+
+    func setBase(host: String) {
+        guard let url = URL(string: "https://\(host)") else { return }
+        base = url
+        UserDefaults.standard.set(host, forKey: "zlib.host")
+        onBaseChange?(url)
+    }
+
+    nonisolated static func probe(_ host: String) async -> String? {
+        guard let url = URL(string: "https://\(host)/eapi/info/ok") else { return nil }
+        var req = URLRequest(url: url, timeoutInterval: 6)
+        req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        guard let (data, resp) = try? await URLSession.shared.data(for: req),
+              (resp as? HTTPURLResponse)?.statusCode == 200,
+              !looksLikeChallenge(data),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              J.isSuccess(obj) else { return nil }
+        return host
+    }
+
+    nonisolated static func looksLikeChallenge(_ data: Data) -> Bool {
+        let head = String(decoding: data.prefix(2048), as: UTF8.self)
+        let t = head.drop(while: { $0.isWhitespace })
+        if t.first == "{" || t.first == "[" || !head.contains("<") { return false }
+        return ["Verifying your browser", "DiamWall", "__cf_chl", "Just a moment", "Checking your browser", "/cdn-cgi/"].contains { head.contains($0) }
+    }
+
+    /// Keeps the mirror list fresh for next time.
+    private func refreshDomains() async {
+        guard let r = try? await send("/eapi/info/domains/singlelogin", authed: false, retried: true),
+              let obj = try? JSONSerialization.jsonObject(with: r.data) as? [String: Any],
+              let list = obj["domains"] as? [[String: Any]] else { return }
+        let hosts = list.compactMap { $0["domain"] as? String }
+        if hosts.count > 2 { UserDefaults.standard.set(hosts, forKey: "zlib.domains") }
+    }
+
+    // MARK: - Requests
+
+    static func formEncode(_ pairs: [(String, String)]) -> Data {
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "-._~")
+        let s = pairs.map { k, v in
+            let ek = k.addingPercentEncoding(withAllowedCharacters: allowed) ?? k
+            let ev = v.addingPercentEncoding(withAllowedCharacters: allowed) ?? v
+            return "\(ek)=\(ev)"
+        }.joined(separator: "&")
+        return Data(s.utf8)
+    }
+
+    var cookie: String? {
+        guard let id = userID, let key = userKey, !id.isEmpty, !key.isEmpty else { return nil }
+        return "remix_userid=\(id); remix_userkey=\(key)"
+    }
+
+    func send(_ path: String, method: String = "GET", form: [(String, String)]? = nil,
+              authed: Bool = true, retried: Bool = false) async throws -> Resp {
+        if base == nil { try await connect() }
+        guard let base, let url = URL(string: path, relativeTo: base)?.absoluteURL else { throw APIError.noServer }
+        var req = URLRequest(url: url)
+        req.httpMethod = method
+        req.timeoutInterval = 30
+        req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        req.setValue("application/json, text/javascript, */*; q=0.01", forHTTPHeaderField: "Accept")
+        if authed, let c = cookie { req.setValue(c, forHTTPHeaderField: "Cookie") }
+        if let form {
+            req.httpBody = Self.formEncode(form)
+            req.setValue("application/x-www-form-urlencoded; charset=UTF-8", forHTTPHeaderField: "Content-Type")
+            req.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
+            req.setValue(base.absoluteString, forHTTPHeaderField: "Origin")
+            req.setValue(base.absoluteString + "/", forHTTPHeaderField: "Referer")
+        }
+        let data: Data, http: HTTPURLResponse
+        do {
+            let (d, r) = try await session.data(for: req)
+            guard let h = r as? HTTPURLResponse else { throw APIError.badResponse }
+            data = d; http = h
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            if retried { throw (error as? APIError) ?? APIError.noServer }
+            try await connect(force: true)
+            return try await send(path, method: method, form: form, authed: authed, retried: true)
+        }
+        // Mirror moved to another host: pin it and repeat once.
+        if (301...308).contains(http.statusCode), !retried,
+           let loc = http.value(forHTTPHeaderField: "Location"),
+           let target = URL(string: loc, relativeTo: url)?.absoluteURL,
+           target.scheme == "https", let host = target.host, host != base.host {
+            setBase(host: host)
+            return try await send(path, method: method, form: form, authed: authed, retried: true)
+        }
+        if Self.looksLikeChallenge(data) {
+            if retried { throw APIError.blocked }
+            try await connect(force: true)
+            return try await send(path, method: method, form: form, authed: authed, retried: true)
+        }
+        return Resp(data: data, status: http.statusCode, url: url, headers: http.allHeaderFields)
+    }
+
+    private func object(_ r: Resp) throws -> [String: Any] {
+        guard let d = try? JSONSerialization.jsonObject(with: r.data) as? [String: Any] else { throw APIError.badResponse }
+        return d
+    }
+
+    /// Throws the server's own message when the call was refused.
+    private func checked(_ d: [String: Any]) throws -> [String: Any] {
+        if J.isSuccess(d) { return d }
+        let msg = (d["error"] as? String) ?? (d["message"] as? String)
+            ?? ((d["error"] as? [String: Any])?["message"] as? String)
+        if msg == "Access denied" { throw APIError.auth("Sign in to search and download.") }
+        if let msg { throw APIError.message(msg) }
+        throw APIError.badResponse
+    }
+
+    // MARK: - Account
+
+    func login(email: String, password: String) async throws {
+        try await connect()
+        var lastMessage: String?
+        for attempt in 0..<2 {
+            let origin = base?.absoluteString ?? ""
+            let r: Resp
+            if attempt == 0 {
+                r = try await send("/rpc.php", method: "POST", form: [
+                    ("isModal", "true"), ("email", email), ("password", password), ("site_mode", "books"),
+                    ("action", "login"), ("gg_json_mode", "1"), ("redirectUrl", origin + "/"),
+                ], authed: false)
+            } else {
+                r = try await send("/eapi/user/login", method: "POST", form: [("email", email), ("password", password)], authed: false)
+            }
+            guard let d = try? object(r) else { continue }
+            let s = (d["response"] as? [String: Any]) ?? (d["user"] as? [String: Any]) ?? [:]
+            let id = J.string(s["id"]) ?? J.string(s["user_id"]) ?? ""
+            let key = J.string(s["remix_userkey"]) ?? J.string(s["user_key"]) ?? ""
+            if !id.isEmpty, !key.isEmpty { userID = id; userKey = key; return }
+            lastMessage = (s["message"] as? String) ?? (d["error"] as? String) ?? (d["message"] as? String)
+            if let m = lastMessage?.lowercased(), m.contains("too many") || m.contains("attempt") { break }
+        }
+        throw APIError.auth(lastMessage ?? "Incorrect email or password.")
+    }
+
+    func profile() async throws -> (today: Int, limit: Int)? {
+        let d = try checked(try object(try await send("/eapi/user/profile")))
+        guard let u = d["user"] as? [String: Any], let t = J.int(u["downloads_today"]), let l = J.int(u["downloads_limit"]) else { return nil }
+        return (t, l)
+    }
+
+    // MARK: - Books
+
+    func search(_ query: String, page: Int, filters: SearchFilters) async throws -> Page<ZBook> {
+        var form: [(String, String)] = [("message", query), ("page", String(page)), ("limit", String(pageSize))]
+        for (i, l) in filters.languages.enumerated() { form.append(("languages[\(i)]", l)) }
+        for (i, e) in filters.formats.enumerated() { form.append(("extensions[\(i)]", e)) }
+        if !filters.order.isEmpty { form.append(("order", filters.order)) }
+        let d = try checked(try object(try await send("/eapi/book/search", method: "POST", form: form)))
+        let books = J.books(d["books"] ?? (d["exactMatch"] as? [String: Any])?["books"])
+        return Page(items: books, hasMore: books.count >= pageSize)
+    }
+
+    func popular() async throws -> [ZBook] {
+        J.books(try checked(try object(try await send("/eapi/book/most-popular")))["books"])
+    }
+
+    func recommended() async throws -> [ZBook] {
+        J.books(try checked(try object(try await send("/eapi/user/book/recommended")))["books"])
+    }
+
+    func details(_ b: ZBook) async throws -> ZBook {
+        let d = try checked(try object(try await send("/eapi/book/\(b.id)/\(b.hash)")))
+        guard let j = d["book"] as? [String: Any], let full = ZBook(json: j) else { throw APIError.badResponse }
+        return full
+    }
+
+    func similar(_ b: ZBook) async throws -> [ZBook] {
+        J.books(try checked(try object(try await send("/eapi/book/\(b.id)/\(b.hash)/similar")))["books"])
+    }
+
+    func downloadURL(for b: ZBook) async throws -> URL {
+        let d = try checked(try object(try await send("/eapi/book/\(b.id)/\(b.hash)/file")))
+        guard let f = d["file"] as? [String: Any] else { throw APIError.badResponse }
+        guard let link = f["downloadLink"] as? String, let url = URL(string: link) else {
+            if (f["allowDownload"] as? Bool) == false { throw APIError.limit }
+            throw APIError.message("The server didn't give a download link for this book.")
+        }
+        return url
+    }
+}

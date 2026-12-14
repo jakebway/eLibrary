@@ -1,30 +1,42 @@
 <div align="center">
   <img src="docs/icon.png" width="128" alt="eLibrary icon">
-  <h1>eLibrary</h1>
-  <p>A sleek iPhone e-book reader with Z-Library built in.<br>Search, download and read, all in one app.</p>
+
+# eLibrary
+
+A sleek iPhone ebook reader with Z-Library built in. Search, download and read EPUB and PDF books in one place.
 </div>
 
 ## What it does
 
-- **Discover**: search Z-Library by title, author or ISBN, filter by format and language, browse popular and recommended books, see details and similar books.
-- **Library**: your books as a cover grid, with Continue Reading, shelves (Reading, Unread, Finished), sort, search and long-press actions.
-- **Reader**: EPUB, PDF, CBZ and TXT, powered by [Readium](https://github.com/readium/swift-toolkit). Themes (Paper, Sepia, Dusk, Black), fonts, text size, spacing, margins, contents, a progress scrubber, remembered position. Tap the edges to turn pages, tap the middle for controls.
-- **Account**: sign in with email and password (or session keys), daily download quota, saved books and download history, and automatic mirror discovery when a server stops working.
-- **Add your own books**: the **+** button uses the same UIKit document picker as iOXcode and PanelSnap. Books also appear in Files, under eLibrary, Books.
-- Built for the iPhone Duo: full-screen layout, nothing tappable under the cover-screen camera, Liquid Glass controls.
+- **Discover**: search Z-Library by title, author or ISBN; browse popular and recommended books; filter by format, language and sort order.
+- **Download**: one tap puts the book on your shelf, with live progress and your daily quota in Settings.
+- **Read**: full-screen reader (Readium) for EPUB and PDF. Themes (OLED, Slate, Sepia, Paper), fonts, size, margins, pages or scroll, table of contents, and your place saved per book.
+- **Library**: continue-reading card, covers, progress, press and hold for options. Books live in the **eLibrary** folder in the Files app, so you can drop files in too.
+- **Add from Files**: uses the same UIKit document picker as the other apps (copies the file in).
+- Built for **iPhone Duo** (nothing tappable under the top-right camera, controls on the leading side, adaptive grid when unfolded) with iOS 27 Liquid Glass styling.
 
-The Z-Library part is a Swift port of the API layer of [zlibrary.koplugin](https://github.com/ZlibraryKO/zlibrary.koplugin) (two-endpoint sign-in, mirror moves, bot-check detection, quota handling).
+## Install (no computer)
 
-## Get the app
+1. GitHub app or website → this repo → **Actions** → **Build IPA** → **Run workflow** (it also builds on every push).
+2. When it finishes (about 5-8 minutes) open **Releases** and download `eLibrary.ipa`.
+3. Open it with FlareStore (or any sideloader) to sign and install. Only the newest build is kept in Releases.
 
-1. GitHub, **Actions**, **Build IPA**, **Run workflow** (it also runs on every push).
-2. After about 5 to 8 minutes open **Releases** and download `eLibrary.ipa`.
-3. Open it with FlareStore (or any sideloader) to sign and install.
+## How the Z-Library part works
 
-There is only ever one release: each build replaces the previous one.
+eLibrary talks to the same unofficial app API as the [zlibrary.koplugin](https://github.com/ZlibraryKO/zlibrary.koplugin) KOReader plugin: sign-in (`/rpc.php`, falling back to `/eapi/user/login`), `/eapi/book/search`, `/eapi/book/{id}/{hash}/file` for the download link, and so on. It finds a working mirror automatically (health-checking `/eapi/info/ok`), follows mirror moves, and skips bot-check pages. Z-Library can change or switch off any of this at any time.
 
 ## Notes
 
-- Z-Library does not document or support this API for other apps. It can change at any time.
-- Please respect copyright law in your country.
-- Reader: Readium swift-toolkit (BSD-3-Clause). Z-Library port: based on zlibrary.koplugin (see its license).
+- EPUB and PDF open in the built-in reader. Other formats (MOBI, FB2, ...) can be downloaded and shared to another app; the search format filter defaults to EPUB.
+- Your Z-Library login is stored in the device Keychain and only sent to Z-Library.
+- For educational purposes. Please respect copyright and use it responsibly.
+
+## Project layout
+
+```
+eLibrary/App       app entry + theme (Liquid Glass helpers)
+eLibrary/Core      Z-Library client, account, library store, downloads, file picker
+eLibrary/Views     Library, Discover, book detail, sign-in, settings
+eLibrary/Reader    Readium wrapper, reader screen, appearance sheet
+Scripts            build-ipa.sh (used by the workflow), make_icon.py
+```

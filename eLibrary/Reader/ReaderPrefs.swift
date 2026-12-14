@@ -1,40 +1,69 @@
-import Foundation
+import SwiftUI
+import ReadiumNavigator
 
-/// Reading look, shared by every book. Kept free of Readium types so SwiftUI files can use it.
+/// How the reader looks. One shared setting for all books, saved between launches.
 struct ReaderPrefs: Codable, Equatable {
-    enum Look: String, Codable, CaseIterable {
-        case paper, sepia, dusk, black
-        var name: String { ["paper": "Paper", "sepia": "Sepia", "dusk": "Dusk", "black": "Black"][rawValue]! }
-        var bg: UInt32 { [.paper: 0xFFFFFF, .sepia: 0xF4ECD8, .dusk: 0x1C1C1E, .black: 0x000000][self]! }
-        var fg: UInt32 { [.paper: 0x1A1A1A, .sepia: 0x5B4636, .dusk: 0xE6E6E6, .black: 0xC9C9C9][self]! }
-        var isDark: Bool { self == .dusk || self == .black }
+    enum Look: String, Codable, CaseIterable, Identifiable {
+        case oled, slate, sepia, paper
+        var id: String { rawValue }
+        var name: String { ["oled": "OLED", "slate": "Slate", "sepia": "Sepia", "paper": "Paper"][rawValue] ?? rawValue }
+        var bg: UIColor {
+            switch self {
+            case .oled: return .black
+            case .slate: return UIColor(white: 0.11, alpha: 1)
+            case .sepia: return UIColor(red: 0.96, green: 0.92, blue: 0.82, alpha: 1)
+            case .paper: return .white
+            }
+        }
+        var fg: UIColor {
+            switch self {
+            case .oled: return UIColor(white: 0.86, alpha: 1)
+            case .slate: return UIColor(white: 0.88, alpha: 1)
+            case .sepia: return UIColor(red: 0.24, green: 0.18, blue: 0.11, alpha: 1)
+            case .paper: return UIColor(white: 0.1, alpha: 1)
+            }
+        }
+        var isDark: Bool { self == .oled || self == .slate }
     }
 
-    static let fonts: [(String?, String)] = [
-        (nil, "Original"), ("Iowan Old Style", "Iowan"), ("Georgia", "Georgia"), ("Palatino", "Palatino"),
-        ("Athelas", "Athelas"), ("Charter", "Charter"), ("Helvetica Neue", "Helvetica"), ("Seravek", "Seravek"),
-    ]
-
-    var look: Look = .black
-    var fontSize: Double = 1.0        // 1.0 = 100%
-    var font: String? = nil           // nil = the book's own font
+    var look: Look = .oled
+    var fontSize: Double = 1.0
+    var font: String = "Original"
+    var scroll = false
     var lineHeight: Double = 1.5
     var margins: Double = 1.0
-    var scroll: Bool = false
-    var justify: Bool = true
-    var publisherStyles: Bool = true  // the book's own layout; turned off as soon as spacing or fonts are customised
 
-    static var saved: ReaderPrefs {
-        get {
-            guard let d = UserDefaults.standard.data(forKey: "readerPrefs"), let p = try? JSONDecoder().decode(ReaderPrefs.self, from: d) else { return ReaderPrefs() }
-            return p
+    static let fonts = ["Original", "Georgia", "Palatino", "Athelas", "Iowan Old Style", "Helvetica Neue"]
+
+    static func load() -> ReaderPrefs {
+        if let d = UserDefaults.standard.data(forKey: "readerPrefs"), let p = try? JSONDecoder().decode(ReaderPrefs.self, from: d) { return p }
+        return ReaderPrefs()
+    }
+    func save() { if let d = try? JSONEncoder().encode(self) { UserDefaults.standard.set(d, forKey: "readerPrefs") } }
+
+    func epub() -> EPUBPreferences {
+        var p = EPUBPreferences.empty
+        let t: ReadiumNavigator.Theme = look.isDark ? .dark : (look == .sepia ? .sepia : .light)
+        p.theme = t
+        p.backgroundColor = ReadiumNavigator.Color(hex: look.bg.hex)
+        p.textColor = ReadiumNavigator.Color(hex: look.fg.hex)
+        p.fontSize = fontSize
+        p.scroll = scroll
+        p.pageMargins = margins
+        if font != "Original" {
+            p.fontFamily = FontFamily(rawValue: font)
+            p.publisherStyles = false
+            p.lineHeight = lineHeight
         }
-        set { if let d = try? JSONEncoder().encode(newValue) { UserDefaults.standard.set(d, forKey: "readerPrefs") } }
+        return p
     }
 }
 
-struct TOCEntry: Identifiable, Hashable {
-    let id: Int
-    let title: String
-    let level: Int
+extension UIColor {
+    /// "#RRGGBB" for the reader engine.
+    var hex: String {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        getRed(&r, green: &g, blue: &b, alpha: &a)
+        return String(format: "#%02X%02X%02X", Int(round(r * 255)), Int(round(g * 255)), Int(round(b * 255)))
+    }
 }

@@ -1,254 +1,192 @@
 import SwiftUI
-import UIKit
-import UniformTypeIdentifiers
 
-// MARK: - iPhone Duo layout
-
-/// The iPhone Duo's cover screen has a camera cut-out in the top-right corner. Nothing tappable may sit there.
-/// The unfolded inner screen has no cut-out.
-enum DuoLayout {
-    static let cameraW: CGFloat = 72
-
-    static func onCover(width: CGFloat) -> Bool {
-        UIDevice.current.userInterfaceIdiom == .phone && width <= 500
-    }
-
-    /// Width to keep free along the top right of the screen.
-    static func guardWidth(size: CGSize) -> CGFloat {
-        guard UIDevice.current.userInterfaceIdiom == .phone, size.width / max(size.height, 1) > 0.6 else { return 0 }
-        return onCover(width: size.width) ? cameraW : 0
-    }
-}
-
-private struct CameraGuardKey: EnvironmentKey { static let defaultValue: CGFloat = 0 }
-extension EnvironmentValues {
-    var cameraGuard: CGFloat {
-        get { self[CameraGuardKey.self] }
-        set { self[CameraGuardKey.self] = newValue }
-    }
-}
-
-// MARK: - Liquid Glass
-
-struct GlassCapsule: ViewModifier {
-    var tint: Color? = nil
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.glassEffect(tint.map { .regular.tint($0).interactive() } ?? .regular.interactive(), in: Capsule())
-        } else {
-            content.background(.ultraThinMaterial, in: Capsule()).overlay(Capsule().stroke(Color.white.opacity(0.08)))
-        }
-    }
-}
-
-struct GlassCircle: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular.interactive(), in: Circle())
-        } else {
-            content.background(.ultraThinMaterial, in: Circle()).overlay(Circle().stroke(Color.white.opacity(0.08)))
-        }
-    }
-}
-
-struct GlassRect: ViewModifier {
-    var radius: CGFloat = 26
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-        } else {
-            content.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-        }
-    }
-}
-
-struct GlassIconButton: View {
-    let name: String
-    var size: CGFloat = 44
-    let action: () -> Void
-    init(_ name: String, size: CGFloat = 44, action: @escaping () -> Void) {
-        self.name = name; self.size = size; self.action = action
-    }
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: name)
-                .font(.system(size: size * 0.4, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: size, height: size)
-                .contentShape(Circle())
-                .modifier(GlassCircle())
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-/// Large title row used at the top of every tab. Trailing buttons step around the Duo camera.
-struct ScreenHeader<Trailing: View>: View {
+/// A generated cover for books without artwork: a tinted gradient with the title set like a jacket.
+struct GeneratedCover: View {
     let title: String
-    var subtitle: String? = nil
-    @ViewBuilder let trailing: () -> Trailing
-    @Environment(\.cameraGuard) private var cameraGuard
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 34, weight: .bold, design: .serif)).foregroundStyle(.white)
-                if let subtitle { Text(subtitle).font(.subheadline).foregroundStyle(Theme.text2) }
-            }
-            Spacer(minLength: 8)
-            trailing()
-        }
-        .padding(.leading, 20)
-        .padding(.trailing, 16 + cameraGuard)
-        .padding(.top, 8)
-    }
-}
-
-// MARK: - Covers
-
-/// A book cover from disk or the web, with a typeset fallback when there is no artwork.
-struct CoverView: View {
-    var title: String
-    var author: String
-    var local: URL? = nil
-    var remote: URL? = nil
-    var radius: CGFloat = 10
-
-    var body: some View {
-        ZStack {
-            placeholder
-            if let local, let img = UIImage(contentsOfFile: local.path) {
-                Image(uiImage: img).resizable().scaledToFill()
-            } else if let remote {
-                AsyncImage(url: remote, transaction: Transaction(animation: .easeOut(duration: 0.25))) { phase in
-                    if case .success(let image) = phase { image.resizable().scaledToFill() }
-                }
-            }
-        }
-        .aspectRatio(2/3, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(Color.white.opacity(0.07)))
-        .shadow(color: .black.opacity(0.5), radius: 10, y: 6)
-    }
-
-    private var placeholder: some View {
-        let c = Theme.coverTint(for: title)
-        return LinearGradient(colors: c, startPoint: .topLeading, endPoint: .bottomTrailing)
-            .overlay(alignment: .topLeading) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(title).font(.system(size: 15, weight: .semibold, design: .serif)).foregroundStyle(.white.opacity(0.92))
-                        .lineLimit(4).minimumScaleFactor(0.6)
-                    Rectangle().fill(Theme.accent.opacity(0.8)).frame(width: 22, height: 2)
-                    Text(author).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.6)).lineLimit(2)
-                }
-                .padding(12)
-            }
-    }
-}
-
-struct ProgressBar: View {
-    var value: Double
+    let author: String
     var body: some View {
         GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.12))
-                Capsule().fill(Theme.accent).frame(width: max(3, g.size.width * value))
+            ZStack(alignment: .topLeading) {
+                LinearGradient(colors: Theme.coverTint(for: title), startPoint: .topLeading, endPoint: .bottomTrailing)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                        .font(.system(size: max(11, g.size.width * 0.115), weight: .bold, design: .serif))
+                        .foregroundStyle(.white.opacity(0.95))
+                        .lineLimit(5)
+                    Spacer(minLength: 0)
+                    Rectangle().fill(Theme.accent).frame(width: g.size.width * 0.18, height: 2)
+                    Text(author)
+                        .font(.system(size: max(9, g.size.width * 0.075), weight: .medium))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .lineLimit(2)
+                }
+                .padding(g.size.width * 0.1)
             }
         }
-        .frame(height: 3)
     }
 }
 
-/// A short banner that slides in from the bottom.
-struct Toast: View {
-    var icon: String
-    var text: String
+private struct CoverFrame: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .aspectRatio(2.0 / 3.0, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Color.white.opacity(0.10), lineWidth: 0.5))
+            .shadow(color: .black.opacity(0.6), radius: 10, y: 6)
+    }
+}
+
+/// A cover from the web, with the generated one as placeholder and fallback.
+struct RemoteCover: View {
+    let book: ZBook
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon).foregroundStyle(Theme.accent)
-            Text(text).font(.subheadline.weight(.medium)).foregroundStyle(.white).lineLimit(2)
+        Group {
+            if let url = book.cover {
+                AsyncImage(url: url) { phase in
+                    switch phase {
+                    case .success(let img): img.resizable().scaledToFill()
+                    default: GeneratedCover(title: book.title, author: book.author)
+                    }
+                }
+            } else {
+                GeneratedCover(title: book.title, author: book.author)
+            }
         }
-        .padding(.horizontal, 18).padding(.vertical, 13)
-        .modifier(GlassCapsule())
+        .modifier(CoverFrame())
+    }
+}
+
+/// A cover from the library.
+struct LocalCover: View {
+    @EnvironmentObject var library: LibraryStore
+    let book: LocalBook
+    var body: some View {
+        Group {
+            if let img = library.cover(for: book) {
+                Image(uiImage: img).resizable().scaledToFill()
+            } else {
+                GeneratedCover(title: book.title, author: book.author)
+            }
+        }
+        .modifier(CoverFrame())
+    }
+}
+
+struct SectionTitle: View {
+    let text: String
+    var body: some View {
+        Text(text).font(.title3.weight(.bold)).foregroundStyle(.white)
     }
 }
 
 struct Chip: View {
-    var text: String
-    var on: Bool
+    let text: String
+    var selected = false
     var body: some View {
         Text(text)
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(on ? .black : .white)
+            .foregroundStyle(selected ? Color.black : Color.white)
             .padding(.horizontal, 14).padding(.vertical, 8)
-            .background(on ? Theme.accent : Theme.cardHi, in: Capsule())
+            .background(selected ? Theme.accent : Theme.cardHi, in: Capsule())
     }
 }
 
-// MARK: - File picker
-
-/// Shows the system file browser straight from UIKit (not inside a SwiftUI sheet), so Open/Cancel always work.
-/// The same picker that works in iOXcode and PanelSnap: presented from the top view controller after a short delay,
-/// asCopy true, so iOS hands us a private copy and no security-scoped access is involved.
-enum FilePicker {
-    private static var holder: Delegate?
-
-    static func present(types: [UTType], multiple: Bool, onPick: @escaping ([URL]) -> Void) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-            let vc = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true)
-            vc.allowsMultipleSelection = multiple
-            let d = Delegate(onPick)
-            holder = d
-            vc.delegate = d
-            top()?.present(vc, animated: true)
+struct EmptyState: View {
+    let icon: String
+    let title: String
+    let message: String
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(systemName: icon).font(.system(size: 44, weight: .light)).foregroundStyle(Theme.accent)
+            Text(title).font(.title3.weight(.bold)).foregroundStyle(.white)
+            Text(message).font(.subheadline).foregroundStyle(Theme.text2).multilineTextAlignment(.center)
         }
-    }
-
-    static func top() -> UIViewController? {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let windows = scenes.flatMap { $0.windows }
-        var vc = windows.first(where: { $0.isKeyWindow })?.rootViewController ?? windows.first?.rootViewController
-        while let next = vc?.presentedViewController { vc = next }
-        return vc
-    }
-
-    private final class Delegate: NSObject, UIDocumentPickerDelegate {
-        let onPick: ([URL]) -> Void
-        init(_ onPick: @escaping ([URL]) -> Void) { self.onPick = onPick }
-        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-            FilePicker.holder = nil
-            if !urls.isEmpty { onPick(urls) }
-        }
-        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-            FilePicker.holder = nil
-        }
-    }
-
-    static var bookTypes: [UTType] {
-        var t: [UTType] = [.epub, .pdf, .plainText]
-        for ext in ["cbz", "mobi", "azw3", "azw", "fb2", "djvu"] {
-            if let u = UTType(filenameExtension: ext) { t.append(u) }
-        }
-        return t
+        .padding(.horizontal, 32)
+        .frame(maxWidth: 420)
     }
 }
 
-/// Hands a file to another app with the system share sheet (for formats the reader can't open).
-enum Share {
-    static func file(_ url: URL) {
-        DispatchQueue.main.async {
-            let vc = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-            if let top = FilePicker.top() {
-                vc.popoverPresentationController?.sourceView = top.view
-                vc.popoverPresentationController?.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.maxY - 80, width: 1, height: 1)
-                top.present(vc, animated: true)
+/// Large left-aligned page title. Controls always sit on the leading side: on the folded iPhone Duo the
+/// camera cut-out occupies the top-right corner, so nothing tappable goes there.
+struct PageHeader<Trailing: View>: View {
+    let title: String
+    @ViewBuilder var accessory: () -> Trailing
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(title).font(.system(size: 34, weight: .bold, design: .rounded)).foregroundStyle(.white)
+            accessory()
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+/// Download / Read button state machine shared by the detail sheet and result rows.
+struct GetButton: View {
+    @EnvironmentObject var library: LibraryStore
+    @EnvironmentObject var downloads: Downloads
+    @EnvironmentObject var account: Account
+    let book: ZBook
+    var compact = false
+    var onRead: (LocalBook) -> Void
+    var onNeedSignIn: () -> Void
+
+    var body: some View {
+        if let local = library.localCopy(ofRemote: book.id) {
+            pill(label: "Read", icon: "book.fill", filled: true) { onRead(local) }
+        } else {
+            switch downloads.state(for: book) {
+            case .none:
+                pill(label: "Get", icon: "arrow.down", filled: false) {
+                    if account.signedIn {
+                        downloads.start(book, library: library, account: account)
+                    } else { onNeedSignIn() }
+                }
+            case .preparing:
+                progressPill(value: nil)
+            case .downloading(let p):
+                progressPill(value: p)
+            case .failed(let msg):
+                VStack(alignment: .trailing, spacing: 4) {
+                    pill(label: "Retry", icon: "arrow.clockwise", filled: false) {
+                        downloads.dismissError(book)
+                        downloads.start(book, library: library, account: account)
+                    }
+                    if !compact { Text(msg).font(.caption).foregroundStyle(Theme.danger).multilineTextAlignment(.trailing) }
+                }
             }
         }
     }
-}
 
-extension ScreenHeader where Trailing == EmptyView {
-    init(title: String, subtitle: String? = nil) {
-        self.init(title: title, subtitle: subtitle, trailing: { EmptyView() })
+    private func pill(label: String, icon: String, filled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(label, systemImage: icon)
+                .font(.system(size: compact ? 14 : 17, weight: .bold))
+                .foregroundStyle(filled ? Color.black : Theme.accent)
+                .padding(.horizontal, compact ? 14 : 22)
+                .frame(height: compact ? 34 : 50)
+                .frame(minWidth: compact ? 0 : 160)
+                .background(filled ? Theme.accent : Theme.accent.opacity(0.16), in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func progressPill(value: Double?) -> some View {
+        Button { downloads.cancel(book) } label: {
+            HStack(spacing: 8) {
+                ZStack {
+                    if let value {
+                        Circle().stroke(Theme.accent.opacity(0.25), lineWidth: 3)
+                        Circle().trim(from: 0, to: max(0.03, value)).stroke(Theme.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90))
+                    } else { ProgressView().tint(Theme.accent) }
+                }
+                .frame(width: compact ? 18 : 22, height: compact ? 18 : 22)
+                if !compact { Text(value.map { "\(Int($0 * 100))%" } ?? "Preparing…").font(.headline).foregroundStyle(Theme.accent) }
+            }
+            .padding(.horizontal, compact ? 14 : 22)
+            .frame(height: compact ? 34 : 50)
+            .frame(minWidth: compact ? 0 : 160)
+            .background(Theme.accent.opacity(0.16), in: Capsule())
+        }
+        .buttonStyle(.plain)
     }
 }

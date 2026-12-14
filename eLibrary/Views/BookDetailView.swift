@@ -1,140 +1,93 @@
 import SwiftUI
 
 struct BookDetailView: View {
-    @State var book: ZBook
-    var open: (LocalBook) -> Void
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject var library: LibraryStore
+    @State var book: ZBook
+    let openBook: (LocalBook) -> Void
+    let onNeedSignIn: () -> Void
+
     @State private var similar: [ZBook] = []
     @State private var expanded = false
-    @State private var saved = false
-    @State private var history: [ZBook] = []
 
     var body: some View {
         ScrollView {
             VStack(spacing: 22) {
-                hero
-                DownloadButton(book: book, compact: false, open: openFromSheet)
-                    .padding(.horizontal, 24)
-                facts
-                if let s = book.summary, !s.isEmpty { about(s) }
-                if !similar.isEmpty {
-                    ShelfRow(title: "More like this", books: similar) { b in
-                        history.append(book)
-                        withAnimation(.snappy) { book = b; similar = []; expanded = false; saved = false }
-                    }
+                RemoteCover(book: book).frame(width: 170).padding(.top, 26)
+                VStack(spacing: 6) {
+                    Text(book.title).font(.title2.weight(.bold)).foregroundStyle(.white).multilineTextAlignment(.center)
+                    Text(book.author).font(.headline).foregroundStyle(Theme.accent).multilineTextAlignment(.center)
+                    if let s = book.series { Text(s).font(.subheadline).foregroundStyle(Theme.text2) }
                 }
+                facts
+                GetButton(book: book, onRead: { local in dismiss(); openBook(local) }, onNeedSignIn: onNeedSignIn)
+                if !SearchFilters.readable.contains(book.format ?? "") {
+                    Label("This is a \(book.formatLabel) file. eLibrary reads EPUB and PDF, so you can download it and share it to another app.", systemImage: "info.circle")
+                        .font(.footnote).foregroundStyle(Theme.text2)
+                        .padding(14).background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                if let s = book.summary, !s.isEmpty { about(s) }
+                if !similar.isEmpty { similarShelf }
             }
+            .padding(.horizontal, 22)
             .padding(.bottom, 40)
         }
         .scrollIndicators(.hidden)
-        .background(alignment: .top) { backdrop }
-        .background(Theme.bg)
-        .overlay(alignment: .topLeading) {
-            if !history.isEmpty {
-                GlassIconButton("chevron.left", size: 40) {
-                    withAnimation(.snappy) { book = history.removeLast(); similar = [] }
-                }
-                .padding(16)
-            }
-        }
-        .task(id: book.id) { await load() }
-    }
-
-    private func openFromSheet(_ b: LocalBook) {
-        dismiss()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { open(b) }
-    }
-
-    private func load() async {
-        let start = book
-        if let full = try? await ZLibClient.shared.details(start), book.id == start.id {
-            var merged = full
-            if merged.cover == nil { merged.cover = start.cover }
-            book = merged
-        }
-        if let s = try? await ZLibClient.shared.similar(start), book.id == start.id {
-            similar = s.filter { $0.id != start.id }
-        }
-    }
-
-    private var backdrop: some View {
-        AsyncImage(url: book.cover) { phase in
-            if case .success(let img) = phase { img.resizable().scaledToFill() } else { Color.clear }
-        }
-        .frame(height: 420)
-        .blur(radius: 50)
-        .opacity(0.55)
-        .overlay(LinearGradient(colors: [.clear, Theme.bg], startPoint: .center, endPoint: .bottom))
-        .clipped()
-        .ignoresSafeArea()
-    }
-
-    private var hero: some View {
-        VStack(spacing: 14) {
-            CoverView(title: book.title, author: book.author, remote: book.cover, radius: 12)
-                .frame(width: 170)
-                .padding(.top, 36)
-                .id(book.id)
-                .transition(.scale(scale: 0.9).combined(with: .opacity))
-            Text(book.title)
-                .font(.system(.title2, design: .serif).weight(.bold))
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.white)
-                .padding(.horizontal, 28)
-            Text(book.author).font(.subheadline).foregroundStyle(Theme.text2).multilineTextAlignment(.center).padding(.horizontal, 28)
-            HStack(spacing: 10) {
-                Button {
-                    saved.toggle()
-                    let b = book, on = saved
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    Task { try? await ZLibClient.shared.setSaved(b, on) }
-                } label: {
-                    Label(saved ? "Saved" : "Save", systemImage: saved ? "heart.fill" : "heart")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(saved ? Theme.accent : .white)
-                        .padding(.horizontal, 16).frame(height: 38)
-                        .modifier(GlassCapsule())
-                }
-                .buttonStyle(.plain)
-                if let r = book.rating {
-                    Label(r, systemImage: "flame.fill").font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-                        .padding(.horizontal, 16).frame(height: 38).modifier(GlassCapsule())
-                }
-            }
+        .task {
+            if let full = try? await ZAPI.shared.details(book) { book = full }
+            similar = (try? await ZAPI.shared.similar(book)) ?? []
         }
     }
 
     private var facts: some View {
-        let items: [(String, String?)] = [
-            ("Format", book.formatLabel), ("Size", book.sizeText), ("Year", book.year), ("Pages", book.pages),
-            ("Language", book.language), ("Publisher", book.publisher), ("Series", book.series), ("ISBN", book.isbn),
-        ]
-        let shown: [(String, String)] = items.compactMap { pair in pair.1.map { (pair.0, $0) } }.filter { !$0.1.isEmpty }
-        return LazyVGrid(columns: [GridItem(.flexible(), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)], spacing: 14) {
-            ForEach(shown, id: \.0) { pair in
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(pair.0.uppercased()).font(.caption2.weight(.bold)).kerning(0.8).foregroundStyle(Theme.text3)
-                    Text(pair.1).font(.subheadline).foregroundStyle(.white).lineLimit(2)
+        let items: [(String, String)] = [
+            ("Format", book.formatLabel), ("Size", book.sizeText ?? "—"), ("Year", book.year ?? "—"),
+            ("Language", book.language ?? "—"), ("Pages", book.pages ?? "—"),
+        ].filter { $0.1 != "—" }
+        return ScrollView(.horizontal) {
+            HStack(spacing: 10) {
+                ForEach(items, id: \.0) { k, v in
+                    VStack(spacing: 3) {
+                        Text(v).font(.subheadline.weight(.bold)).foregroundStyle(.white).lineLimit(1)
+                        Text(k).font(.caption2).foregroundStyle(Theme.text3)
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(18)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .padding(.horizontal, 20)
+        .scrollIndicators(.hidden)
     }
 
-    private func about(_ s: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("About this book").font(.system(.headline, design: .serif))
-            Text(s).font(.subheadline).foregroundStyle(Color(white: 0.82)).lineSpacing(3)
-                .lineLimit(expanded ? nil : 6)
-            if s.count > 320 {
+    private func about(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionTitle(text: "About")
+            Text(text).font(.callout).foregroundStyle(Color(white: 0.8)).lineLimit(expanded ? nil : 6)
+            if text.count > 280 {
                 Button(expanded ? "Less" : "More") { withAnimation(.snappy) { expanded.toggle() } }
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
+                    .font(.callout.weight(.semibold)).foregroundStyle(Theme.accent)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 24)
+    }
+
+    private var similarShelf: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionTitle(text: "Similar books")
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: 14) {
+                    ForEach(similar) { b in
+                        Button { book = b; expanded = false; similar = [] ; Task { similar = (try? await ZAPI.shared.similar(b)) ?? [] } } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                RemoteCover(book: b).frame(width: 100)
+                                Text(b.title).font(.caption.weight(.semibold)).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.leading)
+                            }.frame(width: 100, alignment: .leading)
+                        }.buttonStyle(.plain)
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

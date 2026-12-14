@@ -1,106 +1,102 @@
-import Foundation
-import ReadiumShared
-import ReadiumStreamer
 import SwiftUI
 
-/// Opens book files with the Readium toolkit.
-final class ReadiumService {
-    static let shared = ReadiumService()
-    private let httpClient = DefaultHTTPClient()
-    private lazy var assetRetriever = AssetRetriever(httpClient: httpClient)
-    private lazy var opener = PublicationOpener(
-        parser: DefaultPublicationParser(httpClient: httpClient, assetRetriever: assetRetriever, pdfFactory: DefaultPDFDocumentFactory())
-    )
+enum DownloadState: Equatable {
+    case preparing
+    case downloading(Double)
+    case failed(String)
+}
 
-    struct OpenError: LocalizedError { var errorDescription: String? }
+private final class FileFetcher: NSObject, URLSessionDownloadDelegate {
+    var onProgress: ((Double) -> Void)?
+    private var continuation: CheckedContinuation<(URL, HTTPURLResponse), Error>?
+    private var session: URLSession?
+    private var movedTo: URL?
 
-    func open(_ url: URL) async throws -> Publication {
-        guard let file = FileURL(url: url) else { throw OpenError(errorDescription: "This file can't be found.") }
-        let asset: Asset
-        switch await assetRetriever.retrieve(url: file) {
-        case .success(let a): asset = a
-        case .failure: throw OpenError(errorDescription: "This file type isn't supported by the reader.")
-        }
-        switch await opener.open(asset: asset, allowUserInteraction: false) {
-        case .success(let p): return p
-        case .failure: throw OpenError(errorDescription: "This book couldn't be opened. The file may be damaged or protected.")
-        }
+    func fetch(_ req: URLRequest, onProgress: @escaping (Double) -> Void) async throws -> (URL, HTTPURLResponse) {
+        self.onProgress = onProgress
+        let cfg = URLSessionConfiguration.default
+        cfg.httpShouldSetCookies = false
+        cfg.httpCookieStorage = nil
+        cfg.timeoutIntervalForRequest = 60
+        let s = URLSession(configuration: cfg, delegate: self, delegateQueue: nil)
+        session = s
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (c: CheckedContinuation<(URL, HTTPURLResponse), Error>) in
+                continuation = c
+                s.downloadTask(with: req).resume()
+            }
+        } onCancel: { [weak s] in s?.invalidateAndCancel() }
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
+                    totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+        guard totalBytesExpectedToWrite > 0 else { return }
+        onProgress?(Double(totalBytesWritten) / Double(totalBytesExpectedToWrite))
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+        // The system deletes `location` when this returns, so keep our own copy.
+        let keep = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try? FileManager.default.moveItem(at: location, to: keep)
+        movedTo = keep
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        session.finishTasksAndInvalidate()
+        guard let c = continuation else { return }
+        continuation = nil
+        if let error { c.resume(throwing: error); return }
+        guard let http = task.response as? HTTPURLResponse, let file = movedTo else { c.resume(throwing: APIError.badResponse); return }
+        c.resume(returning: (file, http))
     }
 }
 
-/// Downloads Z-Library books into the library, with live progress.
+/// Downloads books from Z-Library into the library, with live progress per book.
 @MainActor
-final class DownloadCenter: ObservableObject {
-    static let shared = DownloadCenter()
+final class Downloads: ObservableObject {
+    @Published private(set) var states: [String: DownloadState] = [:]
+    private var tasks: [String: Task<Void, Never>] = [:]
 
-    @Published var progress: [String: Double] = [:]   // Z-Library id -> 0...1
-    @Published var lastError: String?
-    @Published var justFinished: LocalBook?
+    func state(for b: ZBook) -> DownloadState? { states[b.id] }
 
-    private let session: URLSession = {
-        let c = URLSessionConfiguration.default
-        c.httpShouldSetCookies = false
-        c.timeoutIntervalForRequest = 60
-        c.timeoutIntervalForResource = 60 * 30
-        c.httpMaximumConnectionsPerHost = 6
-        return URLSession(configuration: c)
-    }()
-    private var observers: [String: NSKeyValueObservation] = [:]
-
-    func isDownloading(_ b: ZBook) -> Bool { progress[b.id] != nil }
-
-    func download(_ b: ZBook) {
-        guard progress[b.id] == nil else { return }
-        progress[b.id] = 0
-        Task {
+    func start(_ b: ZBook, library: LibraryStore, account: Account, onDone: ((LocalBook) -> Void)? = nil) {
+        guard tasks[b.id] == nil else { return }
+        states[b.id] = .preparing
+        tasks[b.id] = Task {
+            defer { tasks[b.id] = nil }
             do {
-                let link = try await ZLibClient.shared.downloadLink(b)
-                let file = try await fetch(link, for: b)
-                let entry = Library.shared.addDownloaded(file: file, from: b)
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
-                justFinished = entry
-            } catch {
-                lastError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-                UINotificationFeedbackGenerator().notificationOccurred(.error)
-            }
-            progress[b.id] = nil
-            observers[b.id] = nil
-        }
-    }
-
-    private func fetch(_ link: URL, for b: ZBook) async throws -> URL {
-        var req = URLRequest(url: link)
-        req.setValue(ZLibClient.userAgent, forHTTPHeaderField: "User-Agent")
-        if let s = ZLibClient.shared.session { req.setValue("remix_userid=\(s.id); remix_userkey=\(s.key)", forHTTPHeaderField: "Cookie") }
-        if let base = ZLibClient.shared.baseURL { req.setValue(base + "/", forHTTPHeaderField: "Referer") }
-
-        let ext = (b.format ?? "").isEmpty ? "" : "." + (b.format ?? "")
-        let title = String("\(b.title) - \(b.author)".prefix(120))
-        let dest = Library.shared.uniqueURL(for: title + ext)
-
-        return try await withCheckedThrowingContinuation { (cont: CheckedContinuation<URL, Error>) in
-            let task = session.downloadTask(with: req) { tmp, resp, err in
-                if let err { cont.resume(throwing: ZLibError.network(ZLibClient.friendly(err))); return }
-                guard let tmp, let http = resp as? HTTPURLResponse else { cont.resume(throwing: ZLibError.network("The download stopped.")); return }
-                let type = (http.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
-                if type.contains("text/html") { cont.resume(throwing: ZLibError.limitReached); return }
-                guard http.statusCode == 200 else { cont.resume(throwing: ZLibError.server("Download failed (error \(http.statusCode)).")); return }
-                let size = (try? FileManager.default.attributesOfItem(atPath: tmp.path)[.size] as? Int) ?? 0
-                guard size > 0 else { cont.resume(throwing: ZLibError.server("The server sent an empty file.")); return }
-                var target = dest
-                if ext.isEmpty, let suggested = http.suggestedFilename, !(suggested as NSString).pathExtension.isEmpty {
-                    target = dest.appendingPathExtension((suggested as NSString).pathExtension.lowercased())
+                let api = ZAPI.shared
+                let link = try await api.downloadURL(for: b)
+                var req = URLRequest(url: link)
+                req.setValue(ZAPI.userAgent, forHTTPHeaderField: "User-Agent")
+                if link.scheme == "https", let c = api.cookie { req.setValue(c, forHTTPHeaderField: "Cookie") }
+                let (file, http) = try await FileFetcher().fetch(req) { p in
+                    Task { @MainActor in self.states[b.id] = .downloading(p) }
                 }
-                do {
-                    try FileManager.default.moveItem(at: tmp, to: target)
-                    cont.resume(returning: target)
-                } catch { cont.resume(throwing: error) }
+                let type = (http.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
+                let size = (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int) ?? 0
+                if type.contains("text/html") || http.statusCode != 200 || size == 0 {
+                    try? FileManager.default.removeItem(at: file)
+                    throw http.statusCode == 200 && type.contains("text/html") ? APIError.limit : APIError.message("Download failed (\(http.statusCode)).")
+                }
+                states[b.id] = .downloading(1)
+                guard let local = await library.add(from: file, meta: b, move: true) else { throw APIError.message("Couldn't save the file.") }
+                states[b.id] = nil
+                await account.refreshQuota()
+                onDone?(local)
+            } catch is CancellationError {
+                states[b.id] = nil
+            } catch {
+                states[b.id] = .failed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
             }
-            observers[b.id] = task.progress.observe(\.fractionCompleted) { [weak self] p, _ in
-                let f = p.fractionCompleted
-                Task { @MainActor in if self?.progress[b.id] != nil { self?.progress[b.id] = f } }
-            }
-            task.resume()
         }
     }
+
+    func cancel(_ b: ZBook) {
+        tasks[b.id]?.cancel()
+        tasks[b.id] = nil
+        states[b.id] = nil
+    }
+
+    func dismissError(_ b: ZBook) { if case .failed = states[b.id] { states[b.id] = nil } }
 }

@@ -61,7 +61,7 @@ targets:
         - UIInterfaceOrientationLandscapeLeft
         - UIInterfaceOrientationLandscapeRight
         ITSAppUsesNonExemptEncryption: false
-        LSSupportsOpeningDocumentsInPlace: false
+        LSSupportsOpeningDocumentsInPlace: true
         UIFileSharingEnabled: true
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
