@@ -32,8 +32,13 @@ struct RootView: View {
             // The inner (unfolded) screen is wider than 500 pt and has no strip, so never reuse the folded width there.
             let folded = geo.size.width + (seen > 30 ? seen : 0) <= 500
             let strip = seen > 30 ? seen : (folded ? duoStrip : 0)
-            let side = strip > 30
-            let wide = !side && geo.size.width > 500
+            let cover = strip > 30                // folded: the pill lives in the system strip
+            // Both unfolded Duo screens (portrait and landscape) have no strip but are nearly square, unlike any other
+            // iPhone, so they get the same floating side pill, 12 pt in from the edge.
+            let ratio = geo.size.width / max(geo.size.height, 1)
+            let inner = !cover && UIDevice.current.userInterfaceIdiom == .phone && ratio > 0.6 && ratio < 1.6
+            let side = cover || inner
+            let wide = !cover && geo.size.width > 500
             ZStack(alignment: .bottomTrailing) {
                 Theme.bg.ignoresSafeArea()
                 Group {
@@ -43,11 +48,11 @@ struct RootView: View {
                     case .settings: SettingsView()
                     }
                 }
-                .environment(\.stripInset, side ? strip : 0)
+                .environment(\.stripInset, cover ? strip : 0)
                 .safeAreaInset(edge: .bottom, spacing: 0) { if !side && !chrome.menuHidden { bottomBar.transition(.move(edge: .bottom)) } }
                 // On the unfolded screen only the top-right corner holds the status widget, so pages start higher.
                 .ignoresSafeArea(.container, edges: wide ? [.trailing, .top] : .trailing)
-                .frame(width: geo.size.width + (side && seen > 30 ? strip : 0), height: geo.size.height)
+                .frame(width: geo.size.width + (cover && seen > 30 ? strip : 0), height: geo.size.height)
                 .frame(width: geo.size.width, height: geo.size.height, alignment: .leading)
                 .transition(.opacity)
 
@@ -56,7 +61,8 @@ struct RootView: View {
                         if tab == .settings { statCircles.transition(.opacity) }
                         sideBar
                     }
-                    .offset(x: (strip + 60) / 2)        // the 60 pt column moves from the content's edge to the strip's middle
+                    .offset(x: cover ? (strip + 60) / 2 : 0)   // folded: the 60 pt column moves from the content's edge to the strip's middle
+                    .padding(.trailing, cover ? 0 : 12)
                     .padding(.bottom, 12)
                     .opacity(chrome.menuHidden ? 0 : 1)
                     .offset(y: chrome.menuHidden ? 160 : 0)
@@ -66,12 +72,17 @@ struct RootView: View {
             }
             .animation(ChromeState.animation, value: chrome.menuHidden)
             .onChange(of: tab) { _, _ in withAnimation(ChromeState.animation) { chrome.hidden = false } }
+            // Folding or unfolding re-lays everything out: start again with the menu and status bar showing.
+            .onChange(of: geo.size) { _, _ in chrome.keyboard = false; chrome.hidden = false }
             .onChange(of: seen) { _, v in if v > 30 { duoStrip = v } }
             .onAppear { if seen > 30 { duoStrip = seen } }
         }
         .environmentObject(chrome)
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-            withAnimation(ChromeState.animation) { chrome.keyboard = true }
+        // Only a keyboard that is really on screen hides the menu (folding and unfolding can post stray notifications).
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+            let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue ?? .zero
+            let up = end.height > 120 && end.minY < UIScreen.main.bounds.height - 1
+            withAnimation(ChromeState.animation) { chrome.keyboard = up }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             withAnimation(ChromeState.animation) { chrome.keyboard = false }
