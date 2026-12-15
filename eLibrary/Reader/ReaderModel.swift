@@ -271,6 +271,11 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
 
     func surfaceDidTapCenter(_ s: ReaderSurfaceViewController) { toggleChrome() }
 
+    func surfaceDidSwipeDown(_ s: ReaderSurfaceViewController) {
+        guard !chrome else { return }
+        withAnimation(.snappy(duration: 0.25)) { chrome = true }
+    }
+
     /// Following a footnote or contents link: remember where you were so "Back to page N" can return.
     func surfaceWillFollowLink(_ s: ReaderSurfaceViewController) {
         if returnLocator == nil || returnPage == nil { returnLocator = lastLocator; returnPage = currentPage > 0 ? currentPage : nil }

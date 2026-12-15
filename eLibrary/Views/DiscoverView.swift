@@ -153,7 +153,7 @@ struct DiscoverView: View {
         VStack(alignment: .leading, spacing: 12) {
             SectionTitle(text: title)
             ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: 14) {
+                HStack(alignment: .top, spacing: 14) {
                     ForEach(books) { b in
                         Button { detail = b; Task { _ = await BookInfoCache.shared.details(for: b) } } label: {
                             VStack(alignment: .leading, spacing: 8) {
@@ -170,6 +170,7 @@ struct DiscoverView: View {
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
         }
+        .task(id: books.map(\.id)) { await CoverCache.shared.preload(books.compactMap(\.cover)) }
     }
 
     // MARK: Results

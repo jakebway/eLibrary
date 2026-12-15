@@ -6,15 +6,26 @@ struct LibraryView: View {
     let openBook: (LocalBook) -> Void
     let goDiscover: () -> Void
 
-    enum Filter: String, CaseIterable { case all = "All", reading = "Reading", finished = "Finished", comics = "Comics" }
+    enum Filter: String, CaseIterable { case all = "All", reading = "Reading", finished = "Finished", books = "Books", comics = "Comics" }
     @State private var filter: Filter = .all
+    @State private var query = ""
     @State private var toDelete: LocalBook?
     @State private var shareItem: URL?
     @State private var notReadable: LocalBook?
 
+    private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
+
     private var shown: [LocalBook] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        let base = filtered
+        guard !q.isEmpty else { return base }
+        return base.filter { $0.title.localizedCaseInsensitiveContains(q) || $0.author.localizedCaseInsensitiveContains(q) }
+    }
+
+    private var filtered: [LocalBook] {
         switch filter {
         case .all: return library.books
+        case .books: return library.books.filter { !$0.isComic }
         case .reading: return library.books.filter(\.started)
         case .finished: return library.books.filter(\.finished)
         case .comics: return library.books.filter(\.isComic)
@@ -23,7 +34,7 @@ struct LibraryView: View {
 
     /// Books you're partway through, most recently opened first.
     private var recent: [LocalBook] {
-        library.books.filter { $0.started && !$0.finished && $0.readable }
+        library.books.filter { $0.started && !$0.finished && $0.readable && $0.hiddenFromRecents != true }
             .sorted { ($0.lastOpened ?? .distantPast) > ($1.lastOpened ?? .distantPast) }
             .prefix(6).map { $0 }
     }
@@ -44,7 +55,8 @@ struct LibraryView: View {
                 if library.books.isEmpty {
                     emptyState
                 } else {
-                    if !recent.isEmpty, filter == .all { continueShelf }
+                    searchField
+                    if !recent.isEmpty, filter == .all, !searching { continueShelf }
                     chips
                     grid
                 }
@@ -121,13 +133,29 @@ struct LibraryView: View {
             .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(Theme.line, lineWidth: 0.5))
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            Button { withAnimation(.snappy) { library.hideFromRecents(b.id) } } label: { Label("Remove from Continue Reading", systemImage: "minus.circle") }
+        }
     }
 
-    /// "Comics" only shows up once there are comics on the shelf.
+    private var searchField: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Theme.text2)
+            TextField("Search your library", text: $query)
+                .submitLabel(.search).autocorrectionDisabled()
+            if !query.isEmpty {
+                Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.text3) }.buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 14).frame(height: Theme.controlHeight)
+        .background(Theme.card, in: Capsule())
+    }
+
+    /// "Books" and "Comics" only show up once there are comics on the shelf.
     private var chips: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                ForEach(Filter.allCases.filter { $0 != .comics || library.books.contains(where: \.isComic) }, id: \.self) { f in
+                ForEach(Filter.allCases.filter { ($0 != .comics && $0 != .books) || library.books.contains(where: \.isComic) }, id: \.self) { f in
                     Button { withAnimation(.snappy) { filter = f } } label: { Chip(text: f.rawValue, selected: filter == f) }.buttonStyle(.plain)
                 }
             }

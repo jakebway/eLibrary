@@ -22,6 +22,7 @@ struct LocalBook: Identifiable, Codable, Hashable {
     var snapPanels: Bool?           // nil = follow Settings
     var rightToLeft: Bool?          // nil = what the comic's own info says
     var optimized: Bool?            // shrunk by Space Saver (or checked and not worth it)
+    var hiddenFromRecents: Bool?    // removed from Continue Reading by hand; opening it again brings it back
     var readAsComic: Bool?          // a PDF the user chose to read with the comic reader
 
     static let comicFormats: Set<String> = ["cbz", "cbr", "cb7"]
@@ -286,7 +287,8 @@ final class LibraryStore: ObservableObject {
 
     // MARK: - Changes
 
-    func markOpened(_ id: String) { update(id) { $0.lastOpened = Date() } }
+    func markOpened(_ id: String) { update(id) { $0.lastOpened = Date(); $0.hiddenFromRecents = nil } }
+    func hideFromRecents(_ id: String) { update(id) { $0.hiddenFromRecents = true } }
 
     func saveProgress(_ id: String, progress: Double, locator: String?) {
         update(id) { $0.progress = progress; $0.locator = locator }

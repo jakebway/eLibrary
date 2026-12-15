@@ -6,6 +6,7 @@ import ReadiumShared
 /// Pull a little past the end of a chapter to continue into the next one, or past the top to go back.
 @MainActor
 final class ScrollReaderViewController: ReaderSurfaceViewController, WKNavigationDelegate, UIScrollViewDelegate {
+    override var swipeDownZone: CGFloat { 0.22 }
     private let publication: Publication
     private let index: PositionIndex
     private let fonts: [FontFile]

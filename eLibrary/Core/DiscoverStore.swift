@@ -80,12 +80,36 @@ final class CoverCache {
 
     func cached(_ url: URL) -> UIImage? { mem.object(forKey: url as NSURL) }
 
+    private var inflight: [URL: Task<UIImage?, Never>] = [:]
+
+    /// One download per cover, however many views (or the preloader) ask for it at once.
     func load(_ url: URL) async -> UIImage? {
         if let i = cached(url) { return i }
-        guard let (data, resp) = try? await session.data(from: url), (resp as? HTTPURLResponse)?.statusCode == 200,
-              let img = UIImage(data: data) else { return nil }
-        mem.setObject(img, forKey: url as NSURL)
+        if let t = inflight[url] { return await t.value }
+        let session = self.session
+        let t = Task<UIImage?, Never> {
+            guard let (data, resp) = try? await session.data(from: url), (resp as? HTTPURLResponse)?.statusCode == 200,
+                  let img = UIImage(data: data)?.preparingForDisplay() else { return nil }
+            return img
+        }
+        inflight[url] = t
+        let img = await t.value
+        inflight[url] = nil
+        if let img { mem.setObject(img, forKey: url as NSURL) }
         return img
+    }
+
+    /// Fetches covers ahead of time, a few at a time and in shelf order, so they are ready before you scroll to them.
+    func preload(_ urls: [URL]) async {
+        let todo = urls.filter { cached($0) == nil }
+        await withTaskGroup(of: Void.self) { group in
+            var it = todo.makeIterator()
+            for _ in 0..<4 { if let u = it.next() { group.addTask { _ = await CoverCache.shared.load(u) } } }
+            while await group.next() != nil {
+                if Task.isCancelled { break }
+                if let u = it.next() { group.addTask { _ = await CoverCache.shared.load(u) } }
+            }
+        }
     }
 }
 
