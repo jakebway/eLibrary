@@ -98,7 +98,7 @@ final class ReaderUITests: XCTestCase {
         settle(1)
         app.buttons["Done"].tap(); settle(5)
         shot("11-scroll-mode")
-        at(0.5, 0.7).swipeUp(); settle(1.5)
+        at(0.5, 0.8).press(forDuration: 0.05, thenDragTo: at(0.5, 0.3)); settle(1.5)
         shot("12-scrolled")
         at(0.5, 0.5).tap(); settle(1)
         shot("13-scroll-chrome")
