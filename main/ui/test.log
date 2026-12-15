@@ -1,0 +1,300 @@
+    t =    47.04s     Check for interrupting elements affecting Window
+    t =    47.16s         Wait for com.apple.springboard to idle
+    t =    47.23s     Synthesize event
+    t =    47.23s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    47.30s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    47.37s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    47.70s     Wait for com.jakebway.elibrary to idle
+    t =    48.07s Tap Window (First Match)[0.93, 0.50]
+    t =    48.07s     Wait for com.jakebway.elibrary to idle
+    t =    48.07s     Find the Window (First Match)
+    t =    48.13s     Check for interrupting elements affecting Window
+    t =    48.25s         Wait for com.apple.springboard to idle
+    t =    48.35s     Synthesize event
+    t =    48.35s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    48.41s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    48.49s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    48.83s     Wait for com.jakebway.elibrary to idle
+    t =    49.36s Tap Window (First Match)[0.93, 0.50]
+    t =    49.36s     Wait for com.jakebway.elibrary to idle
+    t =    49.36s     Find the Window (First Match)
+    t =    49.41s     Check for interrupting elements affecting Window
+    t =    49.61s         Wait for com.apple.springboard to idle
+    t =    49.67s     Synthesize event
+    t =    49.67s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    49.75s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    49.81s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    50.13s     Wait for com.jakebway.elibrary to idle
+    t =    50.49s Tap Window (First Match)[0.93, 0.50]
+    t =    50.49s     Wait for com.jakebway.elibrary to idle
+    t =    50.50s     Find the Window (First Match)
+    t =    50.56s     Check for interrupting elements affecting Window
+    t =    50.70s         Wait for com.apple.springboard to idle
+    t =    50.76s     Synthesize event
+    t =    50.76s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    50.79s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    50.82s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    51.12s     Wait for com.jakebway.elibrary to idle
+    t =    51.49s Tap Window (First Match)[0.93, 0.50]
+    t =    51.49s     Wait for com.jakebway.elibrary to idle
+    t =    51.49s     Find the Window (First Match)
+    t =    51.53s     Check for interrupting elements affecting Window
+    t =    51.69s         Wait for com.apple.springboard to idle
+    t =    51.76s     Synthesize event
+    t =    51.76s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    51.83s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    51.93s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    52.25s     Wait for com.jakebway.elibrary to idle
+    t =    52.66s Tap Window (First Match)[0.93, 0.50]
+    t =    52.66s     Wait for com.jakebway.elibrary to idle
+    t =    52.70s     Find the Window (First Match)
+    t =    53.74s     Check for interrupting elements affecting Window
+    t =    54.14s         Wait for com.apple.springboard to idle
+    t =    54.25s     Synthesize event
+    t =    54.25s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    54.31s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    54.36s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    54.72s     Wait for com.jakebway.elibrary to idle
+    t =    55.09s Tap Window (First Match)[0.93, 0.50]
+    t =    55.09s     Wait for com.jakebway.elibrary to idle
+    t =    55.09s     Find the Window (First Match)
+    t =    55.13s     Check for interrupting elements affecting Window
+    t =    55.23s         Wait for com.apple.springboard to idle
+    t =    55.30s     Synthesize event
+    t =    55.31s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    55.35s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    55.38s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    55.69s     Wait for com.jakebway.elibrary to idle
+    t =    56.06s Tap Window (First Match)[0.93, 0.50]
+    t =    56.06s     Wait for com.jakebway.elibrary to idle
+    t =    56.07s     Find the Window (First Match)
+    t =    56.09s     Check for interrupting elements affecting Window
+    t =    56.21s         Wait for com.apple.springboard to idle
+    t =    56.30s     Synthesize event
+    t =    56.31s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    56.33s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    56.39s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    56.72s     Wait for com.jakebway.elibrary to idle
+    t =    57.10s Tap Window (First Match)[0.93, 0.50]
+    t =    57.10s     Wait for com.jakebway.elibrary to idle
+    t =    57.11s     Find the Window (First Match)
+    t =    57.14s     Check for interrupting elements affecting Window
+    t =    57.28s         Wait for com.apple.springboard to idle
+    t =    57.34s     Synthesize event
+    t =    57.35s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    57.38s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    57.42s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    57.75s     Wait for com.jakebway.elibrary to idle
+    t =    58.11s Tap Window (First Match)[0.93, 0.50]
+    t =    58.11s     Wait for com.jakebway.elibrary to idle
+    t =    58.12s     Find the Window (First Match)
+    t =    58.16s     Check for interrupting elements affecting Window
+    t =    58.31s         Wait for com.apple.springboard to idle
+    t =    58.40s     Synthesize event
+    t =    58.40s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    58.46s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    58.50s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    58.82s     Wait for com.jakebway.elibrary to idle
+    t =    59.34s Tap Window (First Match)[0.93, 0.50]
+    t =    59.34s     Wait for com.jakebway.elibrary to idle
+    t =    59.35s     Find the Window (First Match)
+    t =    59.40s     Check for interrupting elements affecting Window
+    t =    59.60s         Wait for com.apple.springboard to idle
+    t =    59.69s     Synthesize event
+    t =    59.69s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    59.77s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    59.83s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    60.15s     Wait for com.jakebway.elibrary to idle
+    t =    60.53s Tap Window (First Match)[0.93, 0.50]
+    t =    60.53s     Wait for com.jakebway.elibrary to idle
+    t =    60.54s     Find the Window (First Match)
+    t =    60.64s     Check for interrupting elements affecting Window
+    t =    60.75s         Wait for com.apple.springboard to idle
+    t =    60.82s     Synthesize event
+    t =    60.83s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    60.85s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    60.88s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    61.20s     Wait for com.jakebway.elibrary to idle
+    t =    61.57s Tap Window (First Match)[0.93, 0.50]
+    t =    61.57s     Wait for com.jakebway.elibrary to idle
+    t =    61.58s     Find the Window (First Match)
+    t =    61.60s     Check for interrupting elements affecting Window
+    t =    61.73s         Wait for com.apple.springboard to idle
+    t =    61.86s     Synthesize event
+    t =    61.87s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    61.92s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    61.96s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    62.27s     Wait for com.jakebway.elibrary to idle
+    t =    62.90s Added attachment named '07-mid-run'
+    t =    62.90s Tap Window (First Match)[0.93, 0.50]
+    t =    62.90s     Wait for com.jakebway.elibrary to idle
+    t =    62.91s     Find the Window (First Match)
+    t =    63.00s     Check for interrupting elements affecting Window
+    t =    63.20s         Wait for com.apple.springboard to idle
+    t =    63.30s     Synthesize event
+    t =    63.30s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    63.40s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    63.45s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    63.80s     Wait for com.jakebway.elibrary to idle
+    t =    64.18s Tap Window (First Match)[0.93, 0.50]
+    t =    64.18s     Wait for com.jakebway.elibrary to idle
+    t =    64.19s     Find the Window (First Match)
+    t =    64.20s     Check for interrupting elements affecting Window
+    t =    64.29s         Wait for com.apple.springboard to idle
+    t =    64.38s     Synthesize event
+    t =    64.38s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    64.42s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    64.49s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    64.82s     Wait for com.jakebway.elibrary to idle
+    t =    65.20s Tap Window (First Match)[0.93, 0.50]
+    t =    65.20s     Wait for com.jakebway.elibrary to idle
+    t =    65.22s     Find the Window (First Match)
+    t =    65.25s     Check for interrupting elements affecting Window
+    t =    65.41s         Wait for com.apple.springboard to idle
+    t =    65.54s     Synthesize event
+    t =    65.54s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    65.57s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    65.63s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    65.95s     Wait for com.jakebway.elibrary to idle
+    t =    66.32s Tap Window (First Match)[0.93, 0.50]
+    t =    66.32s     Wait for com.jakebway.elibrary to idle
+    t =    66.33s     Find the Window (First Match)
+    t =    66.39s     Check for interrupting elements affecting Window
+    t =    66.50s         Wait for com.apple.springboard to idle
+    t =    66.58s     Synthesize event
+    t =    66.58s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    66.62s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    66.66s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    66.99s     Wait for com.jakebway.elibrary to idle
+    t =    67.36s Tap Window (First Match)[0.93, 0.50]
+    t =    67.37s     Wait for com.jakebway.elibrary to idle
+    t =    67.38s     Find the Window (First Match)
+    t =    67.40s     Check for interrupting elements affecting Window
+    t =    67.55s         Wait for com.apple.springboard to idle
+    t =    67.65s     Synthesize event
+    t =    67.66s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    67.69s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    67.73s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    68.05s     Wait for com.jakebway.elibrary to idle
+    t =    68.81s Tap Window (First Match)[0.93, 0.50]
+    t =    68.81s     Wait for com.jakebway.elibrary to idle
+    t =    68.83s     Find the Window (First Match)
+    t =    68.87s     Check for interrupting elements affecting Window
+    t =    68.99s         Wait for com.apple.springboard to idle
+    t =    69.08s     Synthesize event
+    t =    69.09s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    69.13s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    69.16s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    69.50s     Wait for com.jakebway.elibrary to idle
+    t =    69.87s Tap Window (First Match)[0.93, 0.50]
+    t =    69.87s     Wait for com.jakebway.elibrary to idle
+    t =    69.88s     Find the Window (First Match)
+    t =    69.91s     Check for interrupting elements affecting Window
+    t =    70.03s         Wait for com.apple.springboard to idle
+    t =    70.13s     Synthesize event
+    t =    70.13s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    70.18s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    70.21s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    70.52s     Wait for com.jakebway.elibrary to idle
+    t =    70.89s Tap Window (First Match)[0.93, 0.50]
+    t =    70.89s     Wait for com.jakebway.elibrary to idle
+    t =    70.90s     Find the Window (First Match)
+    t =    70.91s     Check for interrupting elements affecting Window
+    t =    71.01s         Wait for com.apple.springboard to idle
+    t =    71.09s     Synthesize event
+    t =    71.09s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    71.12s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    71.14s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    71.46s     Wait for com.jakebway.elibrary to idle
+    t =    71.83s Tap Window (First Match)[0.93, 0.50]
+    t =    71.83s     Wait for com.jakebway.elibrary to idle
+    t =    71.85s     Find the Window (First Match)
+    t =    71.97s     Check for interrupting elements affecting Window
+    t =    72.16s         Wait for com.apple.springboard to idle
+    t =    72.22s     Synthesize event
+    t =    72.22s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    72.25s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    72.28s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    72.60s     Wait for com.jakebway.elibrary to idle
+    t =    73.09s Tap Window (First Match)[0.93, 0.50]
+    t =    73.09s     Wait for com.jakebway.elibrary to idle
+    t =    73.10s     Find the Window (First Match)
+    t =    73.12s     Check for interrupting elements affecting Window
+    t =    73.21s         Wait for com.apple.springboard to idle
+    t =    73.29s     Synthesize event
+    t =    73.29s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    73.37s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    73.41s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    73.73s     Wait for com.jakebway.elibrary to idle
+    t =    74.10s Tap Window (First Match)[0.93, 0.50]
+    t =    74.10s     Wait for com.jakebway.elibrary to idle
+    t =    74.11s     Find the Window (First Match)
+    t =    74.13s     Check for interrupting elements affecting Window
+    t =    74.24s         Wait for com.apple.springboard to idle
+    t =    74.29s     Synthesize event
+    t =    74.30s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    74.33s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    74.37s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    74.69s     Wait for com.jakebway.elibrary to idle
+    t =    75.07s Tap Window (First Match)[0.93, 0.50]
+    t =    75.07s     Wait for com.jakebway.elibrary to idle
+    t =    75.08s     Find the Window (First Match)
+    t =    75.11s     Check for interrupting elements affecting Window
+    t =    75.26s         Wait for com.apple.springboard to idle
+    t =    75.34s     Synthesize event
+    t =    75.34s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    75.40s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    75.44s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    75.76s     Wait for com.jakebway.elibrary to idle
+    t =    76.14s Tap Window (First Match)[0.93, 0.50]
+    t =    76.14s     Wait for com.jakebway.elibrary to idle
+    t =    76.15s     Find the Window (First Match)
+    t =    76.17s     Check for interrupting elements affecting Window
+    t =    76.28s         Wait for com.apple.springboard to idle
+    t =    76.36s     Synthesize event
+    t =    76.37s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    76.40s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    76.45s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    76.76s     Wait for com.jakebway.elibrary to idle
+    t =    77.13s Tap Window (First Match)[0.93, 0.50]
+    t =    77.13s     Wait for com.jakebway.elibrary to idle
+    t =    77.14s     Find the Window (First Match)
+    t =    77.19s     Check for interrupting elements affecting Window
+    t =    77.27s         Wait for com.apple.springboard to idle
+    t =    77.34s     Synthesize event
+    t =    77.34s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    77.38s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    77.40s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    77.71s     Wait for com.jakebway.elibrary to idle
+UITEST thirty page turns took 34.7677960395813 seconds
+    t =    81.44s Added attachment named '08-after-30-turns'
+    t =    81.45s Tear Down
+Test Case '-[eLibraryUITests.ReaderUITests testPaging]' passed (81.916 seconds).
+Test Suite 'ReaderUITests' passed at 2026-12-15 05:59:16.567.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 221.911 (221.935) seconds
+Test Suite 'eLibraryUITests.xctest' passed at 2026-12-15 05:59:16.582.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 221.911 (221.951) seconds
+Test Suite 'All tests' passed at 2026-12-15 05:59:16.584.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 221.911 (221.969) seconds
+2026-12-15 05:59:18.126 xcodebuild[14291:49961] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 05:59:18.127 xcodebuild[14291:49961] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 05:59:18.128 xcodebuild[14291:49961] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 05:59:18.128 xcodebuild[14291:49961] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 05:59:18.129 xcodebuild[14291:49961] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 05:59:18.130 xcodebuild[14291:49961] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 05:59:19.058 xcodebuild[14291:49961] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 05:59:19.058 xcodebuild[14291:49961] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 05:59:19.058 xcodebuild[14291:49961] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 05:59:19.058 xcodebuild[14291:49961] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 05:59:19.061 xcodebuild[14291:49961] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 05:59:19.061 xcodebuild[14291:49961] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 05:59:19.752 xcodebuild[14291:49961] [MT] IDETestOperationsObserverDebug: 266.890 elapsed -- Testing started completed.
+2026-12-15 05:59:19.753 xcodebuild[14291:49961] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-15 05:59:19.753 xcodebuild[14291:49961] [MT] IDETestOperationsObserverDebug: 266.890 sec, +266.890 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/elibrary/elibrary/ui.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
