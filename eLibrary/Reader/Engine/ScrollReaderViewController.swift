@@ -6,7 +6,6 @@ import ReadiumShared
 /// Pull a little past the end of a chapter to continue into the next one, or past the top to go back.
 @MainActor
 final class ScrollReaderViewController: ReaderSurfaceViewController, WKNavigationDelegate, UIScrollViewDelegate {
-    override var swipeDownZone: CGFloat { 0.22 }
     private let publication: Publication
     private let index: PositionIndex
     private let fonts: [FontFile]
@@ -138,7 +137,7 @@ final class ScrollReaderViewController: ReaderSurfaceViewController, WKNavigatio
         view.backgroundColor = prefs.look.bg
         web.scrollView.backgroundColor = prefs.look.bg
         let p = progression()
-        Task { await restyle(); await scroll(to: p, fragment: nil) }
+        Task { await restyle(); await scroll(to: p, fragment: nil); releasePinch() }
     }
 
     // MARK: Position

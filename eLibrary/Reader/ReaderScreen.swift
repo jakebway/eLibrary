@@ -142,10 +142,10 @@ struct ReaderScreen: View {
                         .frame(maxWidth: 260, alignment: .leading)
                     Spacer(minLength: 0)
                 }
-                .padding(.leading, 16).padding(.trailing, 70)
+                .padding(.leading, 26).padding(.trailing, 70)
                 Spacer()
             }
-            .padding(.top, 8)
+            .padding(.top, 20)
 
             VStack(spacing: 10) {
                 Spacer()

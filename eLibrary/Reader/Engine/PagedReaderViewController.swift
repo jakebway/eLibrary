@@ -113,11 +113,15 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         layoutTask = Task { [weak self] in
             guard let self else { return }
             source.configure(prefs: prefs, size: configuredSize)
-            rebuildPageController()
             let start: PageAddress
             if let place, let a = await source.address(for: place) { start = a } else { start = PageAddress(section: 0, page: 0) }
+            // Lay out and draw the page first; the old page stays on screen until the new one is ready.
+            _ = await source.pageCount(in: start.section)
+            _ = await source.render(start)
             guard !Task.isCancelled else { return }
+            rebuildPageController()
             await show(start)
+            releasePinch()
         }
     }
 

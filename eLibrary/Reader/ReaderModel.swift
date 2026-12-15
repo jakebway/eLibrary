@@ -289,11 +289,6 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
 
     func surface(_ s: ReaderSurfaceViewController, lookUp word: String) { lookup = LookupWord(text: word) }
 
-    func surfaceDidSwipeDown(_ s: ReaderSurfaceViewController) {
-        guard !chrome else { return }
-        withAnimation(.snappy(duration: 0.25)) { chrome = true }
-    }
-
     /// Following a footnote or contents link: remember where you were so "Back to page N" can return.
     func surfaceWillFollowLink(_ s: ReaderSurfaceViewController) {
         if returnLocator == nil || returnPage == nil { returnLocator = lastLocator; returnPage = currentPage > 0 ? currentPage : nil }
@@ -312,8 +307,8 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
         sizeHUD = pinchedSize(scale)
     }
 
-    func surface(_ s: ReaderSurfaceViewController, didPinchBy scale: CGFloat) {
-        guard isEPUB else { return }
+    func surface(_ s: ReaderSurfaceViewController, didPinchBy scale: CGFloat) -> Bool {
+        guard isEPUB else { return false }
         prefs.fontSize = pinchedSize(scale)
         sizeHUD = prefs.fontSize
         sizeHUDTask?.cancel()
@@ -322,6 +317,7 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
             if !Task.isCancelled { withAnimation { sizeHUD = nil } }
         }
         applyPrefs()
+        return true
     }
 
     func surface(_ s: ReaderSurfaceViewController, didChangeBrightness level: CGFloat) {

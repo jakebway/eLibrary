@@ -30,7 +30,7 @@ It is not KOReader and does not contain any KOReader code. It is built in SwiftU
 - **Readest cloud (optional)**: connect a [Readest](https://github.com/readest/readest) account as a second source and download the books in your cloud library.
 - **Reader built for iPhone**
   - Page curl or slide page turns, or continuous scroll
-  - Tap the edges to turn, tap the middle or swipe down for menus, pinch to change text size, swipe the left edge for brightness
+  - Tap the edges to turn, tap the middle for menus, pinch to change text size, swipe the left edge for brightness
   - Bookmarks, search inside the book, and press and hold a word for the dictionary
   - Time left in the chapter or book, learned from your own reading speed (tap the readout to switch, like Kindle)
   - Kindle-style format sheet: fonts, size, spacing, margins, themes (OLED, Slate, Sepia, Paper)

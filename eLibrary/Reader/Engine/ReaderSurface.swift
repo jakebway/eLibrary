@@ -16,13 +16,12 @@ protocol ReaderSurfaceDelegate: AnyObject {
     /// The fingers are still down: the text size would become `scale` times the current one.
     func surface(_ s: ReaderSurfaceViewController, isPinchingBy scale: CGFloat)
     /// Pinch finished: the text size should be multiplied by `scale`.
-    func surface(_ s: ReaderSurfaceViewController, didPinchBy scale: CGFloat)
+    @discardableResult
+    func surface(_ s: ReaderSurfaceViewController, didPinchBy scale: CGFloat) -> Bool
     /// Swiping up or down along the left edge changes brightness. `level` is 0...1.
     func surface(_ s: ReaderSurfaceViewController, didChangeBrightness level: CGFloat)
     /// About to follow a link inside the book, so "Back to page N" can be offered.
     func surfaceWillFollowLink(_ s: ReaderSurfaceViewController)
-    /// A downward flick: show the menus.
-    func surfaceDidSwipeDown(_ s: ReaderSurfaceViewController)
     /// A long press landed on a word: look it up.
     func surface(_ s: ReaderSurfaceViewController, lookUp word: String)
 }
@@ -33,11 +32,8 @@ protocol ReaderSurfaceDelegate: AnyObject {
 class ReaderSurfaceViewController: UIViewController, UIGestureRecognizerDelegate {
     weak var delegate: ReaderSurfaceDelegate?
     private var brightnessStart: CGFloat = 0
+    private var pinchHeld = false
     private(set) var brightnessGesture: UIPanGestureRecognizer?
-    private var swipeDownGesture: UISwipeGestureRecognizer?
-    /// How much of the screen, from the top, a downward flick may start in. Scrolling text only allows the top, so a
-    /// flick back up the page doesn't open the menu.
-    var swipeDownZone: CGFloat { 1 }
 
     // Subclasses fill these in.
     func apply(_ prefs: ReaderPrefs) {}
@@ -50,15 +46,13 @@ class ReaderSurfaceViewController: UIViewController, UIGestureRecognizerDelegate
         brightness.delegate = self
         view.addGestureRecognizer(brightness)
         brightnessGesture = brightness
-        let down = UISwipeGestureRecognizer(target: self, action: #selector(swipedDown(_:)))
-        down.direction = .down
-        down.delegate = self
-        view.addGestureRecognizer(down)
-        swipeDownGesture = down
     }
 
-    @objc private func swipedDown(_ g: UISwipeGestureRecognizer) {
-        if g.state == .ended { delegate?.surfaceDidSwipeDown(self) }
+    /// Called once the page has been laid out at its new size: drop the zoom, instantly.
+    func releasePinch() {
+        guard pinchHeld else { return }
+        pinchHeld = false
+        view.transform = .identity
     }
 
     func follow(_ link: BookLink) {
@@ -77,8 +71,17 @@ class ReaderSurfaceViewController: UIViewController, UIGestureRecognizerDelegate
             view.transform = CGAffineTransform(scaleX: min(1.6, max(0.65, g.scale)), y: min(1.6, max(0.65, g.scale)))
             delegate?.surface(self, isPinchingBy: g.scale)
         case .ended:
-            UIView.animate(withDuration: 0.18) { self.view.transform = .identity }
-            delegate?.surface(self, didPinchBy: g.scale)
+            // Keep the page at the size your fingers left it. It is swapped for the re-laid-out page in one go
+            // (`releasePinch`), so there is no spring back, blank flash or second jump.
+            if delegate?.surface(self, didPinchBy: g.scale) == true {
+                pinchHeld = true
+                Task { [weak self] in
+                    try? await Task.sleep(nanoseconds: 2_500_000_000)
+                    self?.releasePinch()      // safety net if the layout never reports back
+                }
+            } else {
+                UIView.animate(withDuration: 0.18) { self.view.transform = .identity }
+            }
         case .cancelled, .failed:
             UIView.animate(withDuration: 0.18) { self.view.transform = .identity }
             delegate?.surface(self, isPinchingBy: 1)
@@ -88,7 +91,6 @@ class ReaderSurfaceViewController: UIViewController, UIGestureRecognizerDelegate
 
     /// The brightness swipe only ever looks at touches that start on the left edge, so it never delays anything else.
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        if g === swipeDownGesture { return touch.location(in: view).y < view.bounds.height * swipeDownZone }
         guard g === brightnessGesture else { return true }
         return touch.location(in: view).x < view.bounds.width * 0.10
     }
@@ -100,7 +102,7 @@ class ReaderSurfaceViewController: UIViewController, UIGestureRecognizerDelegate
         return pan.location(in: view).x < view.bounds.width * 0.10 && abs(v.y) > abs(v.x) * 1.5
     }
 
-    func gestureRecognizer(_ a: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith b: UIGestureRecognizer) -> Bool { a === swipeDownGesture }
+    func gestureRecognizer(_ a: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith b: UIGestureRecognizer) -> Bool { false }
 
     @objc private func brightnessPan(_ g: UIPanGestureRecognizer) {
         switch g.state {

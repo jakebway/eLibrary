@@ -296,10 +296,10 @@ struct ComicReaderView: View {
                         .frame(maxWidth: 260, alignment: .leading)
                     Spacer(minLength: 0)
                 }
-                .padding(.leading, 16).padding(.trailing, 70)    // the Duo's camera sits in the top-right corner
+                .padding(.leading, 26).padding(.trailing, 70)    // the Duo's camera sits in the top-right corner
                 Spacer()
             }
-            .padding(.top, 8)
+            .padding(.top, 20)
 
             VStack {
                 Spacer()
