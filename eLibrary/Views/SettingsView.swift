@@ -11,12 +11,16 @@ struct SettingsView: View {
     @EnvironmentObject var account: Account
     @EnvironmentObject var library: LibraryStore
     @EnvironmentObject var fonts: FontStore
+    @EnvironmentObject var readest: Readest
+    @State private var showReadestSignIn = false
+    @State private var showReadestLibrary = false
     @State private var showSignIn = false
     @State private var showFonts = false
     @State private var prefs = ReaderPrefs.load()
     @State private var serverText = ""
     @State private var serverError = false
     @State private var showOwn = false
+    @State private var showFilters = false
     @State private var pendingStorage: StorageChange?
 
     var body: some View {
@@ -26,6 +30,7 @@ struct SettingsView: View {
 
                 accountCard
                 searchFiltersCard
+                readestCard
                 readingCard
                 fontsCard
                 libraryCard
@@ -36,6 +41,8 @@ struct SettingsView: View {
         }
         .scrollIndicators(.hidden)
         .sheet(isPresented: $showSignIn) { SignInView().presentationDetents([.medium, .large]).presentationBackground(Theme.bg) }
+        .sheet(isPresented: $showReadestSignIn) { ReadestSignInView().presentationDetents([.medium, .large]).presentationBackground(Theme.bg) }
+        .sheet(isPresented: $showReadestLibrary) { ReadestView().presentationDetents([.large]).presentationBackground(Theme.bg) }
         .sheet(isPresented: $showFonts) { FontsView().presentationDetents([.large]).presentationBackground(Theme.bg) }
         .task { await account.refreshQuota(); serverText = account.customServer }
         .confirmationDialog(storageTitle, isPresented: Binding(get: { pendingStorage != nil }, set: { if !$0 { pendingStorage = nil } }), titleVisibility: .visible) {
@@ -71,9 +78,40 @@ struct SettingsView: View {
 
     private var searchFiltersCard: some View {
         card("Search Filters") {
-            FilterOptions()
-            if account.filters != SearchFilters() {
-                textButton("Reset filters") { account.filters = SearchFilters() }
+            DisclosureGroup(isExpanded: $showFilters) {
+                VStack(alignment: .leading, spacing: 14) {
+                    FilterOptions()
+                    if account.filters != SearchFilters() {
+                        textButton("Reset filters") { account.filters = SearchFilters() }
+                    }
+                }
+                .padding(.top, 12)
+            } label: {
+                HStack {
+                    Label("Filters", systemImage: "line.3.horizontal.decrease.circle")
+                        .font(.headline).foregroundStyle(.white)
+                    Spacer()
+                    if !showFilters { Text(filterSummary).font(.footnote).foregroundStyle(Theme.text2).lineLimit(1) }
+                }
+            }
+            .tint(Theme.text2)
+        }
+    }
+
+    private var filterSummary: String {
+        account.filters == SearchFilters() ? "Default" : "Customised"
+    }
+
+    private var readestCard: some View {
+        card("Readest") {
+            if readest.signedIn {
+                row("Connected as", readest.email.isEmpty ? "Your Readest account" : readest.email)
+                Button { showReadestLibrary = true } label: { Label("Download from my Readest library", systemImage: "icloud.and.arrow.down") }
+                    .buttonStyle(PrimaryButtonStyle())
+                textButton("Disconnect", destructive: true) { readest.signOut() }
+            } else {
+                Text("A second place to get books: the ones you've uploaded to your Readest cloud.").font(.subheadline).foregroundStyle(Theme.text2)
+                Button("Connect Readest") { showReadestSignIn = true }.buttonStyle(PrimaryButtonStyle())
             }
         }
     }
