@@ -53,34 +53,24 @@ struct SignInView: View {
     }
 }
 
-struct FiltersView: View {
-    @Environment(\.dismiss) private var dismiss
+/// Sort, format and language options. Used inside the Settings card and in the Discover filter sheet.
+struct FilterOptions: View {
     @EnvironmentObject var account: Account
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
-                HStack {
-                    Text("Search filters").font(.title2.weight(.bold)).foregroundStyle(.white)
-                    Spacer()
-                    Button("Reset") { account.filters = SearchFilters() }.foregroundStyle(Theme.accent)
-                    Button("Done") { dismiss() }.fontWeight(.bold).foregroundStyle(Theme.accent)
-                }
-                group("Sort by") {
-                    flow(SearchFilters.orders.map { ($0.0, $0.1) }, selected: { account.filters.order == $0 }) { account.filters.order = $0 }
-                }
-                group("Format") {
-                    flow(SearchFilters.allFormats.map { ($0, $0) }, selected: { account.filters.formats.contains($0) }) { toggle(&account.filters.formats, $0) }
-                    Text("EPUB and PDF open in the built-in reader.").font(.caption).foregroundStyle(Theme.text3)
-                }
-                group("Language") {
-                    flow(SearchFilters.languages.map { ($0.0, $0.1) }, selected: { account.filters.languages.contains($0) }) { toggle(&account.filters.languages, $0) }
-                    Text("None selected searches every language.").font(.caption).foregroundStyle(Theme.text3)
-                }
+        VStack(alignment: .leading, spacing: 22) {
+            group("Sort by") {
+                flow(SearchFilters.orders.map { ($0.0, $0.1) }, selected: { account.filters.order == $0 }) { account.filters.order = $0 }
             }
-            .padding(24)
+            group("Format") {
+                flow(SearchFilters.allFormats.map { ($0, $0) }, selected: { account.filters.formats.contains($0) }) { toggle(&account.filters.formats, $0) }
+                Text("EPUB and PDF open in the built-in reader. Pick none to search every format.").font(.caption).foregroundStyle(Theme.text3)
+            }
+            group("Language") {
+                flow(SearchFilters.languages.map { ($0.0, $0.1) }, selected: { account.filters.languages.contains($0) }) { toggle(&account.filters.languages, $0) }
+                Text("None selected searches every language.").font(.caption).foregroundStyle(Theme.text3)
+            }
         }
-        .scrollIndicators(.hidden)
     }
 
     private func toggle(_ list: inout [String], _ v: String) {
@@ -88,7 +78,10 @@ struct FiltersView: View {
     }
 
     private func group<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 12) { SectionTitle(text: title); content() }
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+            content()
+        }
     }
 
     private func flow(_ items: [(String, String)], selected: @escaping (String) -> Bool, tap: @escaping (String) -> Void) -> some View {
@@ -97,6 +90,28 @@ struct FiltersView: View {
                 Button { withAnimation(.snappy(duration: 0.2)) { tap(value) } } label: { Chip(text: label, selected: selected(value)) }.buttonStyle(.plain)
             }
         }
+    }
+}
+
+/// The filter sheet opened from Discover.
+struct FiltersView: View {
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject var account: Account
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                HStack {
+                    Text("Search filters").font(.title2.weight(.bold)).foregroundStyle(.white)
+                    Spacer()
+                    Button("Reset") { account.filters = SearchFilters() }.foregroundStyle(Theme.accent)
+                    Button("Done") { dismiss() }.fontWeight(.bold).foregroundStyle(Theme.accent)
+                }
+                FilterOptions()
+            }
+            .padding(24)
+        }
+        .scrollIndicators(.hidden)
     }
 }
 

@@ -2,6 +2,7 @@ import SwiftUI
 import ReadiumNavigator
 
 /// How the reader looks. One shared setting for all books, saved between launches.
+/// Optional values mean "use the book's own formatting"; once you touch a control it becomes your value.
 struct ReaderPrefs: Codable, Equatable {
     enum Look: String, Codable, CaseIterable, Identifiable {
         case oled, slate, sepia, paper
@@ -26,20 +27,54 @@ struct ReaderPrefs: Codable, Equatable {
         var isDark: Bool { self == .oled || self == .slate }
     }
 
+    enum Align: String, Codable, CaseIterable { case start, justify, center }
+    enum Columns: String, Codable, CaseIterable { case auto, one, two }
+
     var look: Look = .oled
     var fontSize: Double = 1.0
     var font: String = "Original"
     var scroll = false
-    var lineHeight: Double = 1.5
     var margins: Double = 1.0
 
-    static let fonts = ["Original", "Georgia", "Palatino", "Athelas", "Iowan Old Style", "Helvetica Neue"]
+    var weight: Double?
+    var line: Double?
+    var paragraphSpacing: Double?
+    var paragraphIndent: Double?
+    var letterSpacing: Double?
+    var wordSpacing: Double?
+    var align: Align?
+    var hyphens: Bool?
+    var columns: Columns?
+
+    static let defaultLine = 1.4
+    static let defaultWeight = 1.0
+    static let defaultParagraphSpacing = 0.5
+
+    /// Fonts that ship with iOS or the reader engine. Installed Google fonts are added to this list in the picker.
+    static let builtInFonts = ["Original", "Georgia", "Palatino", "Athelas", "Iowan Old Style", "Seravek", "Helvetica Neue", "OpenDyslexic", "AccessibleDfA", "IA Writer Duospace"]
+
+    /// True when any text setting differs from the book's own styling.
+    var overridesBook: Bool {
+        font != "Original" || weight != nil || line != nil || paragraphSpacing != nil || paragraphIndent != nil
+            || letterSpacing != nil || wordSpacing != nil || align != nil || hyphens != nil
+    }
+
+    /// Back to the book's own formatting (keeps theme, size and layout mode).
+    mutating func resetText() {
+        font = "Original"; weight = nil; line = nil; paragraphSpacing = nil; paragraphIndent = nil
+        letterSpacing = nil; wordSpacing = nil; align = nil; hyphens = nil; margins = 1.0; columns = nil
+    }
 
     static func load() -> ReaderPrefs {
-        if let d = UserDefaults.standard.data(forKey: "readerPrefs"), let p = try? JSONDecoder().decode(ReaderPrefs.self, from: d) { return p }
-        return ReaderPrefs()
+        if let d = UserDefaults.standard.data(forKey: "readerPrefs2"), let p = try? JSONDecoder().decode(ReaderPrefs.self, from: d) { return p }
+        // Carry over the theme and size from the first version of the settings.
+        var p = ReaderPrefs()
+        if let d = UserDefaults.standard.data(forKey: "readerPrefs"), let old = try? JSONDecoder().decode(ReaderPrefs.self, from: d) {
+            p.look = old.look; p.fontSize = old.fontSize; p.scroll = old.scroll
+        }
+        return p
     }
-    func save() { if let d = try? JSONEncoder().encode(self) { UserDefaults.standard.set(d, forKey: "readerPrefs") } }
+    func save() { if let d = try? JSONEncoder().encode(self) { UserDefaults.standard.set(d, forKey: "readerPrefs2") } }
 
     func epub() -> EPUBPreferences {
         var p = EPUBPreferences.empty
@@ -50,11 +85,22 @@ struct ReaderPrefs: Codable, Equatable {
         p.fontSize = fontSize
         p.scroll = scroll
         p.pageMargins = margins
-        if font != "Original" {
-            p.fontFamily = FontFamily(rawValue: font)
-            p.publisherStyles = false
-            p.lineHeight = lineHeight
+        if let c = columns, !scroll {
+            p.columnCount = c == .auto ? .auto : (c == .one ? .one : .two)
         }
+        if font != "Original" { p.fontFamily = FontFamily(rawValue: font) }
+        if let weight { p.fontWeight = weight }
+        if let line { p.lineHeight = line }
+        if let paragraphSpacing { p.paragraphSpacing = paragraphSpacing }
+        if let paragraphIndent { p.paragraphIndent = paragraphIndent }
+        if let letterSpacing { p.letterSpacing = letterSpacing }
+        if let wordSpacing { p.wordSpacing = wordSpacing }
+        if let align {
+            p.textAlign = align == .justify ? .justify : (align == .center ? .center : .start)
+        }
+        if let hyphens { p.hyphens = hyphens }
+        // The engine only applies these when the book's own styles are switched off.
+        p.publisherStyles = !overridesBook
         return p
     }
 }

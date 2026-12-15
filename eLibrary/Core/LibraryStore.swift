@@ -23,9 +23,14 @@ struct LocalBook: Identifiable, Codable, Hashable {
 final class LibraryStore: ObservableObject {
     @Published private(set) var books: [LocalBook] = []
     @Published var importing = 0
+    /// Name of the folder chosen for storage, or nil while using the default folder.
+    @Published private(set) var storageName: String?
+    @Published var storageNote: String?
 
     private let fm = FileManager.default
-    private let booksDir: URL
+    private var booksDir: URL
+    private let defaultBooksDir: URL
+    private var scopedFolder: URL?
     private let supportDir: URL
     private let coversDir: URL
     private var indexURL: URL { supportDir.appendingPathComponent("library.json") }
@@ -34,10 +39,12 @@ final class LibraryStore: ObservableObject {
 
     init() {
         let docs = fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        booksDir = docs.appendingPathComponent("Books", isDirectory: true)
+        defaultBooksDir = docs.appendingPathComponent("Books", isDirectory: true)
+        booksDir = defaultBooksDir
         supportDir = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("eLibrary", isDirectory: true)
         coversDir = supportDir.appendingPathComponent("Covers", isDirectory: true)
-        for d in [booksDir, supportDir, coversDir] { try? fm.createDirectory(at: d, withIntermediateDirectories: true) }
+        for d in [defaultBooksDir, supportDir, coversDir] { try? fm.createDirectory(at: d, withIntermediateDirectories: true) }
+        restoreChosenFolder()
         if let data = try? Data(contentsOf: indexURL), let list = try? JSONDecoder().decode([LocalBook].self, from: data) { books = list }
         books.removeAll { !fm.fileExists(atPath: booksDir.appendingPathComponent($0.fileName).path) }
         Task { await rescan() }
@@ -45,6 +52,84 @@ final class LibraryStore: ObservableObject {
 
     func fileURL(for b: LocalBook) -> URL { booksDir.appendingPathComponent(b.fileName) }
     func localCopy(ofRemote id: String) -> LocalBook? { books.first { $0.remoteID == id } }
+
+    // MARK: - Storage location
+
+    private static let bookmarkKey = "storage.bookmark"
+
+    /// Re-opens the folder the user chose last time (falls back to the default folder if it's gone).
+    private func restoreChosenFolder() {
+        guard let data = UserDefaults.standard.data(forKey: Self.bookmarkKey) else { return }
+        var stale = false
+        if let url = try? URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale),
+           url.startAccessingSecurityScopedResource() {
+            scopedFolder = url; booksDir = url; storageName = url.lastPathComponent
+            if stale, let fresh = try? url.bookmarkData() { UserDefaults.standard.set(fresh, forKey: Self.bookmarkKey) }
+        } else {
+            storageNote = "The folder you chose isn't available any more, so eLibrary is using its default folder."
+            UserDefaults.standard.removeObject(forKey: Self.bookmarkKey)
+        }
+    }
+
+    /// Stores books in a folder picked with the file picker. `moveBooks` carries the current books over.
+    @discardableResult
+    func useFolder(_ url: URL, moveBooks: Bool) async -> Bool {
+        let opened = url.startAccessingSecurityScopedResource()
+        let probe = url.appendingPathComponent(".elibrary-write-test")
+        guard (try? Data().write(to: probe)) != nil, let bookmark = try? url.bookmarkData() else {
+            if opened { url.stopAccessingSecurityScopedResource() }
+            storageNote = "eLibrary can't save into that folder. Pick one that's on this iPhone or in iCloud Drive."
+            return false
+        }
+        try? fm.removeItem(at: probe)
+        await relocate(to: url, move: moveBooks)
+        scopedFolder?.stopAccessingSecurityScopedResource()
+        scopedFolder = url
+        UserDefaults.standard.set(bookmark, forKey: Self.bookmarkKey)
+        storageName = url.lastPathComponent
+        storageNote = nil
+        await rescan()
+        return true
+    }
+
+    /// Goes back to eLibrary's own folder (On My iPhone → eLibrary → Books).
+    func useDefaultStorage(moveBooks: Bool) async {
+        await relocate(to: defaultBooksDir, move: moveBooks)
+        scopedFolder?.stopAccessingSecurityScopedResource()
+        scopedFolder = nil
+        UserDefaults.standard.removeObject(forKey: Self.bookmarkKey)
+        storageName = nil
+        storageNote = nil
+        await rescan()
+    }
+
+    /// Copies books into the new folder and then removes them from the old one, or just forgets them (`move` false).
+    private func relocate(to newDir: URL, move: Bool) async {
+        let old = booksDir
+        if newDir.standardizedFileURL == old.standardizedFileURL { return }
+        importing += 1; defer { importing -= 1 }
+        if move {
+            let jobs = books.map { ($0.id, old.appendingPathComponent($0.fileName), $0.fileName) }
+            let moved: [String: String] = await Task.detached {
+                let fm = FileManager.default
+                var done: [String: String] = [:]
+                for (id, src, name) in jobs {
+                    guard fm.fileExists(atPath: src.path) else { continue }
+                    let ext = (name as NSString).pathExtension, stem = (name as NSString).deletingPathExtension
+                    var dest = newDir.appendingPathComponent(name), n = 1
+                    while fm.fileExists(atPath: dest.path) { n += 1; dest = newDir.appendingPathComponent("\(stem) \(n).\(ext)") }
+                    if (try? fm.copyItem(at: src, to: dest)) != nil { try? fm.removeItem(at: src); done[id] = dest.lastPathComponent }
+                }
+                return done
+            }.value
+            books = books.compactMap { var b = $0; guard let n = moved[b.id] else { return nil }; b.fileName = n; return b }
+        } else {
+            for b in books { try? fm.removeItem(at: coverURL(b.id)) }
+            books = []
+        }
+        booksDir = newDir
+        persist()
+    }
 
     // MARK: - Importing
 
@@ -97,7 +182,8 @@ final class LibraryStore: ObservableObject {
     func rescan() async {
         let known = Set(books.map(\.fileName))
         let files = (try? fm.contentsOfDirectory(at: booksDir, includingPropertiesForKeys: nil)) ?? []
-        for f in files where !known.contains(f.lastPathComponent) && !f.lastPathComponent.hasPrefix(".") {
+        let bookTypes: Set<String> = ["epub", "pdf", "mobi", "azw3", "fb2", "txt", "cbz", "djvu"]
+        for f in files where !known.contains(f.lastPathComponent) && !f.lastPathComponent.hasPrefix(".") && bookTypes.contains(f.pathExtension.lowercased()) {
             _ = await register(f, meta: nil)
         }
     }

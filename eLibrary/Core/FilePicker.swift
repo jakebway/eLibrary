@@ -19,6 +19,19 @@ enum FilePicker {
         }
     }
 
+    /// Pick a whole folder. A folder can't be copied by the picker, so this one opens it in place (the app then keeps
+    /// access with a saved bookmark). Same presenter, same short delay and top view controller as the file picker above.
+    static func presentFolder(onPick: @escaping (URL) -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            let vc = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
+            vc.allowsMultipleSelection = false
+            let d = Delegate({ urls in if let u = urls.first { onPick(u) } })
+            holder = d
+            vc.delegate = d
+            top()?.present(vc, animated: true)
+        }
+    }
+
     private static func top() -> UIViewController? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let windows = scenes.flatMap { $0.windows }

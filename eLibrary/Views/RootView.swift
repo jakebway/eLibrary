@@ -16,6 +16,7 @@ struct ReaderRequest: Identifiable { let book: LocalBook; var id: String { book.
 
 struct RootView: View {
     @EnvironmentObject var library: LibraryStore
+    @EnvironmentObject var fonts: FontStore
     @State private var tab: AppTab = .library
     @State private var reader: ReaderRequest?
     @Namespace private var pill
@@ -34,7 +35,8 @@ struct RootView: View {
             tabBar
         }
         .fullScreenCover(item: $reader) { req in
-            ReaderScreen(book: req.book, library: library) { reader = nil }
+            ReaderScreen(book: req.book, library: library, fonts: fonts) { reader = nil }
+                .environmentObject(fonts)
         }
     }
 

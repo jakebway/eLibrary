@@ -10,13 +10,14 @@ struct NavigatorHost: UIViewControllerRepresentable {
 /// leading side and bottom so nothing tappable lands under the iPhone Duo's top-right camera.
 struct ReaderScreen: View {
     @StateObject private var model: ReaderModel
+    @EnvironmentObject var fonts: FontStore
     let close: () -> Void
     @State private var showTOC = false
-    @State private var showStyle = false
+    @State private var showFormat = false
 
-    init(book: LocalBook, library: LibraryStore, close: @escaping () -> Void) {
+    init(book: LocalBook, library: LibraryStore, fonts: FontStore, close: @escaping () -> Void) {
         self.close = close
-        _model = StateObject(wrappedValue: ReaderModel(book: book, library: library))
+        _model = StateObject(wrappedValue: ReaderModel(book: book, library: library, fonts: fonts))
     }
 
     var body: some View {
@@ -33,7 +34,7 @@ struct ReaderScreen: View {
                 ProgressView().tint(Theme.accent).scaleEffect(1.3)
             }
 
-            if model.chrome, model.navigatorVC != nil { chrome.transition(.opacity) }
+            if (model.chrome || model.scrubbing), model.navigatorVC != nil { chrome.transition(.opacity) }
         }
         .statusBarHidden(!model.chrome)
         .persistentSystemOverlays(model.chrome ? .automatic : .hidden)
@@ -43,9 +44,12 @@ struct ReaderScreen: View {
             TOCSheet(model: model) { showTOC = false }
                 .presentationDetents([.medium, .large]).presentationBackground(Theme.bg)
         }
-        .sheet(isPresented: $showStyle) {
-            StyleSheet(model: model)
-                .presentationDetents([.height(470), .large]).presentationBackground(Theme.bg)
+        .sheet(isPresented: $showFormat, onDismiss: { Task { await model.reloadIfFontsChanged() } }) {
+            FormatSheet(model: model)
+                .environmentObject(fonts)
+                .presentationDetents([.fraction(0.6), .large])
+                .presentationBackgroundInteraction(.enabled(upThrough: .fraction(0.6)))
+                .presentationBackground(Theme.bg)
         }
     }
 
@@ -66,30 +70,106 @@ struct ReaderScreen: View {
             }
             .padding(.top, 8)
 
-            // bottom: contents, style, progress
-            VStack {
+            VStack(spacing: 10) {
                 Spacer()
-                HStack(spacing: 6) {
-                    if !model.toc.isEmpty { barButton("list.bullet") { showTOC = true } }
-                    if model.isEPUB { barButton("textformat.size") { showStyle = true } }
-                    HStack(spacing: 8) {
-                        ProgressView(value: min(1, max(0, model.progress))).tint(Theme.accent).frame(width: 90)
-                        Text("\(Int(model.progress * 100))%").font(.footnote.monospacedDigit().weight(.semibold)).foregroundStyle(.white)
-                    }
-                    .padding(.horizontal, 14).frame(height: 44)
+                if let r = model.returnPage, !model.scrubbing {
+                    Button { model.goBack() } label: {
+                        Label("Back to page \(r)", systemImage: "arrow.uturn.backward")
+                            .font(.footnote.weight(.bold)).foregroundStyle(.white)
+                            .padding(.horizontal, 16).frame(height: 38).glass(Capsule(), tint: Theme.accent.opacity(0.35), interactive: true)
+                    }.buttonStyle(.plain).transition(.scale.combined(with: .opacity))
                 }
-                .padding(5)
-                .glass(Capsule(), interactive: true)
-                .padding(.bottom, 10)
+                bottomPanel
             }
+            .padding(.horizontal, 14).padding(.bottom, 10)
+            .frame(maxWidth: 620)
+            .animation(.snappy, value: model.returnPage)
         }
     }
 
-    private func barButton(_ icon: String, action: @escaping () -> Void) -> some View {
+    /// Chapter and page on top, a scrubber you can drag anywhere in the book, and the Contents / Aa buttons.
+    private var bottomPanel: some View {
+        VStack(spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(model.scrubbing ? model.previewTitle : (model.chapter.isEmpty ? model.book.title : model.chapter))
+                    .font(.footnote.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
+                Spacer(minLength: 12)
+                Text(pageLabel).font(.footnote.monospacedDigit().weight(.semibold)).foregroundStyle(Theme.accent)
+            }
+            if model.totalPages > 1 { PageScrubber(model: model) }
+            else { ProgressView(value: min(1, max(0, model.progress))).tint(Theme.accent) }
+            HStack(spacing: 8) {
+                if !model.toc.isEmpty { barButton("list.bullet", "Contents") { showTOC = true } }
+                if model.isEPUB { barButton("textformat.size", "Appearance") { showFormat = true } }
+                Spacer(minLength: 0)
+                Text("\(Int(((model.scrubbing && model.totalPages > 0) ? Double(model.scrubPage) / Double(model.totalPages) : model.progress) * 100))%")
+                    .font(.footnote.monospacedDigit().weight(.semibold)).foregroundStyle(Theme.text2)
+            }
+        }
+        .padding(.horizontal, 18).padding(.vertical, 14)
+        .glass(RoundedRectangle(cornerRadius: 28, style: .continuous))
+    }
+
+    private var pageLabel: String {
+        if model.totalPages > 0 {
+            let p = model.scrubbing ? model.scrubPage : max(model.currentPage, 1)
+            return "Page \(p) of \(model.totalPages)"
+        }
+        return "\(Int(model.progress * 100))%"
+    }
+
+    private func barButton(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
-                .frame(width: 46, height: 44).contentShape(Rectangle())
-        }.buttonStyle(.plain)
+                .frame(width: 44, height: 40).background(Color.white.opacity(0.10), in: Capsule()).contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
+/// Drag to any page. A small card above your finger shows the page number and chapter (and the page itself for PDFs);
+/// the book only jumps when you let go, and "Back to page N" appears so a long jump is never a one-way trip.
+struct PageScrubber: View {
+    @ObservedObject var model: ReaderModel
+    @State private var value: Double = 1
+
+    var body: some View {
+        GeometryReader { g in
+            ZStack(alignment: .topLeading) {
+                Slider(value: $value, in: 1...Double(max(model.totalPages, 2)), step: 1) { editing in
+                    if editing { model.beginScrub() } else { model.endScrub() }
+                }
+                .tint(Theme.accent)
+                .onChange(of: value) { _, v in if model.scrubbing { model.scrub(to: Int(v)) } }
+                .onChange(of: model.currentPage) { _, p in if !model.scrubbing, p > 0 { value = Double(p) } }
+                .onAppear { value = Double(max(model.currentPage, 1)) }
+
+                if model.scrubbing { preview(width: g.size.width) }
+            }
+        }
+        .frame(height: 30)
+    }
+
+    private func preview(width: CGFloat) -> some View {
+        let cardW: CGFloat = model.previewImage == nil ? 170 : 128
+        let frac = model.totalPages > 1 ? (Double(model.scrubPage) - 1) / Double(model.totalPages - 1) : 0
+        let x = min(max(14 + CGFloat(frac) * (width - 28) - cardW / 2, 0), max(0, width - cardW))
+        return VStack(spacing: 6) {
+            if let img = model.previewImage {
+                Image(uiImage: img).resizable().scaledToFit().frame(maxHeight: 150)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            }
+            Text("Page \(model.scrubPage)").font(.subheadline.weight(.bold)).foregroundStyle(.white)
+            if !model.previewTitle.isEmpty {
+                Text(model.previewTitle).font(.caption).foregroundStyle(Theme.text2).lineLimit(2).multilineTextAlignment(.center)
+            }
+        }
+        .padding(10)
+        .frame(width: cardW)
+        .glass(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .offset(x: x, y: model.previewImage == nil ? -112 : -250)
+        .allowsHitTesting(false)
     }
 }
 
@@ -113,63 +193,5 @@ struct TOCSheet: View {
             }
             .padding(24)
         }
-    }
-}
-
-struct StyleSheet: View {
-    @ObservedObject var model: ReaderModel
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                Text("Appearance").font(.title2.weight(.bold)).foregroundStyle(.white)
-
-                HStack(spacing: 12) {
-                    ForEach(ReaderPrefs.Look.allCases) { l in
-                        Button { model.prefs.look = l; model.applyPrefs() } label: {
-                            VStack(spacing: 6) {
-                                Text("Aa").font(.system(size: 20, weight: .semibold, design: .serif)).foregroundStyle(Color(l.fg))
-                                    .frame(maxWidth: .infinity, minHeight: 58)
-                                    .background(Color(l.bg), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(model.prefs.look == l ? Theme.accent : Theme.line, lineWidth: model.prefs.look == l ? 2.5 : 1))
-                                Text(l.name).font(.caption).foregroundStyle(Theme.text2)
-                            }
-                        }.buttonStyle(.plain)
-                    }
-                }
-
-                HStack(spacing: 12) {
-                    Image(systemName: "textformat.size.smaller").foregroundStyle(Theme.text2)
-                    Slider(value: Binding(get: { model.prefs.fontSize }, set: { model.prefs.fontSize = $0; model.applyPrefs() }), in: 0.7...2.2, step: 0.05)
-                    Image(systemName: "textformat.size.larger").foregroundStyle(.white)
-                }
-
-                ScrollView(.horizontal) {
-                    HStack(spacing: 8) {
-                        ForEach(ReaderPrefs.fonts, id: \.self) { f in
-                            Button { model.prefs.font = f; model.applyPrefs() } label: { Chip(text: f, selected: model.prefs.font == f) }.buttonStyle(.plain)
-                        }
-                    }
-                }
-                .scrollIndicators(.hidden)
-
-                Picker("Layout", selection: Binding(get: { model.prefs.scroll }, set: { model.prefs.scroll = $0; model.applyPrefs() })) {
-                    Text("Pages").tag(false)
-                    Text("Scroll").tag(true)
-                }
-                .pickerStyle(.segmented)
-
-                if model.prefs.font != "Original" {
-                    labeled("Line spacing") { Slider(value: Binding(get: { model.prefs.lineHeight }, set: { model.prefs.lineHeight = $0; model.applyPrefs() }), in: 1.1...2.2, step: 0.05) }
-                }
-                labeled("Margins") { Slider(value: Binding(get: { model.prefs.margins }, set: { model.prefs.margins = $0; model.applyPrefs() }), in: 0.5...2.5, step: 0.1) }
-            }
-            .padding(24)
-        }
-        .tint(Theme.accent)
-    }
-
-    private func labeled<C: View>(_ title: String, @ViewBuilder _ c: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 6) { Text(title).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text2); c() }
     }
 }
