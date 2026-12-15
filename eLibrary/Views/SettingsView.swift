@@ -12,6 +12,7 @@ struct SettingsView: View {
     @EnvironmentObject var library: LibraryStore
     @EnvironmentObject var fonts: FontStore
     @EnvironmentObject var readest: Readest
+    @Environment(\.stripInset) private var strip
     @State private var showReadestSignIn = false
     @State private var showSignIn = false
     @State private var showFonts = false
@@ -38,7 +39,7 @@ struct SettingsView: View {
                 aboutCard
                 serverCard
             }
-            .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 30)
+            .padding(.leading, 20).padding(.trailing, 20 + strip).padding(.top, 8).padding(.bottom, 30)
         }
         .scrollIndicators(.hidden)
         .sheet(isPresented: $showSignIn) { SignInView().presentationDetents([.medium, .large]).presentationBackground(Theme.bg) }
@@ -168,10 +169,12 @@ struct SettingsView: View {
 
     private var libraryCard: some View {
         card("Library") {
-            row("Books", "\(library.books.count)")
-            row("Finished", "\(library.books.filter(\.finished).count)")
-            let read = library.books.compactMap(\.readSeconds).reduce(0, +)
-            if read >= 60 { row("Time reading", ReadTime.text(read)) }
+            if strip == 0 {         // on the folded Duo these are the circles above the tab pill
+                row("Books", "\(library.books.count)")
+                row("Finished", "\(library.books.filter(\.finished).count)")
+                let read = library.books.compactMap(\.readSeconds).reduce(0, +)
+                if read >= 60 { row("Time reading", ReadTime.text(read)) }
+            }
             row("Saved in", library.storageName ?? "eLibrary (default)")
             Text(library.storageName == nil
                  ? "In the Files app: On My iPhone → eLibrary → Books. Drop books or comics there and they show up on your shelf."

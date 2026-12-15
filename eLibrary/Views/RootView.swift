@@ -22,9 +22,11 @@ struct RootView: View {
 
     var body: some View {
         GeometryReader { geo in
-            // On the folded iPhone Duo the system keeps a column on the trailing edge for the status bar and camera.
-            // Bars live in that column (the content keeps every other point); everywhere else it is a normal bottom bar.
-            let side = geo.safeAreaInsets.trailing > 30
+            // On the folded iPhone Duo the system keeps a strip on the trailing edge for the status widget and camera.
+            // The pages draw under it (no black bar); the tab pill, and in Settings the stat circles, sit inside it.
+            // On every other screen shape it is a normal bottom bar.
+            let strip = geo.safeAreaInsets.trailing
+            let side = strip > 30
             ZStack(alignment: .bottomTrailing) {
                 Theme.bg.ignoresSafeArea()
                 Group {
@@ -34,18 +36,22 @@ struct RootView: View {
                     case .settings: SettingsView()
                     }
                 }
+                .environment(\.stripInset, side ? strip : 0)
                 .transition(.opacity)
                 .safeAreaInset(edge: .bottom, spacing: 0) { if !side { bottomBar } }
 
                 if side {
-                    // The pill is 60 pt wide and starts flush with the content; shifting it right by (strip + 60) / 2 puts
-                    // its centre in the middle of the system's trailing strip, under the status widget (like FlashDown).
-                    sideBar
-                        .offset(x: (geo.safeAreaInsets.trailing + 60) / 2)
-                        .padding(.bottom, 12)
+                    VStack(spacing: 12) {
+                        if tab == .settings { statCircles.transition(.opacity) }
+                        sideBar
+                    }
+                    .padding(.trailing, max(8, (strip - 60) / 2))   // centred in the strip, under the status widget
+                    .padding(.bottom, 12)
+                    .animation(.snappy, value: tab)
                 }
             }
         }
+        .ignoresSafeArea(.container, edges: .trailing)
         .fullScreenCover(item: $reader) { req in
             if req.book.isComic {
                 ComicReaderScreen(book: req.book, library: library) { reader = nil }
@@ -81,7 +87,32 @@ struct RootView: View {
             }
         }
         .padding(6)
+        .background(Color(white: 0.1).opacity(0.9), in: Capsule())     // mostly opaque, so covers never show through
         .glass(Capsule())
+    }
+
+    /// Library numbers as little circles above the pill (Settings, folded Duo only), instead of rows in a card.
+    private var statCircles: some View {
+        let finished = library.books.filter(\.finished).count
+        let seconds = library.books.compactMap(\.readSeconds).reduce(0, +)
+        let time = seconds < 60 ? "0m" : seconds < 3600 ? "\(Int(seconds / 60))m" : String(format: "%.1fh", seconds / 3600)
+        return VStack(spacing: 10) {
+            circle("\(library.books.count)", "books")
+            circle("\(finished)", "finished")
+            circle(time, "reading")
+        }
+    }
+
+    private func circle(_ value: String, _ label: String) -> some View {
+        VStack(spacing: 0) {
+            Text(value).font(.system(size: 20, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                .lineLimit(1).minimumScaleFactor(0.6)
+            Text(label).font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.text2)
+        }
+        .frame(width: 60, height: 60)
+        .background(Color(white: 0.1).opacity(0.9), in: Circle())
+        .glass(Circle())
+        .accessibilityElement(children: .combine)
     }
 
     /// Full-width Liquid Glass bar for every other screen shape.

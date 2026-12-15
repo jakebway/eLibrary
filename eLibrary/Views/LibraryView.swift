@@ -9,6 +9,7 @@ struct LibraryView: View {
     enum Filter: String, CaseIterable { case all = "All", reading = "Reading", finished = "Finished", books = "Books", comics = "Comics" }
     @State private var filter: Filter = .all
     @State private var query = ""
+    @Environment(\.stripInset) private var strip
     @AppStorage("librarySort") private var sort: Sort = .recent
 
     enum Sort: String, CaseIterable { case recent = "Recently Read", added = "Recently Added", title = "Title", author = "Author", progress = "Progress" }
@@ -64,7 +65,7 @@ struct LibraryView: View {
                 if library.books.isEmpty {
                     emptyState
                 } else {
-                    searchField
+                    searchField.padding(.trailing, strip)       // clear of the status widget; everything below runs full width
                     if !recent.isEmpty, filter == .all, !searching { continueShelf }
                     chips
                     if shown.isEmpty {
@@ -190,7 +191,7 @@ struct LibraryView: View {
     }
 
     private var grid: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 108, maximum: 170), spacing: 16, alignment: .top)], spacing: 22) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 88, maximum: 150), spacing: 14, alignment: .top)], spacing: 20) {
             ForEach(shown) { b in
                 Button { tap(b) } label: {
                     VStack(alignment: .leading, spacing: 8) {

@@ -16,6 +16,7 @@ struct DiscoverView: View {
     @State private var showBrowser = false
     @FocusState private var focused: Bool
     @State private var refilter: Task<Void, Never>?
+    @Environment(\.stripInset) private var strip
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -27,10 +28,14 @@ struct DiscoverView: View {
                         .accessibilityLabel("Browser")
                 }
                 .id("top")
-                if readest.signedIn { readestCard }
-                searchBar
-                if !account.signedIn { signInCard }
-                if let error { errorBanner(error) }
+                // The top rows stay clear of the status widget; shelves and results below run the full width.
+                Group {
+                    if readest.signedIn { readestCard }
+                    searchBar
+                    if !account.signedIn { signInCard }
+                    if let error { errorBanner(error) }
+                }
+                .padding(.trailing, strip)
 
                 if store.searched {
                     resultsList

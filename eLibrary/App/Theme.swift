@@ -1,6 +1,16 @@
 import SwiftUI
 
 /// One place for the app's look: OLED black, soft greys and a warm orange accent (the colour of the book icon).
+/// Width of the system's trailing strip on the folded iPhone Duo (status widget and camera), or 0 on other screens.
+/// Pages draw under it; only what sits near the status widget steps around it.
+private struct StripInsetKey: EnvironmentKey { static let defaultValue: CGFloat = 0 }
+extension EnvironmentValues {
+    var stripInset: CGFloat {
+        get { self[StripInsetKey.self] }
+        set { self[StripInsetKey.self] = newValue }
+    }
+}
+
 enum Theme {
     static let accent = Color(red: 1.0, green: 0.42, blue: 0.17)
     /// Height of buttons and text fields. 44pt is Apple's minimum touch target (Human Interface Guidelines), so nothing needs to be bigger.
