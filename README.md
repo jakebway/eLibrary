@@ -40,3 +40,5 @@ eLibrary/Views     Library, Discover, book detail, sign-in, settings
 eLibrary/Reader    Readium wrapper, reader screen, appearance sheet
 Scripts            build-ipa.sh (used by the workflow), make_icon.py
 ```
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for how the code is organised.

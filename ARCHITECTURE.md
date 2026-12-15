@@ -1,0 +1,35 @@
+# eLibrary: how the code is laid out
+
+SwiftUI app, iOS 17+ (Liquid Glass on iOS 26+ with a material fallback). No Mac needed: GitHub Actions builds an unsigned IPA
+(`.github/workflows/build.yml`, `Scripts/build-ipa.sh`) from `project.yml` (XcodeGen) and you sideload it.
+
+## Folders (`eLibrary/`)
+
+| Folder | What lives there |
+| --- | --- |
+| `App/` | `eLibraryApp.swift` (entry point; creates the shared stores; scans the library and picks the fastest server at launch), `Theme.swift` (colors, `glass()` helper, button styles) |
+| `Core/` | Everything that isn't a screen. One class per job, each an `ObservableObject` injected as an environment object |
+| `Views/` | The three tabs (`LibraryView`, `DiscoverView`, `SettingsView`), their sheets, and shared pieces in `Components.swift` |
+| `Reader/` | The reader: `ReaderScreen` (UI), `ReaderModel` (Readium + page/scrub logic), `ReaderPrefs` (all appearance settings), `FormatSheet` (the Aa editor) |
+| `Resources/` | Assets and `domains.json` (the Z-Library mirror list) |
+
+## Core classes, one line each
+
+- `Account` : Z-Library sign-in, search filters, server choice and speed test.
+- `ZAPI` : the Z-Library app API client (mirror failover, login, search, download links). Only `Account`, `Downloads`, `DiscoverStore` and a few views call it.
+- `LibraryStore` : the books on the shelf, covers, progress, and where files are stored (default folder or a user-picked one).
+- `Downloads` : Z-Library downloads into the library.
+- `Readest` : Readest cloud sign-in, library listing and downloads (a second source of books).
+- `DiscoverStore` : remembers Discover shelves and the last search, merges new books in; also `CoverCache`.
+- `FontStore` : Google Fonts search/install and the CSS font declarations handed to the reader.
+- `FilePicker` : the one UIKit document picker that works when sideloaded. **Never use SwiftUI `fileImporter`.**
+- `ReadiumEnv` : shared Readium objects (asset retriever, publication opener).
+
+## Conventions
+
+- Screens read state from environment objects; they hold only view state (`@State`) themselves.
+- Settings screens use `card(title) { … }` and `row(label, value)` in `SettingsView`.
+- Controls that must be tappable never go in the top-right corner (the Duo's camera). Use the leading side or the bottom.
+- Reader preferences are optional values: `nil` means "use the book's own formatting".
+- Name clashes to qualify: `ReadiumShared.Link` vs `SwiftUI.Link`, `PDFKit.PDFDocument`, `ReadiumNavigator.Theme`.
+- Nothing here is compiled by Claude's workspace; the GitHub Actions build is the compiler. Paste build errors back to fix them.

@@ -28,7 +28,7 @@ struct DiscoverView: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)
-            .padding(.bottom, 110)
+            .padding(.bottom, 90)
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.immediately)

@@ -20,8 +20,11 @@ struct LibraryView: View {
         }
     }
 
-    private var current: LocalBook? {
-        library.books.filter { $0.started && $0.readable }.max { ($0.lastOpened ?? .distantPast) < ($1.lastOpened ?? .distantPast) }
+    /// Books you're partway through, most recently opened first.
+    private var recent: [LocalBook] {
+        library.books.filter { $0.started && !$0.finished && $0.readable }
+            .sorted { ($0.lastOpened ?? .distantPast) > ($1.lastOpened ?? .distantPast) }
+            .prefix(6).map { $0 }
     }
 
     var body: some View {
@@ -41,14 +44,14 @@ struct LibraryView: View {
                 if library.books.isEmpty {
                     emptyState
                 } else {
-                    if let c = current, filter == .all { continueCard(c) }
+                    if !recent.isEmpty, filter == .all { continueShelf }
                     chips
                     grid
                 }
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)
-            .padding(.bottom, 110)
+            .padding(.bottom, 90)
         }
         .scrollIndicators(.hidden)
         .confirmationDialog("Delete this book?", isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }), titleVisibility: .visible) {
@@ -82,12 +85,28 @@ struct LibraryView: View {
         .frame(maxWidth: .infinity)
     }
 
+    private var continueShelf: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionTitle(text: "Continue reading")
+            ScrollView(.horizontal) {
+                HStack(spacing: 12) {
+                    ForEach(recent) { b in
+                        continueCard(b)
+                            .containerRelativeFrame(.horizontal) { w, _ in recent.count == 1 ? w : w * 0.86 }
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollIndicators(.hidden)
+            .scrollTargetBehavior(.viewAligned)
+        }
+    }
+
     private func continueCard(_ b: LocalBook) -> some View {
         Button { tap(b) } label: {
             HStack(spacing: 16) {
                 LocalCover(book: b).frame(width: 84)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("CONTINUE READING").font(.caption2.weight(.heavy)).tracking(1.2).foregroundStyle(Theme.accent)
                     Text(b.title).font(.headline).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.leading)
                     if !b.author.isEmpty { Text(b.author).font(.subheadline).foregroundStyle(Theme.text2).lineLimit(1) }
                     Spacer(minLength: 4)
@@ -97,7 +116,7 @@ struct LibraryView: View {
                 Spacer(minLength: 0)
             }
             .padding(14)
-            .frame(maxWidth: .infinity, minHeight: 150, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 140, alignment: .leading)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(Theme.line, lineWidth: 0.5))
         }

@@ -37,7 +37,7 @@ struct SettingsView: View {
                 aboutCard
                 serverCard
             }
-            .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 110)
+            .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 90)
         }
         .scrollIndicators(.hidden)
         .sheet(isPresented: $showSignIn) { SignInView().presentationDetents([.medium, .large]).presentationBackground(Theme.bg) }
@@ -106,7 +106,7 @@ struct SettingsView: View {
         card("Readest") {
             if readest.signedIn {
                 row("Connected as", readest.email.isEmpty ? "Your Readest account" : readest.email)
-                Button { showReadestLibrary = true } label: { Label("Open my Readest library", systemImage: "icloud.and.arrow.down") }
+                Button { showReadestLibrary = true } label: { Label("Download from Readest Library", systemImage: "arrow.down") }
                     .buttonStyle(PrimaryButtonStyle())
                 textButton("Disconnect", destructive: true) { readest.signOut() }
             } else {
@@ -168,7 +168,8 @@ struct SettingsView: View {
             if library.storageName != nil {
                 textButton("Use the default folder") { requestStorage(.standard) }
             }
-            textButton("Look for new books in the folder") { Task { await library.rescan() } }
+            Button { Task { await library.rescan() } } label: { Label("Scan folder", systemImage: "arrow.clockwise") }
+                .buttonStyle(SecondaryButtonStyle())
         }
     }
 
@@ -203,8 +204,10 @@ struct SettingsView: View {
     private var aboutCard: some View {
         card("About") {
             row("Version", Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")
-            Text("eLibrary is an unofficial iPhone client inspired by the zlibrary.koplugin KOReader plugin, using Z-Library's undocumented app API, which can change or stop working at any time. For educational purposes: please respect copyright and use it responsibly. Reading is powered by the Readium toolkit; fonts come from Google Fonts.")
-                .font(.caption).foregroundStyle(Theme.text3)
+            Link(destination: URL(string: "https://github.com/jakebway/elibrary")!) {
+                HStack { Text("github.com/jakebway/elibrary"); Spacer(); Image(systemName: "arrow.up.right") }
+                    .foregroundStyle(Theme.accent)
+            }
         }
     }
 

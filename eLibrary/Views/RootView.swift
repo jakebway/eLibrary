@@ -45,7 +45,8 @@ struct RootView: View {
         reader = ReaderRequest(book: b)
     }
 
-    /// A plain bar: three icons with labels, amber for the one you're on.
+    /// Full-width Liquid Glass bar. It runs under the Duo's side bar and the home indicator;
+    /// the icons are still laid out across the whole width.
     private var tabBar: some View {
         HStack(spacing: 0) {
             ForEach(AppTab.allCases) { t in
@@ -54,7 +55,7 @@ struct RootView: View {
                         Image(systemName: t.icon).font(.system(size: 20, weight: .semibold))
                         Text(t.rawValue).font(.system(size: 11, weight: .semibold))
                     }
-                    .foregroundStyle(tab == t ? Theme.accent : Theme.text3)
+                    .foregroundStyle(tab == t ? Theme.accent : Color.white.opacity(0.6))
                     .frame(maxWidth: .infinity, minHeight: 50)
                     .contentShape(Rectangle())
                 }
@@ -62,7 +63,7 @@ struct RootView: View {
             }
         }
         .padding(.top, 6)
-        .background(Theme.bg.opacity(0.96).ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { Divider().overlay(Theme.line) }
+        .background { Color.clear.glass(Rectangle()).ignoresSafeArea() }
+        .ignoresSafeArea(.container, edges: .horizontal)
     }
 }
