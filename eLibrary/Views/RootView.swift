@@ -71,8 +71,9 @@ struct RootView: View {
 
     /// The window's own trailing inset: the Duo's status strip. Unlike the view's, it stays put when pages draw under the strip.
     private static func windowTrailing() -> CGFloat {
-        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows).first(where: \.isKeyWindow)?.safeAreaInsets.trailing ?? 0
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let windows: [UIWindow] = scenes.flatMap { $0.windows }
+        return windows.first(where: { $0.isKeyWindow })?.safeAreaInsets.trailing ?? 0
     }
 
     private func open(_ b: LocalBook) {
