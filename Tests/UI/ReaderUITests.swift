@@ -119,4 +119,35 @@ final class ReaderUITests: XCTestCase {
         if back.waitForExistence(timeout: 3) { back.tap(); settle(3) } else { XCTFail("no Back to page pill") }
         shot("23-after-back")
     }
+
+    // MARK: comics
+
+    /// Library with a comic, the comic reader (Panel Zoom, edge taps, controls), then Discover's compass browser.
+    func testComic() {
+        settle(4)
+        shot("c1-library")
+        let title = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'UITest Comic'")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 15), "comic on the shelf")
+        title.tap()
+        settle(8)
+        shot("c2-open")
+        at(0.5, 0.5).tap(); settle(1.5)              // first middle tap only hides the controls
+        shot("c3-first")
+        at(0.95, 0.5).tap(); settle(1.5)
+        shot("c4-next")
+        at(0.95, 0.5).tap(); settle(1.5)
+        shot("c5-next")
+        at(0.5, 0.3).press(forDuration: 0.05, thenDragTo: at(0.5, 0.75)); settle(1.5)   // swipe down: controls
+        shot("c6-controls")
+        let close = app.buttons["Close"]
+        if close.waitForExistence(timeout: 3) { close.tap() } else { at(0.08, 0.07).tap() }
+        settle(2)
+        app.buttons["Discover"].tap(); settle(3)
+        shot("c7-discover")
+        let browser = app.buttons["Browser"]
+        XCTAssertTrue(browser.waitForExistence(timeout: 5), "compass button")
+        browser.tap()
+        settle(30)                                   // first run compiles the ad-block lists, then loads GetComics
+        shot("c8-browser")
+    }
 }
