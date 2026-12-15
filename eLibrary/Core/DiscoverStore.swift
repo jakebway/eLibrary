@@ -68,7 +68,13 @@ final class DiscoverStore: ObservableObject {
 }
 
 /// Covers load once and are kept, in memory and on disk, so shelves don't flash or refetch when you come back.
-final class CoverCache {
+///
+/// `actor`, not a plain class: `preload(_:)` fires off several concurrent `load(_:)` calls via a task group, and each
+/// one reads/writes the `inflight` dictionary. A plain class gave no synchronization for that, so concurrent Tasks
+/// could tear the Dictionary's storage mid-mutation - the exact crash this caused ("unrecognized selector sent to
+/// instance 0x8000000000000000" out of `Dictionary._Variant.setValue(_:forKey:)`, called from `CoverCache.load`,
+/// triggered by `preload`'s task group). `NSCache` is documented thread-safe, so only `inflight` needed the actor.
+actor CoverCache {
     static let shared = CoverCache()
     private let mem = NSCache<NSURL, UIImage>()
     private let session: URLSession = {
@@ -123,7 +129,7 @@ struct CachedImage<Placeholder: View>: View {
             if let image { Image(uiImage: image).resizable().scaledToFill() } else { placeholder() }
         }
         .task(id: url) {
-            if let c = CoverCache.shared.cached(url) { image = c; return }
+            if let c = await CoverCache.shared.cached(url) { image = c; return }
             image = await CoverCache.shared.load(url)
         }
     }
