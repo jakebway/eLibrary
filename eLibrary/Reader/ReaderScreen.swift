@@ -34,7 +34,10 @@ struct ReaderScreen: View {
                 ProgressView().tint(Theme.accent).scaleEffect(1.3)
             }
 
-            if (model.chrome || model.scrubbing), model.navigatorVC != nil { chrome.transition(.opacity) }
+            if (model.chrome || model.scrubbing), model.navigatorVC != nil {
+                // The Duo's side bar shrinks the safe area, but the page already runs edge to edge, so the controls do too.
+                chrome.ignoresSafeArea(.container, edges: .horizontal).transition(.opacity)
+            }
         }
         .statusBarHidden(!model.chrome)
         .persistentSystemOverlays(model.chrome ? .automatic : .hidden)
