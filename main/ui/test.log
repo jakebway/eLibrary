@@ -1,298 +1,132 @@
-    t =    47.92s         Wait for com.apple.springboard to idle
-    t =    48.02s     Synthesize event
-    t =    48.02s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    48.08s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    48.12s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    48.44s     Wait for com.jakebway.elibrary to idle
-    t =    48.80s Tap Window (First Match)[0.93, 0.50]
-    t =    48.80s     Wait for com.jakebway.elibrary to idle
-    t =    48.81s     Find the Window (First Match)
-    t =    48.85s     Check for interrupting elements affecting Window
-    t =    49.00s         Wait for com.apple.springboard to idle
-    t =    49.10s     Synthesize event
-    t =    49.10s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    49.15s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    49.19s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    49.53s     Wait for com.jakebway.elibrary to idle
-    t =    49.90s Tap Window (First Match)[0.93, 0.50]
-    t =    49.90s     Wait for com.jakebway.elibrary to idle
-    t =    49.91s     Find the Window (First Match)
-    t =    49.95s     Check for interrupting elements affecting Window
-    t =    50.05s         Wait for com.apple.springboard to idle
-    t =    50.11s     Synthesize event
-    t =    50.11s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    50.15s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    50.22s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    50.55s     Wait for com.jakebway.elibrary to idle
-    t =    50.90s Tap Window (First Match)[0.93, 0.50]
-    t =    50.90s     Wait for com.jakebway.elibrary to idle
-    t =    50.91s     Find the Window (First Match)
-    t =    50.96s     Check for interrupting elements affecting Window
-    t =    51.11s         Wait for com.apple.springboard to idle
-    t =    51.23s     Synthesize event
-    t =    51.23s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    51.30s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    51.36s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    51.68s     Wait for com.jakebway.elibrary to idle
-    t =    52.04s Tap Window (First Match)[0.93, 0.50]
-    t =    52.04s     Wait for com.jakebway.elibrary to idle
-    t =    52.05s     Find the Window (First Match)
-    t =    52.09s     Check for interrupting elements affecting Window
-    t =    52.22s         Wait for com.apple.springboard to idle
-    t =    52.29s     Synthesize event
-    t =    52.30s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    52.34s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    52.40s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    52.71s     Wait for com.jakebway.elibrary to idle
-    t =    53.08s Tap Window (First Match)[0.93, 0.50]
-    t =    53.08s     Wait for com.jakebway.elibrary to idle
-    t =    53.09s     Find the Window (First Match)
-    t =    53.13s     Check for interrupting elements affecting Window
-    t =    53.26s         Wait for com.apple.springboard to idle
-    t =    53.34s     Synthesize event
-    t =    53.34s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    53.38s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    53.45s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    53.78s     Wait for com.jakebway.elibrary to idle
-    t =    54.15s Tap Window (First Match)[0.93, 0.50]
-    t =    54.15s     Wait for com.jakebway.elibrary to idle
-    t =    54.16s     Find the Window (First Match)
-    t =    54.23s     Check for interrupting elements affecting Window
-    t =    54.35s         Wait for com.apple.springboard to idle
-    t =    54.42s     Synthesize event
-    t =    54.43s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    54.47s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    54.52s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    54.83s     Wait for com.jakebway.elibrary to idle
-    t =    55.20s Tap Window (First Match)[0.93, 0.50]
-    t =    55.20s     Wait for com.jakebway.elibrary to idle
-    t =    55.20s     Find the Window (First Match)
-    t =    55.24s     Check for interrupting elements affecting Window
-    t =    55.33s         Wait for com.apple.springboard to idle
-    t =    55.42s     Synthesize event
-    t =    55.42s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    55.48s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    55.52s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    55.83s     Wait for com.jakebway.elibrary to idle
-    t =    56.19s Tap Window (First Match)[0.93, 0.50]
-    t =    56.19s     Wait for com.jakebway.elibrary to idle
-    t =    56.20s     Find the Window (First Match)
-    t =    56.22s     Check for interrupting elements affecting Window
-    t =    56.34s         Wait for com.apple.springboard to idle
-    t =    56.41s     Synthesize event
-    t =    56.41s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    56.46s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    56.49s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    56.81s     Wait for com.jakebway.elibrary to idle
-    t =    57.18s Tap Window (First Match)[0.93, 0.50]
-    t =    57.18s     Wait for com.jakebway.elibrary to idle
-    t =    57.19s     Find the Window (First Match)
-    t =    57.22s     Check for interrupting elements affecting Window
-    t =    57.35s         Wait for com.apple.springboard to idle
-    t =    57.42s     Synthesize event
-    t =    57.42s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    57.56s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    57.61s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    57.91s     Wait for com.jakebway.elibrary to idle
-    t =    58.27s Tap Window (First Match)[0.93, 0.50]
-    t =    58.28s     Wait for com.jakebway.elibrary to idle
-    t =    58.28s     Find the Window (First Match)
-    t =    58.33s     Check for interrupting elements affecting Window
-    t =    58.46s         Wait for com.apple.springboard to idle
-    t =    58.57s     Synthesize event
-    t =    58.57s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    58.62s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    58.68s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    58.99s     Wait for com.jakebway.elibrary to idle
-    t =    59.36s Tap Window (First Match)[0.93, 0.50]
-    t =    59.36s     Wait for com.jakebway.elibrary to idle
-    t =    59.37s     Find the Window (First Match)
-    t =    59.40s     Check for interrupting elements affecting Window
-    t =    59.51s         Wait for com.apple.springboard to idle
-    t =    59.59s     Synthesize event
-    t =    59.59s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    59.62s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    59.67s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    60.00s     Wait for com.jakebway.elibrary to idle
-    t =    60.64s Added attachment named '07-mid-run'
-    t =    60.64s Tap Window (First Match)[0.93, 0.50]
-    t =    60.64s     Wait for com.jakebway.elibrary to idle
-    t =    60.64s     Find the Window (First Match)
-    t =    60.68s     Check for interrupting elements affecting Window
-    t =    60.97s         Wait for com.apple.springboard to idle
-    t =    61.05s     Synthesize event
-    t =    61.05s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    61.08s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    61.12s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    61.44s     Wait for com.jakebway.elibrary to idle
-    t =    61.80s Tap Window (First Match)[0.93, 0.50]
-    t =    61.81s     Wait for com.jakebway.elibrary to idle
-    t =    61.83s     Find the Window (First Match)
-    t =    62.03s     Check for interrupting elements affecting Window
-    t =    62.15s         Wait for com.apple.springboard to idle
-    t =    62.23s     Synthesize event
-    t =    62.23s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    62.74s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    63.12s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    63.83s     Wait for com.jakebway.elibrary to idle
-    t =    64.20s Tap Window (First Match)[0.93, 0.50]
-    t =    64.20s     Wait for com.jakebway.elibrary to idle
-    t =    64.21s     Find the Window (First Match)
-    t =    64.25s     Check for interrupting elements affecting Window
-    t =    64.44s Ignoring failure to get hierarchy for remote element in process 21478 (Error getting main window kAXErrorServerNotFound)
-    t =    64.49s         Wait for com.apple.springboard to idle
-    t =    64.65s     Synthesize event
-    t =    64.66s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    64.78s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    64.83s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    65.20s     Wait for com.jakebway.elibrary to idle
-    t =    65.57s Tap Window (First Match)[0.93, 0.50]
-    t =    65.57s     Wait for com.jakebway.elibrary to idle
-    t =    65.64s     Find the Window (First Match)
-    t =    65.70s     Check for interrupting elements affecting Window
-    t =    65.78s Ignoring failure to get hierarchy for remote element in process 21478 (Error getting main window kAXErrorServerNotFound)
-    t =    65.82s         Wait for com.apple.springboard to idle
-    t =    65.91s     Synthesize event
-    t =    65.91s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    66.03s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    66.13s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    66.50s     Wait for com.jakebway.elibrary to idle
-    t =    66.87s Tap Window (First Match)[0.93, 0.50]
-    t =    66.87s     Wait for com.jakebway.elibrary to idle
-    t =    66.88s     Find the Window (First Match)
-    t =    67.00s     Check for interrupting elements affecting Window
-    t =    67.19s Ignoring failure to get hierarchy for remote element in process 21478 (Error getting main window kAXErrorServerNotFound)
-    t =    67.24s         Wait for com.apple.springboard to idle
-    t =    67.34s     Synthesize event
-    t =    67.34s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    67.39s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    67.45s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    67.76s     Wait for com.jakebway.elibrary to idle
-    t =    68.13s Tap Window (First Match)[0.93, 0.50]
-    t =    68.13s     Wait for com.jakebway.elibrary to idle
-    t =    68.14s     Find the Window (First Match)
-    t =    68.23s     Check for interrupting elements affecting Window
-    t =    68.32s Ignoring failure to get hierarchy for remote element in process 21478 (Error getting main window kAXErrorServerNotFound)
-    t =    68.36s         Wait for com.apple.springboard to idle
-    t =    68.45s     Synthesize event
-    t =    68.45s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    68.48s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    69.00s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    69.38s     Wait for com.jakebway.elibrary to idle
-    t =    69.75s Tap Window (First Match)[0.93, 0.50]
-    t =    69.75s     Wait for com.jakebway.elibrary to idle
-    t =    69.77s     Find the Window (First Match)
-    t =    69.93s     Check for interrupting elements affecting Window
-    t =    70.21s         Wait for com.apple.springboard to idle
-    t =    70.31s     Synthesize event
-    t =    70.31s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    70.40s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    70.46s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    70.84s     Wait for com.jakebway.elibrary to idle
-    t =    71.22s Tap Window (First Match)[0.93, 0.50]
-    t =    71.22s     Wait for com.jakebway.elibrary to idle
-    t =    71.23s     Find the Window (First Match)
-    t =    71.35s     Check for interrupting elements affecting Window
-    t =    71.58s         Wait for com.apple.springboard to idle
-    t =    71.68s     Synthesize event
-    t =    71.69s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    71.72s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    71.81s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    72.13s     Wait for com.jakebway.elibrary to idle
-    t =    72.50s Tap Window (First Match)[0.93, 0.50]
-    t =    72.50s     Wait for com.jakebway.elibrary to idle
-    t =    72.51s     Find the Window (First Match)
-    t =    72.58s     Check for interrupting elements affecting Window
-    t =    72.80s         Wait for com.apple.springboard to idle
-    t =    72.90s     Synthesize event
-    t =    72.91s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    73.05s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    73.19s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    73.68s     Wait for com.jakebway.elibrary to idle
-    t =    74.06s Tap Window (First Match)[0.93, 0.50]
-    t =    74.06s     Wait for com.jakebway.elibrary to idle
-    t =    74.06s     Find the Window (First Match)
-    t =    74.28s     Check for interrupting elements affecting Window
-    t =    74.44s         Wait for com.apple.springboard to idle
-    t =    74.53s     Synthesize event
-    t =    74.54s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    74.58s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    74.67s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    75.11s     Wait for com.jakebway.elibrary to idle
-    t =    75.64s Tap Window (First Match)[0.93, 0.50]
-    t =    75.64s     Wait for com.jakebway.elibrary to idle
-    t =    75.64s     Find the Window (First Match)
-    t =    75.67s     Check for interrupting elements affecting Window
-    t =    75.78s Ignoring failure to get hierarchy for remote element in process 22703 (Error getting main window kAXErrorServerNotFound)
-    t =    75.84s         Wait for com.apple.springboard to idle
-    t =    75.91s     Synthesize event
-    t =    75.91s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    75.96s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    75.99s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    76.33s     Wait for com.jakebway.elibrary to idle
-    t =    76.70s Tap Window (First Match)[0.93, 0.50]
-    t =    76.70s     Wait for com.jakebway.elibrary to idle
-    t =    76.72s     Find the Window (First Match)
-    t =    76.80s     Check for interrupting elements affecting Window
-    t =    76.93s Ignoring failure to get hierarchy for remote element in process 22703 (Error getting main window kAXErrorServerNotFound)
-    t =    77.03s         Wait for com.apple.springboard to idle
-    t =    77.13s     Synthesize event
-    t =    77.14s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    77.25s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    77.29s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    77.68s     Wait for com.jakebway.elibrary to idle
-    t =    78.04s Tap Window (First Match)[0.93, 0.50]
-    t =    78.04s     Wait for com.jakebway.elibrary to idle
-    t =    78.05s     Find the Window (First Match)
-    t =    78.08s     Check for interrupting elements affecting Window
-    t =    78.20s Ignoring failure to get hierarchy for remote element in process 22703 (Error getting main window kAXErrorServerNotFound)
-    t =    78.28s         Wait for com.apple.springboard to idle
-    t =    78.35s     Synthesize event
-    t =    78.36s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    78.42s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    78.47s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    78.79s     Wait for com.jakebway.elibrary to idle
-    t =    79.15s Tap Window (First Match)[0.93, 0.50]
-    t =    79.15s     Wait for com.jakebway.elibrary to idle
-    t =    79.16s     Find the Window (First Match)
-    t =    79.23s     Check for interrupting elements affecting Window
-    t =    79.36s Ignoring failure to get hierarchy for remote element in process 22703 (Error getting main window kAXErrorServerNotFound)
-    t =    79.48s         Wait for com.apple.springboard to idle
-    t =    79.65s     Synthesize event
-    t =    79.65s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    79.80s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    79.89s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    80.25s     Wait for com.jakebway.elibrary to idle
-UITEST thirty page turns took 37.58514904975891 seconds
-    t =    83.91s Added attachment named '08-after-30-turns'
-    t =    83.91s Tear Down
-Test Case '-[eLibraryUITests.ReaderUITests testPaging]' passed (84.457 seconds).
-Test Suite 'ReaderUITests' failed at 2026-12-15 07:58:31.798.
-	 Executed 3 tests, with 1 failure (0 unexpected) in 195.447 (195.469) seconds
-Test Suite 'eLibraryUITests.xctest' failed at 2026-12-15 07:58:31.810.
-	 Executed 3 tests, with 1 failure (0 unexpected) in 195.447 (195.481) seconds
-Test Suite 'All tests' failed at 2026-12-15 07:58:31.811.
-	 Executed 3 tests, with 1 failure (0 unexpected) in 195.447 (195.485) seconds
-2026-12-15 07:58:33.165 xcodebuild[15087:52995] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
-2026-12-15 07:58:33.168 xcodebuild[15087:52995] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
-2026-12-15 07:58:33.169 xcodebuild[15087:52995] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
-2026-12-15 07:58:33.169 xcodebuild[15087:52995] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
-2026-12-15 07:58:33.172 xcodebuild[15087:52995] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
-2026-12-15 07:58:33.172 xcodebuild[15087:52995] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
-2026-12-15 07:58:33.445 xcodebuild[15087:52995] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
-2026-12-15 07:58:33.445 xcodebuild[15087:52995] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
-2026-12-15 07:58:33.445 xcodebuild[15087:52995] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
-2026-12-15 07:58:33.445 xcodebuild[15087:52995] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
-2026-12-15 07:58:33.479 xcodebuild[15087:52995] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
-2026-12-15 07:58:33.479 xcodebuild[15087:52995] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
-2026-12-15 07:59:36.629 xcodebuild[15087:52995] [MT] IDETestOperationsObserverDebug: 298.434 elapsed -- Testing started completed.
-2026-12-15 07:59:36.629 xcodebuild[15087:52995] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
-2026-12-15 07:59:36.629 xcodebuild[15087:52995] [MT] IDETestOperationsObserverDebug: 298.434 sec, +298.434 sec -- end
+Command line invocation:
+    /Applications/Xcode_27.1.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project eLibrary.xcodeproj -scheme eLibrary -destination id=6258D2C3-165A-44AB-BB24-00C7C434F5C8 -derivedDataPath build-ui "-only-testing:eLibraryUITests/ReaderUITests/testLinks" -resultBundlePath ui.xcresult
+
+Resolve Package Graph
+
+
+Resolved source packages:
+  ReadiumZIPFoundation: https://github.com/readium/ZIPFoundation.git @ 3.0.2
+  Zip: https://github.com/marmelroy/Zip.git @ 2.1.2
+  SwiftSoup: https://github.com/scinfu/SwiftSoup.git @ 2.15.0
+  ReadiumFuzi: https://github.com/readium/Fuzi.git @ 4.0.1
+  CryptoSwift: https://github.com/krzyzanowskim/CryptoSwift.git @ 1.10.0
+  GCDWebServer: https://github.com/readium/GCDWebServer.git @ 4.0.1
+  SQLite.swift: https://github.com/stephencelis/SQLite.swift.git @ 0.17.0
+  Readium: https://github.com/readium/swift-toolkit @ 3.11.1
+  DifferenceKit: https://github.com/ra1028/DifferenceKit.git @ 1.3.0
+
+Writing result bundle at path:
+	/Users/runner/work/elibrary/elibrary/ui.xcresult
+
+2026-12-15 08:19:19.515 xcodebuild[11987:43942] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 08:19:19.516 xcodebuild[11987:43942] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 08:19:27.552771+0000 eLibraryUITests-Runner[12129:45116] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-15 08:19:53.071.
+Test Suite 'eLibraryUITests.xctest' started at 2026-12-15 08:19:53.075.
+Test Suite 'ReaderUITests' started at 2026-12-15 08:19:53.075.
+Test Case '-[eLibraryUITests.ReaderUITests testLinks]' started.
+    t =     0.04s Start Test at 2026-12-15 08:19:53.114
+    t =     0.23s Set Up
+    t =     0.25s     Open com.jakebway.elibrary
+    t =     0.25s         Launch com.jakebway.elibrary
+2026-12-15 08:19:54.390 xcodebuild[11987:43942] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-15 08:19:54.390 xcodebuild[11987:43942] [MT] IDELaunchParametersSnapshot: no debugger version
+2026-12-15 08:19:54.626 xcodebuild[11987:43942] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 08:19:54.629 xcodebuild[11987:43942] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+objc[12129]: Class UIAccessibilityLoaderWebShared is implemented in both /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.Oj8Myu/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x107e1c310) and /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.Oj8Myu/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x107ecc398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =    10.37s             Setting up automation session
+    t =    15.94s             Wait for com.jakebway.elibrary to idle
+    t =    21.81s Added attachment named '01-library'
+    t =    21.93s Waiting 10.0s for StaticText (First Match) to exist
+    t =    23.00s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    23.00s         Checking existence of `StaticText (First Match)`
+    t =    23.27s Tap StaticText (First Match)
+    t =    23.27s     Wait for com.jakebway.elibrary to idle
+    t =    23.30s     Find the StaticText (First Match)
+    t =    23.47s     Check for interrupting elements affecting "UITest Book" StaticText
+    t =    23.76s         Wait for com.apple.springboard to idle
+    t =    24.10s     Synthesize event
+    t =    24.67s     Wait for com.jakebway.elibrary to idle
+    t =    32.88s Tap Window (First Match)[0.50, 0.50]
+    t =    32.88s     Wait for com.jakebway.elibrary to idle
+    t =    32.99s     Find the Window (First Match)
+    t =    33.10s     Check for interrupting elements affecting Window
+    t =    33.42s Ignoring failure to get hierarchy for remote element in process 12546 (Error getting main window kAXErrorServerNotFound)
+    t =    33.42s         Wait for com.apple.springboard to idle
+    t =    33.53s     Synthesize event
+    t =    33.54s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    33.63s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    33.76s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    34.09s     Wait for com.jakebway.elibrary to idle
+    t =    35.93s Added attachment named '20-footnote-page'
+    t =    35.93s Tap Window (First Match)[0.77, 0.84]
+    t =    35.93s     Wait for com.jakebway.elibrary to idle
+    t =    35.94s     Find the Window (First Match)
+    t =    36.08s     Check for interrupting elements affecting Window
+    t =    36.27s         Wait for com.apple.springboard to idle
+    t =    36.37s     Synthesize event
+    t =    36.37s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    36.65s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    36.75s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    37.12s     Wait for com.jakebway.elibrary to idle
+    t =    47.49s Added attachment named '21-after-footnote-tap'
+/Users/runner/work/elibrary/elibrary/Tests/UI/ReaderUITests.swift:114: error: -[eLibraryUITests.ReaderUITests testLinks] : XCTAssertGreaterThan failed: ("0.0") is not greater than ("0.02") - tapping the footnote should jump to its note
+    t =    48.45s Tap Window (First Match)[0.50, 0.50]
+    t =    48.46s     Wait for com.jakebway.elibrary to idle
+    t =    48.46s     Find the Window (First Match)
+    t =    48.61s     Check for interrupting elements affecting Window
+    t =    48.81s         Wait for com.apple.springboard to idle
+    t =    48.92s     Synthesize event
+    t =    48.92s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    49.28s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    49.49s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    49.88s     Wait for com.jakebway.elibrary to idle
+    t =    51.24s Added attachment named '22-back-pill'
+    t =    51.25s Waiting 3.0s for Any (First Match) to exist
+    t =    52.30s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    52.31s         Checking existence of `Any (First Match)`
+    t =    52.80s         Capturing element debug description
+    t =    53.33s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    53.33s         Checking existence of `Any (First Match)`
+    t =    53.63s         Capturing element debug description
+    t =    54.26s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    54.26s         Checking existence of `Any (First Match)`
+    t =    54.49s         Capturing element debug description
+    t =    54.49s     Checking existence of `Any (First Match)`
+    t =    54.86s Collecting debug information to assist test failure triage
+    t =    54.86s     Requesting snapshot of accessibility hierarchy for app with pid 12372
+/Users/runner/work/elibrary/elibrary/Tests/UI/ReaderUITests.swift:119: error: -[eLibraryUITests.ReaderUITests testLinks] : failed - no Back to page pill
+    t =    55.60s Added attachment named '23-after-back'
+    t =    55.60s Tear Down
+Test Case '-[eLibraryUITests.ReaderUITests testLinks]' failed (56.060 seconds).
+Test Suite 'ReaderUITests' failed at 2026-12-15 08:20:49.175.
+	 Executed 1 test, with 2 failures (0 unexpected) in 56.060 (56.100) seconds
+Test Suite 'eLibraryUITests.xctest' failed at 2026-12-15 08:20:49.190.
+	 Executed 1 test, with 2 failures (0 unexpected) in 56.060 (56.115) seconds
+Test Suite 'Selected tests' failed at 2026-12-15 08:20:49.192.
+	 Executed 1 test, with 2 failures (0 unexpected) in 56.060 (56.121) seconds
+2026-12-15 08:20:49.413 xcodebuild[11987:43942] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 08:20:49.414 xcodebuild[11987:43942] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 08:20:49.414 xcodebuild[11987:43942] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 08:20:49.414 xcodebuild[11987:43942] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 08:20:49.424 xcodebuild[11987:43942] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 08:20:49.427 xcodebuild[11987:43942] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 08:20:49.472 xcodebuild[11987:43942] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 08:20:49.473 xcodebuild[11987:43942] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 08:20:49.473 xcodebuild[11987:43942] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 08:20:49.473 xcodebuild[11987:43942] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 08:20:49.552 xcodebuild[11987:43942] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 08:20:49.552 xcodebuild[11987:43942] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 08:21:52.147 xcodebuild[11987:43942] [MT] IDETestOperationsObserverDebug: 155.408 elapsed -- Testing started completed.
+2026-12-15 08:21:52.147 xcodebuild[11987:43942] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-15 08:21:52.147 xcodebuild[11987:43942] [MT] IDETestOperationsObserverDebug: 155.408 sec, +155.408 sec -- end
 
 Test session results, code coverage, and logs:
 	/Users/runner/work/elibrary/elibrary/ui.xcresult
 
 Failing tests:
+	ReaderUITests.testLinks()
 	ReaderUITests.testLinks()
 
 ** TEST EXECUTE FAILED **
