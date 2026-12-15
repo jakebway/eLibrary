@@ -189,3 +189,30 @@ struct GetButton: View {
         .buttonStyle(.plain)
     }
 }
+
+
+/// Whether the tab bar / pill and the status bar are tucked away. Scrolling down puts them away, scrolling up (or
+/// reaching the top) brings them back, the same way PanelSnap's reader does it.
+final class ChromeState: ObservableObject {
+    @Published var hidden = false
+}
+
+private struct HidesChromeOnScroll: ViewModifier {
+    @EnvironmentObject var chrome: ChromeState
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y + $0.contentInsets.top }) { old, new in
+                let delta = new - old
+                if new <= 12 { if chrome.hidden { chrome.hidden = false } }
+                else if delta > 14 { if !chrome.hidden { chrome.hidden = true } }
+                else if delta < -14 { if chrome.hidden { chrome.hidden = false } }
+            }
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    func hidesChromeOnScroll() -> some View { modifier(HidesChromeOnScroll()) }
+}

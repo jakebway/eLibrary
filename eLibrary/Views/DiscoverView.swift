@@ -48,6 +48,7 @@ struct DiscoverView: View {
             .padding(.bottom, 30)
         }
         .scrollIndicators(.hidden)
+        .hidesChromeOnScroll()
         .scrollDismissesKeyboard(.immediately)
         // Changing a filter while a search is showing runs it again, so the results reorder or narrow on the spot.
         .onChange(of: account.filters) { _, _ in

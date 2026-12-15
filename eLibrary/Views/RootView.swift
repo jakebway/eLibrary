@@ -19,7 +19,8 @@ struct RootView: View {
     @EnvironmentObject var fonts: FontStore
     @State private var tab: AppTab = .library
     @State private var reader: ReaderRequest?
-    @State private var duoStrip: CGFloat = 0     // remembered, so hiding the status bar can't flip the layout back to a bottom bar
+    @StateObject private var chrome = ChromeState()
+    @State private var duoStrip: CGFloat = 0     // remembered while folded, so hiding the status bar can't flip the layout to a bottom bar
 
     var body: some View {
         GeometryReader { geo in
@@ -28,8 +29,11 @@ struct RootView: View {
             // strip so they draw under it (no black bar), and the pill is shifted into it, centred under the widget.
             // On every other screen shape it is a normal bottom bar.
             let seen = geo.safeAreaInsets.trailing
-            let strip = seen > 30 ? seen : duoStrip
+            // The inner (unfolded) screen is wider than 500 pt and has no strip, so never reuse the folded width there.
+            let folded = geo.size.width + (seen > 30 ? seen : 0) <= 500
+            let strip = seen > 30 ? seen : (folded ? duoStrip : 0)
             let side = strip > 30
+            let wide = !side && geo.size.width > 500
             ZStack(alignment: .bottomTrailing) {
                 Theme.bg.ignoresSafeArea()
                 Group {
@@ -40,9 +44,10 @@ struct RootView: View {
                     }
                 }
                 .environment(\.stripInset, side ? strip : 0)
-                .safeAreaInset(edge: .bottom, spacing: 0) { if !side { bottomBar } }
-                .ignoresSafeArea(.container, edges: .trailing)
-                .frame(width: geo.size.width + (side ? strip : 0), height: geo.size.height)
+                .safeAreaInset(edge: .bottom, spacing: 0) { if !side && !chrome.hidden { bottomBar.transition(.move(edge: .bottom).combined(with: .opacity)) } }
+                // On the unfolded screen only the top-right corner holds the status widget, so pages start higher.
+                .ignoresSafeArea(.container, edges: wide ? [.trailing, .top] : .trailing)
+                .frame(width: geo.size.width + (side && seen > 30 ? strip : 0), height: geo.size.height)
                 .frame(width: geo.size.width, height: geo.size.height, alignment: .leading)
                 .transition(.opacity)
 
@@ -53,12 +58,19 @@ struct RootView: View {
                     }
                     .offset(x: (strip + 60) / 2)        // the 60 pt column moves from the content's edge to the strip's middle
                     .padding(.bottom, 12)
+                    .opacity(chrome.hidden ? 0 : 1)
+                    .offset(y: chrome.hidden ? 160 : 0)
+                    .allowsHitTesting(!chrome.hidden)
                     .animation(.snappy, value: tab)
                 }
             }
+            .animation(.snappy, value: chrome.hidden)
+            .onChange(of: tab) { _, _ in chrome.hidden = false }
             .onChange(of: seen) { _, v in if v > 30 { duoStrip = v } }
             .onAppear { if seen > 30 { duoStrip = seen } }
         }
+        .environmentObject(chrome)
+        .statusBarHidden(chrome.hidden)
         .fullScreenCover(item: $reader) { req in
             if req.book.isComic {
                 ComicReaderScreen(book: req.book, library: library) { reader = nil }

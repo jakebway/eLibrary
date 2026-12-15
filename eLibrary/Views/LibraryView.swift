@@ -83,6 +83,7 @@ struct LibraryView: View {
             .padding(.bottom, 30)
         }
         .scrollIndicators(.hidden)
+        .hidesChromeOnScroll()
         .confirmationDialog("Delete this book?", isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }), titleVisibility: .visible) {
             Button("Delete from device", role: .destructive) { if let b = toDelete { library.delete(b) }; toDelete = nil }
         } message: { Text(toDelete?.title ?? "") }
