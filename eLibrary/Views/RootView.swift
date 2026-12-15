@@ -24,9 +24,10 @@ struct RootView: View {
     var body: some View {
         GeometryReader { geo in
             // On the folded iPhone Duo the system keeps a strip on the trailing edge for the status widget and camera.
-            // The pages draw under it (no black bar); the tab pill, and in Settings the stat circles, sit inside it.
+            // The layout itself stays left of it (so taps behave like everywhere else); the pages are widened by the
+            // strip so they draw under it (no black bar), and the pill is shifted into it, centred under the widget.
             // On every other screen shape it is a normal bottom bar.
-            let seen = max(geo.safeAreaInsets.trailing, Self.windowTrailing())
+            let seen = geo.safeAreaInsets.trailing
             let strip = seen > 30 ? seen : duoStrip
             let side = strip > 30
             ZStack(alignment: .bottomTrailing) {
@@ -39,15 +40,18 @@ struct RootView: View {
                     }
                 }
                 .environment(\.stripInset, side ? strip : 0)
-                .transition(.opacity)
                 .safeAreaInset(edge: .bottom, spacing: 0) { if !side { bottomBar } }
+                .ignoresSafeArea(.container, edges: .trailing)
+                .frame(width: geo.size.width + (side ? strip : 0), height: geo.size.height)
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .leading)
+                .transition(.opacity)
 
                 if side {
                     VStack(spacing: 12) {
                         if tab == .settings { statCircles.transition(.opacity) }
                         sideBar
                     }
-                    .padding(.trailing, max(8, (strip - 60) / 2))   // centred in the strip, under the status widget
+                    .offset(x: (strip + 60) / 2)        // the 60 pt column moves from the content's edge to the strip's middle
                     .padding(.bottom, 12)
                     .animation(.snappy, value: tab)
                 }
@@ -55,7 +59,6 @@ struct RootView: View {
             .onChange(of: seen) { _, v in if v > 30 { duoStrip = v } }
             .onAppear { if seen > 30 { duoStrip = seen } }
         }
-        .ignoresSafeArea(.container, edges: .trailing)
         .fullScreenCover(item: $reader) { req in
             if req.book.isComic {
                 ComicReaderScreen(book: req.book, library: library) { reader = nil }
