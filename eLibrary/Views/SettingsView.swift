@@ -29,7 +29,6 @@ struct SettingsView: View {
                 readingCard
                 fontsCard
                 libraryCard
-                storageCard
                 aboutCard
                 serverCard
             }
@@ -119,13 +118,7 @@ struct SettingsView: View {
     private var libraryCard: some View {
         card("Library") {
             row("Books", "\(library.books.count)")
-            textButton("Look for new books in the folder") { Task { await library.rescan() } }
-        }
-    }
-
-    private var storageCard: some View {
-        card("Storage") {
-            row("Books are saved in", library.storageName ?? "eLibrary (default)")
+            row("Saved in", library.storageName ?? "eLibrary (default)")
             Text(library.storageName == nil
                  ? "In the Files app: On My iPhone → eLibrary → Books. Drop EPUB or PDF files there and they show up on your shelf."
                  : "Your own folder. New downloads and imports are saved there, and any EPUB or PDF already inside it is added to your shelf.")
@@ -137,6 +130,7 @@ struct SettingsView: View {
             if library.storageName != nil {
                 textButton("Use the default folder") { requestStorage(.standard) }
             }
+            textButton("Look for new books in the folder") { Task { await library.rescan() } }
         }
     }
 
