@@ -42,7 +42,6 @@ struct SettingsView: View {
             .padding(.leading, 20).padding(.trailing, 20 + strip).padding(.top, 8).padding(.bottom, 30)
         }
         .scrollIndicators(.hidden)
-        .hidesChromeOnScroll()
         .sheet(isPresented: $showSignIn) { SignInView().presentationDetents([.medium, .large]).presentationBackground(Theme.bg) }
         .sheet(isPresented: $showReadestSignIn) { ReadestSignInView().presentationDetents([.medium, .large]).presentationBackground(Theme.bg) }
         .sheet(isPresented: $showFonts) { FontsView().presentationDetents([.large]).presentationBackground(Theme.bg) }
