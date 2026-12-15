@@ -195,6 +195,9 @@ struct GetButton: View {
 /// reaching the top) brings them back, the same way PanelSnap's reader does it.
 final class ChromeState: ObservableObject {
     @Published var hidden = false
+    @Published var keyboard = false
+    /// The tab bar / pill also gets out of the way while the keyboard is up.
+    var menuHidden: Bool { hidden || keyboard }
     /// One curve for the status bar, the pill and the bottom bar, so they move away together.
     static let animation = Animation.easeInOut(duration: 0.3)
 }

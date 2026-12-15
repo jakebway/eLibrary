@@ -44,7 +44,7 @@ struct RootView: View {
                     }
                 }
                 .environment(\.stripInset, side ? strip : 0)
-                .safeAreaInset(edge: .bottom, spacing: 0) { if !side && !chrome.hidden { bottomBar.transition(.move(edge: .bottom)) } }
+                .safeAreaInset(edge: .bottom, spacing: 0) { if !side && !chrome.menuHidden { bottomBar.transition(.move(edge: .bottom)) } }
                 // On the unfolded screen only the top-right corner holds the status widget, so pages start higher.
                 .ignoresSafeArea(.container, edges: wide ? [.trailing, .top] : .trailing)
                 .frame(width: geo.size.width + (side && seen > 30 ? strip : 0), height: geo.size.height)
@@ -58,18 +58,24 @@ struct RootView: View {
                     }
                     .offset(x: (strip + 60) / 2)        // the 60 pt column moves from the content's edge to the strip's middle
                     .padding(.bottom, 12)
-                    .opacity(chrome.hidden ? 0 : 1)
-                    .offset(y: chrome.hidden ? 160 : 0)
-                    .allowsHitTesting(!chrome.hidden)
+                    .opacity(chrome.menuHidden ? 0 : 1)
+                    .offset(y: chrome.menuHidden ? 160 : 0)
+                    .allowsHitTesting(!chrome.menuHidden)
                     .animation(.snappy, value: tab)
                 }
             }
-            .animation(ChromeState.animation, value: chrome.hidden)
+            .animation(ChromeState.animation, value: chrome.menuHidden)
             .onChange(of: tab) { _, _ in withAnimation(ChromeState.animation) { chrome.hidden = false } }
             .onChange(of: seen) { _, v in if v > 30 { duoStrip = v } }
             .onAppear { if seen > 30 { duoStrip = seen } }
         }
         .environmentObject(chrome)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            withAnimation(ChromeState.animation) { chrome.keyboard = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            withAnimation(ChromeState.animation) { chrome.keyboard = false }
+        }
         .statusBarHidden(chrome.hidden)
         .animation(ChromeState.animation, value: chrome.hidden)
         .fullScreenCover(item: $reader) { req in
