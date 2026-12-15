@@ -51,7 +51,7 @@ final class ReaderUITests: XCTestCase {
         shot("01-library")
         let title = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'UITest Book'")).firstMatch
         if title.waitForExistence(timeout: 10) { title.tap() } else { at(0.25, 0.4).tap() }
-        settle(8)                                   // first layout of a chapter
+        settle(20)                                  // first launch: the web engine can take a while to start
     }
 
     // MARK: tests

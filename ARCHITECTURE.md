@@ -43,6 +43,12 @@ Readium is used only to open books (parse, table of contents, positions). Pages 
 - `EPUBSource` : lays each chapter out in a hidden web view as CSS columns exactly one screen wide (`EPUBStyle` builds the CSS from `ReaderPrefs`), scrolls to page N and photographs it. Files are served to the web view by `EBSchemeHandler` as `eb://book/...`.
 - `FlatSource` : PDFs (PDFKit) and comics (CBZ images); one section, every page already a picture.
 - `PagedReaderViewController` : shows page pictures in a `UIPageViewController` (Apple's page curl, or a slide), prefetches neighbours, and owns the gestures (edge taps, centre tap for menus, pinch for text size, left-edge swipe for brightness).
+- `ReaderSurface` : base class of both reading views. Holds the delegate (`ReaderSurfaceDelegate`), the pinch and brightness gestures, and `follow(_:)` for links (`BookLink`: inside the book or outside it).
+- `ScrollReaderViewController` : the continuous-scroll mode (EPUB only). One chapter in a visible web view; pull past the end or top to change chapter. Text selection works here.
+- `EPUBSource` keeps a small pool (3) of web views so neighbouring chapters stay laid out and prefetch never reloads one. Page N is shown with a CSS `translateX` (never `scrollLeft`, which clamps on the last page). While photographing a page it also records where each link is, so a tap is a rectangle lookup (`link(at:on:)`).
 - `ReaderModel` is the delegate: it turns settled pages into Readium locators, saves progress, and drives the scrubber.
 
 Not supported by this engine: links inside books, text selection and highlights, the continuous-scroll mode, and the Readium-bundled dyslexia fonts (install Atkinson Hyperlegible or Lexend from Fonts instead).
+
+## Simulator UI test
+`.github/workflows/uitest.yml` (run by hand, optional input `only` = one test) builds for the simulator, opens `Scripts/make-test-epub.py`'s book, drives `Tests/UI/ReaderUITests.swift` and publishes screenshots to the `ci-report` branch under `<branch>/ui/`. The app flag `-freshReaderPrefs` makes it start from default settings at page 1.
