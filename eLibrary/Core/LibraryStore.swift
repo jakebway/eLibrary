@@ -63,6 +63,9 @@ enum ReadTime {
 final class LibraryStore: ObservableObject {
     @Published private(set) var books: [LocalBook] = []
     @Published var importing = 0
+    /// Books being converted right now (book id → target format), and the last conversion that failed.
+    @Published private(set) var converting: [String: String] = [:]
+    @Published var convertError: String?
     /// Name of the folder chosen for storage, or nil while using the default folder.
     @Published private(set) var storageName: String?
     @Published var storageNote: String?
@@ -191,6 +194,34 @@ final class LibraryStore: ObservableObject {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             _ = await add(from: url, meta: nil, move: false)
+        }
+    }
+
+    /// Converts a book on the shelf to another format and adds the result beside it (the original stays).
+    func convert(_ b: LocalBook, to format: String) {
+        guard converting[b.id] == nil else { return }
+        converting[b.id] = format
+        let src = fileURL(for: b)
+        Task {
+            defer { converting[b.id] = nil }
+            do {
+                let out = try await Converter.convert(src, from: b.format, to: format, title: b.title, author: b.author)
+                let ext = format.lowercased()
+                let dest = uniqueURL(base: Self.safeName(b.author.isEmpty ? b.title : "\(b.title) - \(b.author)"), ext: ext)
+                try fm.moveItem(at: out, to: dest)
+                guard let added = await register(dest, meta: nil) else { throw Converter.Failure.failed("Couldn't save the file.") }
+                // Keep the name and cover the original had, and keep a comic in Comics when it becomes a PDF.
+                update(added.id) { n in
+                    n.title = b.title
+                    if !b.author.isEmpty { n.author = b.author }
+                    if b.isComic && ext == "pdf" { n.readAsComic = true }
+                }
+                if b.hasCover, !added.hasCover, (try? fm.copyItem(at: coverURL(b.id), to: coverURL(added.id))) != nil {
+                    update(added.id) { $0.hasCover = true }
+                }
+            } catch {
+                convertError = "Couldn't convert \u{201C}\(b.title)\u{201D} to \(format.uppercased()). " + ((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
+            }
         }
     }
 

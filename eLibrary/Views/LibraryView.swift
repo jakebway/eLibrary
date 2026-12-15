@@ -89,6 +89,9 @@ struct LibraryView: View {
             Button("OK", role: .cancel) {}
         } message: { Text("eLibrary reads EPUB, PDF and comics (CBZ, CBR, CB7). Search for the EPUB version of this book, or share the file to another reader.") }
         .sheet(item: $shareItem) { url in ShareSheet(url: url) }
+        .alert("Conversion failed", isPresented: Binding(get: { library.convertError != nil }, set: { if !$0 { library.convertError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(library.convertError ?? "") }
     }
 
     private func addFromFiles() {
@@ -195,6 +198,15 @@ struct LibraryView: View {
                             .overlay(alignment: .bottom) {
                                 if b.started { ProgressView(value: b.progress).tint(Theme.accent).padding(8) }
                             }
+                            .overlay {
+                                if let f = library.converting[b.id] {
+                                    VStack(spacing: 6) {
+                                        ProgressView().tint(.white)
+                                        Text("To \(f.uppercased())…").font(.caption2.weight(.bold)).foregroundStyle(.white)
+                                    }
+                                    .padding(10).glass(RoundedRectangle(cornerRadius: Theme.tileRadius, style: .continuous))
+                                }
+                            }
                             .overlay(alignment: .topTrailing) {
                                 if b.finished { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent).padding(6).shadow(radius: 3) }
                                 else if !b.readable { Text(b.format.uppercased()).font(.system(size: 9, weight: .heavy)).padding(.horizontal, 5).padding(.vertical, 2).background(.black.opacity(0.7), in: Capsule()).padding(6) }
@@ -213,6 +225,14 @@ struct LibraryView: View {
                         Button { library.setReadAsComic(b.id, !(b.readAsComic ?? false)) } label: {
                             Label(b.readAsComic == true ? "Read as Book" : "Read as Comic", systemImage: b.readAsComic == true ? "book" : "rectangle.split.2x2")
                         }
+                    }
+                    let targets = Converter.targets(from: b.format)
+                    if !targets.isEmpty, library.converting[b.id] == nil {
+                        Menu {
+                            ForEach(targets, id: \.self) { f in
+                                Button(f.uppercased()) { library.convert(b, to: f) }
+                            }
+                        } label: { Label("Convert", systemImage: "arrow.triangle.2.circlepath") }
                     }
                     Button { shareItem = library.fileURL(for: b) } label: { Label("Share file", systemImage: "square.and.arrow.up") }
                     Divider()

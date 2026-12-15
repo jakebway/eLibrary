@@ -25,7 +25,7 @@ It is not KOReader and does not contain any KOReader code. It is built in SwiftU
 
 - **Z-Library search**: by title, author or ISBN, with filters for format, language and sort order. Browse popular and recommended books, and see a book's details before downloading.
 - **Server finder**: tests every known Z-Library mirror and keeps you on the fastest: at launch, when you come back to the app, every 15 minutes, and straight away if a server stops answering. You can enter your own address too.
-- **Format converter**: tap a book's format to pick another. If Z-Library has that format as its own file you get that one; otherwise it's converted on your iPhone (EPUB ↔ PDF, PDF → CBZ, FB2/TXT → EPUB, CBR/CB7 → CBZ and more).
+- **Format converter**: tap a book's format to pick another. If Z-Library has that format as its own file you get that one; otherwise it's converted on your iPhone (EPUB ↔ PDF, PDF → CBZ, FB2/TXT → EPUB, CBR/CB7 → CBZ and more). Anything already on your shelf, comics included, can be converted too: press and hold it in the Library and pick Convert.
 - **One-tap download**: live progress, your daily download quota, and books land on your shelf ready to read.
 - **Readest cloud (optional)**: connect a [Readest](https://github.com/readest/readest) account as a second source and download the books in your cloud library.
 - **Reader built for iPhone**
