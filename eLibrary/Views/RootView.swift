@@ -38,9 +38,10 @@ struct RootView: View {
                 .safeAreaInset(edge: .bottom, spacing: 0) { if !side { bottomBar } }
 
                 if side {
+                    // The pill is 60 pt wide and starts flush with the content; shifting it right by (strip + 60) / 2 puts
+                    // its centre in the middle of the system's trailing strip, under the status widget (like FlashDown).
                     sideBar
-                        .ignoresSafeArea(.container, edges: .trailing)
-                        .padding(.trailing, max(8, (geo.safeAreaInsets.trailing - 60) / 2))
+                        .offset(x: (geo.safeAreaInsets.trailing + 60) / 2)
                         .padding(.bottom, 12)
                 }
             }
