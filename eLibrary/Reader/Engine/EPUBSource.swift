@@ -115,7 +115,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         counts = [:]
         linkRects = [:]
         images.removeAllObjects()
-        for slot in slots { slot.web.frame = CGRect(origin: .zero, size: size) }
+        for slot in slots { slot.web.frame = CGRect(origin: .zero, size: self.size) }
     }
 
     // MARK: Web views

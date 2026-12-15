@@ -29,7 +29,14 @@ final class PageImageViewController: UIViewController {
         spinner.startAnimating()
         Task { [weak self] in
             guard let self else { return }
-            let img = await source.render(address)
+            // A render can be dropped when the layout changes underneath it, so ask again a few times.
+            var img = await source.render(address)
+            var tries = 0
+            while img == nil, tries < 4 {
+                tries += 1
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                img = await source.render(address)
+            }
             imageView.image = img
             spinner.stopAnimating()
         }
@@ -76,10 +83,16 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         let size = view.bounds.size
-        guard size.width > 0, size.height > 0, size != configuredSize || configuredPrefs != prefs else { return }
+        // The hidden web views only draw once they are inside a window, so wait until the reader is on screen.
+        guard view.window != nil, size.width > 0, size.height > 0, size != configuredSize || configuredPrefs != prefs else { return }
         configuredSize = size
         configuredPrefs = prefs
         relayout()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        viewDidLayoutSubviews()
     }
 
     // MARK: Settings
