@@ -1,0 +1,157 @@
+name: UI test (simulator)
+
+# Builds the app, puts a small test EPUB in it, and drives the reader with taps, drags and scrolls in the iOS
+# Simulator. Screenshots of every step go to the ci-report branch: <branch>/ui/*.png and <branch>/ui/status.md
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Run just one test (e.g. testPaging); leave empty for all'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: uitest-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  ui:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: |
+          brew install xcodegen
+      - name: Reuse the previous build (much faster than starting from scratch)
+        uses: actions/cache@v4
+        with:
+          path: build-ui
+          key: ui-build-${{ github.sha }}
+          restore-keys: ui-build-
+      - name: Generate project
+        run: xcodegen generate --spec project.uitest.yml
+      - name: Pick a simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=[(r,x) for r,v in d.items() if 'iOS' in r for x in v if x['name'].startswith('iPhone')]
+          c.sort(key=lambda t:(t[0], t[1]['name']))
+          print(c[-1][1]['udid'])")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+      - name: Build for testing
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project eLibrary.xcodeproj -scheme eLibrary \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build-ui \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" 2>&1 | tee build-ui.log | tail -n 40
+      - name: Put a test comic in the app
+        run: |
+          UDID=${{ steps.sim.outputs.udid }}
+          APP=$(find build-ui/Build/Products -name eLibrary.app -maxdepth 3 | head -1)
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch "$UDID" com.jakebway.elibrary; sleep 6
+          xcrun simctl terminate "$UDID" com.jakebway.elibrary || true
+          DATA=$(xcrun simctl get_app_container "$UDID" com.jakebway.elibrary data)
+          mkdir -p "$DATA/Documents/Books"
+          python3 Scripts/make-test-epub.py "$DATA/Documents/Books/UITest Book.epub"
+          find "$DATA/Documents" | head
+      - name: Run the UI tests
+        id: test
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          set +e
+          # Record the whole screen while the tests run, for the frame-by-frame smoothness check.
+          xcrun simctl io ${{ steps.sim.outputs.udid }} recordVideo --display=1 --codec h264 --force flow.mp4 > rec.log 2>&1 &
+          REC=$!
+          sleep 2
+          xcodebuild test-without-building -project eLibrary.xcodeproj -scheme eLibrary \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build-ui \
+            ${{ inputs.only != '' && format('-only-testing:eLibraryUITests/ReaderUITests/{0}', inputs.only) || '' }} \
+            -resultBundlePath ui.xcresult 2>&1 | tee test-ui.log | tail -n 80
+          RC=${PIPESTATUS[0]}
+          pkill -INT -f "simctl io .* recordVideo" 2>/dev/null || kill -INT $REC 2>/dev/null || true
+          sleep 4
+          ls -la flow.mp4 >> rec.log 2>&1 || true
+          exit $RC
+      - name: Collect results
+        if: always()
+        run: |
+          mkdir -p report/ui
+          if [ -f flow.mp4 ]; then
+            # GitHub refuses files over 100 MB, so a big recording is re-encoded smaller first.
+            if [ "$(stat -f%z flow.mp4)" -gt 50000000 ]; then
+              avconvert --preset PresetMediumQuality --source flow.mp4 --output report/ui/flow.mov --replace 2>&1 | tail -3 || true
+            fi
+            [ -f report/ui/flow.mov ] || cp flow.mp4 report/ui/flow.mp4
+            find report/ui -type f -size +95M -print -delete || true
+          fi
+          cp rec.log report/ui/rec.log 2>/dev/null || true
+          grep "PHASE" test-ui.log | sed 's/^.*PHASE/PHASE/' > report/ui/phases.txt || true
+          xcrun xcresulttool export attachments --path ui.xcresult --output-path /tmp/att || true
+          python3 - <<'PY'
+          import json, os, shutil
+          src = "/tmp/att"
+          try:
+              m = json.load(open(os.path.join(src, "manifest.json")))
+          except Exception as e:
+              m = []; print("no manifest", e)
+          n = 0
+          for t in m:
+              for a in t.get("attachments", []):
+                  name = a.get("suggestedHumanReadableName", a["exportedFileName"])
+                  base = name.split("_")[0]
+                  ext = os.path.splitext(a["exportedFileName"])[1] or ".png"
+                  shutil.copy(os.path.join(src, a["exportedFileName"]), f"report/ui/{base}{ext}"); n += 1
+          print(n, "screenshots")
+          PY
+          {
+            echo "# UI test: ${{ steps.test.outcome }}"
+            echo ""
+            echo '```'
+            grep -E "Test Case|error:|passed|failed|XCTAssert|UITEST|Executed" test-ui.log | sed 's#^.*/Tests/#Tests/#' | head -60
+            echo '```'
+          } > report/ui/status.md
+          tail -n 300 test-ui.log > report/ui/test.log
+          DATA=$(xcrun simctl get_app_container ${{ steps.sim.outputs.udid }} com.jakebway.elibrary data 2>/dev/null || true)
+          find "$DATA/Library/Caches" -name "scan-log.txt" -exec cp {} report/ui/scan-log.txt \; 2>/dev/null || true
+      - name: Keep the report as a download too
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-report
+          path: report/ui
+      - name: Publish to ci-report
+        if: always()
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          SLUG="$(echo "$GITHUB_REF_NAME" | tr '/' '-')"
+          URL="https://x-access-token:${TOKEN}@github.com/${REPO}.git"
+          for attempt in 1 2 3 4; do
+            rm -rf /tmp/pub
+            if git clone --quiet --depth 1 --branch ci-report "$URL" /tmp/pub 2>/dev/null; then :; else
+              mkdir -p /tmp/pub && cd /tmp/pub && git init -q -b ci-report && git remote add origin "$URL" && cd -
+            fi
+            cd /tmp/pub
+            git config user.name "elibrary-ci"; git config user.email "ci@users.noreply.github.com"
+            rm -rf "$SLUG/ui"; mkdir -p "$SLUG/ui"
+            cp -R "$GITHUB_WORKSPACE"/report/ui/. "$SLUG/ui"/
+            git add -A; git commit -q -m "UI report for $GITHUB_REF_NAME ($GITHUB_SHA)" || true
+            if git push -q origin ci-report; then exit 0; fi
+            cd /; sleep $((attempt * 3))
+          done
+          echo "could not publish to ci-report (the report is still attached to the run)"
+      - name: Fail if the tests failed
+        if: steps.test.outcome == 'failure'
+        run: exit 1

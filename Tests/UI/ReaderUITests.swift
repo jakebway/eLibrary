@@ -1,0 +1,119 @@
+import XCTest
+
+/// Opens the test book in the simulator and drives the reader like a finger would, saving a screenshot at every step.
+final class ReaderUITests: XCTestCase {
+    var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = true
+        app = XCUIApplication()
+        app.launch()
+    }
+
+    // MARK: helpers
+
+    @discardableResult
+    func shot(_ name: String) -> UIImage {
+        let s = XCUIScreen.main.screenshot()
+        let a = XCTAttachment(screenshot: s)
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+        return s.image
+    }
+
+    func at(_ x: Double, _ y: Double) -> XCUICoordinate {
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
+    }
+
+    func settle(_ s: Double = 1.0) { Thread.sleep(forTimeInterval: s) }
+
+    /// Mean difference (0...1) between two screenshots.
+    func diff(_ a: UIImage, _ b: UIImage) -> Double {
+        func pixels(_ im: UIImage) -> [UInt8] {
+            let w = 48, h = 96
+            var data = [UInt8](repeating: 0, count: w * h)
+            let ctx = CGContext(data: &data, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,
+                                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+            if let cg = im.cgImage { ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h)) }
+            return Array(data[(w * 6)...])
+        }
+        let p = pixels(a), q = pixels(b)
+        var total = 0
+        for i in 0..<min(p.count, q.count) { total += abs(Int(p[i]) - Int(q[i])) }
+        return Double(total) / Double(min(p.count, q.count) * 255)
+    }
+
+    func openBook() {
+        settle(3)
+        shot("01-library")
+        let title = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'UITest Book'")).firstMatch
+        if title.waitForExistence(timeout: 10) { title.tap() } else { at(0.25, 0.4).tap() }
+        settle(8)                                   // first layout of a chapter
+    }
+
+    // MARK: tests
+
+    func testPaging() {
+        openBook()
+        var prev = shot("02-reader-open")
+
+        at(0.5, 0.5).tap(); settle(1)               // hide the menus
+        prev = shot("03-menus-hidden")
+
+        at(0.93, 0.5).tap(); settle(2.5)            // right edge: next page
+        var now = shot("04-next-page")
+        XCTAssertGreaterThan(diff(prev, now), 0.002, "right edge tap should turn to the next page")
+        prev = now
+
+        at(0.07, 0.5).tap(); settle(2.5)            // left edge: back
+        now = shot("05-previous-page")
+        XCTAssertGreaterThan(diff(prev, now), 0.002, "left edge tap should go back")
+
+        // Drag a page across (finger curl) and let go partway to see the curl.
+        let start = at(0.9, 0.7), end = at(0.1, 0.7)
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.0)
+        settle(2)
+        shot("06-after-drag")
+
+        // Turn forward many times to cross into the next chapter and time it.
+        let t0 = Date()
+        for i in 0..<30 { at(0.93, 0.5).tap(); settle(0.35); if i == 15 { shot("07-mid-run") } }
+        let seconds = Date().timeIntervalSince(t0)
+        print("UITEST thirty page turns took \(seconds) seconds")
+        settle(3)
+        shot("08-after-30-turns")
+    }
+
+    func testFormatAndScroll() {
+        openBook()
+        // Open the Aa sheet.
+        let aa = app.buttons["Appearance"]
+        XCTAssertTrue(aa.waitForExistence(timeout: 5), "Aa button")
+        aa.tap(); settle(1.5)
+        shot("10-format-sheet")
+        let scroll = app.buttons["Scroll"]
+        if scroll.waitForExistence(timeout: 3) { scroll.tap() } else { XCTFail("no Scroll option") }
+        settle(1)
+        app.buttons["Done"].tap(); settle(5)
+        shot("11-scroll-mode")
+        at(0.5, 0.7).swipeUp(); settle(1.5)
+        shot("12-scrolled")
+        at(0.5, 0.5).tap(); settle(1)
+        shot("13-scroll-chrome")
+    }
+
+    func testLinks() {
+        openBook()
+        at(0.5, 0.5).tap(); settle(1)               // hide menus
+        for _ in 0..<2 { at(0.93, 0.5).tap(); settle(2) }
+        shot("20-before-footnote")
+        // The footnote marker sits in paragraph 3 of chapter 1; find it by tapping text lines until the page changes.
+        let before = shot("21-link-search")
+        for y in stride(from: 0.3, through: 0.8, by: 0.04) {
+            at(0.55, y).tap(); settle(1.2)
+            let now = shot("22-tap-\(Int(y * 100))")
+            if diff(before, now) > 0.05 { break }
+        }
+    }
+}

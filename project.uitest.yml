@@ -1,0 +1,28 @@
+# The app plus a UI-test target that opens a test book in the simulator and drives the reader's gestures.
+include:
+  - project.yml
+targets:
+  eLibraryUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Tests/UI
+    dependencies:
+      - target: eLibrary
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jakebway.elibrary.uitests
+        TEST_TARGET_NAME: eLibrary
+        SWIFT_VERSION: '5.0'
+        CODE_SIGNING_ALLOWED: 'NO'
+        CODE_SIGNING_REQUIRED: 'NO'
+        CODE_SIGN_IDENTITY: ''
+schemes:
+  eLibrary:
+    build:
+      targets:
+        eLibrary: all
+        eLibraryUITests: [test]
+    test:
+      targets:
+        - eLibraryUITests
