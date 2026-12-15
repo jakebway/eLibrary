@@ -25,30 +25,42 @@ enum EPUBStyle {
         }
     }
 
-    static func css(prefs p: ReaderPrefs, size: CGSize, fonts: [FontFile]) -> String {
-        let w = Int(size.width), h = Int(size.height)
-        let margin = max(8, 26 * p.margins)
-        let cols = CGFloat(columns(for: p, width: size.width))
-        let gap = margin * 2
-        let colW = size.width / cols - gap
-        let bodyW = cols * colW + (cols - 1) * gap
-        let textH = Int(size.height - topInset - bottomInset)
+    /// `scrolling` is the continuous-scroll layout (one long column); otherwise fixed pages made of columns.
+    static func css(prefs p: ReaderPrefs, size: CGSize, fonts: [FontFile], scrolling: Bool = false) -> String {
         let bg = p.look.bg.hex, fg = p.look.fg.hex
-
+        let margin = max(8, 26 * p.margins)
         var s = ""
         for f in fonts {
             s += "@font-face{font-family:\"\(f.family)\";src:url(\"eb://book/\(f.route)\");font-weight:\(f.weight) \(f.weightMax);font-style:\(f.italic ? "italic" : "normal");}\n"
         }
+        let size100 = Int((p.fontSize * 100).rounded())
+        if scrolling {
+            s += """
+            html{margin:0!important;padding:0!important;background:\(bg)!important;-webkit-text-size-adjust:100%!important;font-size:\(size100)%!important;}
+            body{margin:0!important;padding:56px \(Int(margin))px 110px \(Int(margin))px!important;max-width:none!important;\
+            background:transparent!important;box-sizing:border-box!important;}
+            img,svg,video,image{max-width:100%!important;height:auto;object-fit:contain;}\n
+            """
+        } else {
+            let w = Int(size.width), h = Int(size.height)
+            let cols = CGFloat(columns(for: p, width: size.width))
+            let gap = margin * 2
+            let colW = size.width / cols - gap
+            let bodyW = cols * colW + (cols - 1) * gap
+            let textH = Int(size.height - topInset - bottomInset)
+            s += """
+            html{margin:0!important;padding:0!important;width:\(w)px!important;height:\(h)px!important;overflow:hidden!important;\
+            background:\(bg)!important;-webkit-text-size-adjust:100%!important;font-size:\(size100)%!important;}
+            body{margin:\(Int(topInset))px 0 0 \(Int(margin))px!important;padding:0!important;max-width:none!important;\
+            width:\(Int(bodyW))px!important;height:\(textH)px!important;column-width:\(Int(colW))px!important;\
+            column-gap:\(Int(gap))px!important;column-fill:auto!important;background:transparent!important;orphans:2;widows:2;}
+            img,svg,video,image{max-width:100%!important;max-height:\(textH)px!important;object-fit:contain;break-inside:avoid;}
+            h1,h2,h3,h4,h5,h6{break-after:avoid;}\n
+            """
+        }
         s += """
-        html{margin:0!important;padding:0!important;width:\(w)px!important;height:\(h)px!important;overflow:hidden!important;\
-        background:\(bg)!important;-webkit-text-size-adjust:100%!important;font-size:\(Int((p.fontSize * 100).rounded()))%!important;}
-        body{margin:\(Int(topInset))px 0 0 \(Int(margin))px!important;padding:0!important;max-width:none!important;\
-        width:\(Int(bodyW))px!important;height:\(textH)px!important;column-width:\(Int(colW))px!important;\
-        column-gap:\(Int(gap))px!important;column-fill:auto!important;background:transparent!important;orphans:2;widows:2;}
         body,body *{color:\(fg)!important;background-color:transparent!important;}
-        a,a *{color:#F5B84A!important;}
-        img,svg,video,image{max-width:100%!important;max-height:\(textH)px!important;object-fit:contain;break-inside:avoid;}
-        h1,h2,h3,h4,h5,h6{break-after:avoid;}\n
+        a,a *{color:#F5B84A!important;}\n
         """
         // The reader's own typography, only where the user has changed something.
         if p.font != "Original" {

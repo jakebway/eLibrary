@@ -24,6 +24,15 @@ protocol PageSource: AnyObject {
     func cachedImage(_ a: PageAddress) -> UIImage?
     func render(_ a: PageAddress) async -> UIImage?
 
+    /// Same as `render` / `pageCount`, but for pages the reader only expects to need soon. These are dropped
+    /// when `cancelSpeculative()` is called (the reader moved on), so they never hold up a page the reader asked for.
+    func prefetch(_ a: PageAddress) async
+    func prefetchLayout(section: Int) async
+    func cancelSpeculative()
+
+    /// The link under a tap on a rendered page, if any.
+    func link(at point: CGPoint, on a: PageAddress) -> BookLink?
+
     func address(for locator: Locator) async -> PageAddress?
     func address(for link: ReadiumShared.Link) async -> PageAddress?
     func locator(for a: PageAddress) -> Locator?

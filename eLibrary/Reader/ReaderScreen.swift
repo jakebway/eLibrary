@@ -24,7 +24,7 @@ struct ReaderScreen: View {
         ZStack {
             Color(model.prefs.look.bg).ignoresSafeArea()
             if let vc = model.navigatorVC {
-                NavigatorHost(vc: vc).ignoresSafeArea()
+                NavigatorHost(vc: vc).id(ObjectIdentifier(vc)).ignoresSafeArea()
             } else if let err = model.error {
                 VStack(spacing: 14) {
                     EmptyState(icon: "exclamationmark.triangle", title: "Can't open book", message: err)

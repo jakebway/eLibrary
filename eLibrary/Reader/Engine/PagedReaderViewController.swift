@@ -1,18 +1,6 @@
 import UIKit
 import ReadiumShared
 
-@MainActor
-protocol PagedReaderDelegate: AnyObject {
-    /// A page finished turning (or the book finished opening).
-    func pager(_ pager: PagedReaderViewController, didSettleOn locator: Locator)
-    /// Tap in the middle of the page: show or hide the menus.
-    func pagerDidTapCenter(_ pager: PagedReaderViewController)
-    /// Pinch finished: the text size should be multiplied by `scale`.
-    func pager(_ pager: PagedReaderViewController, didPinchBy scale: CGFloat)
-    /// Swiping up/down along the left edge changes brightness. `level` is 0...1.
-    func pager(_ pager: PagedReaderViewController, didChangeBrightness level: CGFloat)
-}
-
 /// One page on screen. It shows a finished picture of the page straight away if it has one.
 final class PageImageViewController: UIViewController {
     let address: PageAddress
@@ -52,14 +40,12 @@ final class PageImageViewController: UIViewController {
 /// (or a slide), dragged by finger, and works the same for EPUB, PDF and comics.
 ///
 /// Gestures follow Apple Books, Kindle and Kobo:
-/// - tap the right quarter: next page; the left quarter: previous page; the middle: show or hide the menus
+/// - tap a link to follow it; tap the right quarter: next page; the left quarter: previous page; the middle: show or hide the menus
 /// - drag a page to curl it
 /// - pinch to change the text size
 /// - swipe up or down along the left edge for brightness
 @MainActor
-final class PagedReaderViewController: UIViewController, UIPageViewControllerDataSource, UIPageViewControllerDelegate, UIGestureRecognizerDelegate {
-    weak var delegate: PagedReaderDelegate?
-
+final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
     private let source: PageSource
     private var prefs: ReaderPrefs
     private var pageVC: UIPageViewController?
@@ -69,7 +55,7 @@ final class PagedReaderViewController: UIViewController, UIPageViewControllerDat
     private var configuredPrefs: ReaderPrefs?
     private var layoutTask: Task<Void, Never>?
     private var busyTurning = false
-    private var brightnessStart: CGFloat = 0
+    private var prefetchTask: Task<Void, Never>?
 
     init(source: PageSource, prefs: ReaderPrefs, start: Locator?) {
         self.source = source
@@ -84,11 +70,7 @@ final class PagedReaderViewController: UIViewController, UIPageViewControllerDat
         view.backgroundColor = prefs.look.bg
         source.attach(to: view)
         view.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped(_:))))
-        let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:)))
-        view.addGestureRecognizer(pinch)
-        let brightness = UIPanGestureRecognizer(target: self, action: #selector(brightnessPan(_:)))
-        brightness.delegate = self
-        view.addGestureRecognizer(brightness)
+        installCommonGestures()
     }
 
     override func viewDidLayoutSubviews() {
@@ -102,7 +84,7 @@ final class PagedReaderViewController: UIViewController, UIPageViewControllerDat
 
     // MARK: Settings
 
-    func apply(_ newPrefs: ReaderPrefs) {
+    override func apply(_ newPrefs: ReaderPrefs) {
         prefs = newPrefs
         view.backgroundColor = prefs.look.bg
         if isViewLoaded { viewDidLayoutSubviews() }
@@ -127,7 +109,7 @@ final class PagedReaderViewController: UIViewController, UIPageViewControllerDat
         if let old = pageVC {
             old.willMove(toParent: nil); old.view.removeFromSuperview(); old.removeFromParent()
         }
-        let curl = prefs.pageTurn == .curl
+        let curl = prefs.pageTurn != .slide
         let vc = UIPageViewController(transitionStyle: curl ? .pageCurl : .scroll, navigationOrientation: .horizontal,
                                       options: [.interPageSpacing: 0])
         vc.isDoubleSided = false
@@ -145,12 +127,12 @@ final class PagedReaderViewController: UIViewController, UIPageViewControllerDat
 
     // MARK: Going places
 
-    func go(to locator: Locator) async {
+    override func go(to locator: Locator) async {
         guard let a = await source.address(for: locator) else { return }
         await show(a)
     }
 
-    func go(to link: ReadiumShared.Link) async {
+    override func go(to link: ReadiumShared.Link) async {
         guard let a = await source.address(for: link) else { return }
         await show(a)
     }
@@ -172,7 +154,7 @@ final class PagedReaderViewController: UIViewController, UIPageViewControllerDat
         busyTurning = false
         if let l = source.locator(for: a) {
             lastLocator = l
-            delegate?.pager(self, didSettleOn: l)
+            delegate?.surface(self, didSettleOn: l)
         }
         prefetch(around: a)
     }
@@ -202,19 +184,34 @@ final class PagedReaderViewController: UIViewController, UIPageViewControllerDat
         return nil
     }
 
-    /// Gets the pages around the current one ready, so a turn never waits.
+    /// Gets the pages around the current one ready, nearest first, so a turn never waits. Anything not started yet is
+    /// dropped the moment the reader moves on.
     private func prefetch(around a: PageAddress) {
-        Task { [weak self] in
+        prefetchTask?.cancel()
+        source.cancelSpeculative()
+        prefetchTask = Task { [weak self] in
             guard let self else { return }
             _ = await source.pageCount(in: a.section)
-            if let n = next(after: a) { _ = await source.render(n) }
-            if let p = previous(before: a) { _ = await source.render(p) }
-            if a.section + 1 < source.sectionCount { _ = await source.pageCount(in: a.section + 1) }
-            if a.section > 0 { _ = await source.pageCount(in: a.section - 1) }
-            guard current == a else { return }
-            if let n = next(after: a) { _ = await source.render(n) }
-            if let p = previous(before: a) { _ = await source.render(p) }
+            var ahead = a, behind = a
+            for step in 0..<5 {
+                guard !Task.isCancelled, current == a else { return }
+                if step != 3, let n = await resolveNext(ahead) { ahead = n; await source.prefetch(n) }
+                guard !Task.isCancelled, current == a else { return }
+                if step < 2, let p = await resolvePrevious(behind) { behind = p; await source.prefetch(p) }
+            }
         }
+    }
+
+    private func resolveNext(_ a: PageAddress) async -> PageAddress? {
+        if let n = next(after: a) { return n }
+        if a.section + 1 < source.sectionCount { await source.prefetchLayout(section: a.section + 1) }
+        return next(after: a)
+    }
+
+    private func resolvePrevious(_ a: PageAddress) async -> PageAddress? {
+        if let p = previous(before: a) { return p }
+        if a.section > 0 { await source.prefetchLayout(section: a.section - 1) }
+        return previous(before: a)
     }
 
     // MARK: Data source
@@ -240,10 +237,12 @@ final class PagedReaderViewController: UIViewController, UIPageViewControllerDat
     // MARK: Gestures
 
     @objc private func tapped(_ g: UITapGestureRecognizer) {
-        let x = g.location(in: view).x / max(view.bounds.width, 1)
+        let point = g.location(in: view)
+        if let a = current, let link = source.link(at: point, on: a) { follow(link); return }
+        let x = point.x / max(view.bounds.width, 1)
         if x > 0.75 { turn(forward: true) }
         else if x < 0.25 { turn(forward: false) }
-        else { delegate?.pagerDidTapCenter(self) }
+        else { delegate?.surfaceDidTapCenter(self) }
     }
 
     private func turn(forward: Bool) {
@@ -251,10 +250,8 @@ final class PagedReaderViewController: UIViewController, UIPageViewControllerDat
         busyTurning = true
         Task { [weak self] in
             guard let self else { return }
-            // Neighbouring chapters may still be laying out; wait for them rather than ignoring the tap.
-            if forward, a.section + 1 < source.sectionCount { _ = await source.pageCount(in: a.section + 1) }
-            if !forward, a.section > 0 { _ = await source.pageCount(in: a.section - 1) }
-            guard let target = forward ? next(after: a) : previous(before: a) else { busyTurning = false; return }
+            // The next chapter may still be laying out; wait for it rather than ignoring the tap.
+            guard let target = await (forward ? resolveNextNow(a) : resolvePreviousNow(a)) else { busyTurning = false; return }
             _ = await source.render(target)
             pageVC.setViewControllers([makePage(target)], direction: forward ? .forward : .reverse, animated: true) { [weak self] _ in
                 self?.settle(on: target)
@@ -262,30 +259,15 @@ final class PagedReaderViewController: UIViewController, UIPageViewControllerDat
         }
     }
 
-    @objc private func pinched(_ g: UIPinchGestureRecognizer) {
-        guard g.state == .ended else { return }
-        delegate?.pager(self, didPinchBy: g.scale)
+    private func resolveNextNow(_ a: PageAddress) async -> PageAddress? {
+        if let n = next(after: a) { return n }
+        if a.section + 1 < source.sectionCount { _ = await source.pageCount(in: a.section + 1) }
+        return next(after: a)
     }
 
-    /// Only a mostly vertical drag that starts on the left edge counts; everything else stays a page drag.
-    func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
-        guard let pan = g as? UIPanGestureRecognizer else { return true }
-        let start = pan.location(in: view).x
-        let v = pan.velocity(in: view)
-        return start < view.bounds.width * 0.10 && abs(v.y) > abs(v.x) * 1.5
-    }
-
-    func gestureRecognizer(_ a: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith b: UIGestureRecognizer) -> Bool { false }
-
-    @objc private func brightnessPan(_ g: UIPanGestureRecognizer) {
-        switch g.state {
-        case .began: brightnessStart = UIScreen.main.brightness
-        case .changed:
-            let dy = -g.translation(in: view).y / max(view.bounds.height * 0.6, 1)
-            let level = min(1, max(0.02, brightnessStart + dy))
-            UIScreen.main.brightness = level
-            delegate?.pager(self, didChangeBrightness: level)
-        default: break
-        }
+    private func resolvePreviousNow(_ a: PageAddress) async -> PageAddress? {
+        if let p = previous(before: a) { return p }
+        if a.section > 0 { _ = await source.pageCount(in: a.section - 1) }
+        return previous(before: a)
     }
 }

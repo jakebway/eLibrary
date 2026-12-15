@@ -26,7 +26,7 @@ struct ReaderPrefs: Codable, Equatable {
         var isDark: Bool { self == .oled || self == .slate }
     }
 
-    enum Turn: String, Codable, CaseIterable { case curl = "Page curl", slide = "Slide" }
+    enum Turn: String, Codable, CaseIterable { case curl = "Page curl", slide = "Slide", scroll = "Scroll" }
     enum Align: String, Codable, CaseIterable { case start, justify, center }
     enum Columns: String, Codable, CaseIterable { case auto, one, two }
 

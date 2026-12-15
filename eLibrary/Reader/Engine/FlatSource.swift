@@ -40,6 +40,10 @@ final class FlatSource: PageSource {
 
     func knownPageCount(in section: Int) -> Int? { section == 0 ? count : nil }
     func pageCount(in section: Int) async -> Int { section == 0 ? count : 0 }
+    func prefetch(_ a: PageAddress) async { _ = await render(a) }
+    func prefetchLayout(section: Int) async {}
+    func cancelSpeculative() {}
+    func link(at point: CGPoint, on a: PageAddress) -> BookLink? { nil }
     func cachedImage(_ a: PageAddress) -> UIImage? { cache.object(forKey: NSNumber(value: a.page)) }
 
     func render(_ a: PageAddress) async -> UIImage? {

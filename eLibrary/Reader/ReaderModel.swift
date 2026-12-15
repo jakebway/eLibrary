@@ -8,7 +8,7 @@ struct TOCEntry: Identifiable { let id = UUID(); let title: String; let depth: I
 ///
 /// Pages are numbered with Readium "positions": the same numbering on every device, and what the scrubber shows.
 @MainActor
-final class ReaderModel: NSObject, ObservableObject, PagedReaderDelegate {
+final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
     let book: LocalBook
     private let library: LibraryStore
     private let fonts: FontStore
@@ -33,7 +33,9 @@ final class ReaderModel: NSObject, ObservableObject, PagedReaderDelegate {
     @Published private(set) var previewImage: UIImage?
     @Published private(set) var returnPage: Int?
 
-    private var pager: PagedReaderViewController?
+    private var surface: ReaderSurfaceViewController?
+    private var publication: Publication?
+    private var source: PageSource?
     private var positions: [Locator] = []
     private var index: PositionIndex?
     private var chapterMarks: [(order: Int, title: String)] = []
@@ -70,7 +72,6 @@ final class ReaderModel: NSObject, ObservableObject, PagedReaderDelegate {
             self.index = index
             let start = lastLocator ?? book.locator.flatMap { try? Locator(jsonString: $0) }
 
-            let source: PageSource
             switch book.format.lowercased() {
             case "pdf":
                 guard let doc = PDFKit.PDFDocument(url: url) else { throw ReadiumError.unsupported }
@@ -81,13 +82,10 @@ final class ReaderModel: NSObject, ObservableObject, PagedReaderDelegate {
             default:
                 loadedFamilies = Set(fonts.installed.map(\.family))
                 isEPUB = true
-                source = EPUBSource(publication: pub, index: index, fonts: fonts.files())
+                source = nil
             }
-
-            let vc = PagedReaderViewController(source: source, prefs: prefs, start: start)
-            vc.delegate = self
-            pager = vc
-            navigatorVC = vc
+            publication = pub
+            makeSurface(start: start)
 
             let links = (try? await pub.tableOfContents().get()) ?? []
             toc = Self.flatten(links, depth: 0)
@@ -99,10 +97,27 @@ final class ReaderModel: NSObject, ObservableObject, PagedReaderDelegate {
         }
     }
 
+    private var wantsScroll: Bool { isEPUB && prefs.pageTurn == .scroll }
+
+    /// Creates the page view or the scrolling view, depending on the page-turn setting, at `start`.
+    private func makeSurface(start: Locator?) {
+        guard let pub = publication, let index else { return }
+        let vc: ReaderSurfaceViewController
+        if wantsScroll {
+            vc = ScrollReaderViewController(publication: pub, index: index, fonts: fonts.files(), prefs: prefs, start: start)
+        } else {
+            let src: PageSource = source ?? EPUBSource(publication: pub, index: index, fonts: fonts.files())
+            vc = PagedReaderViewController(source: src, prefs: prefs, start: start)
+        }
+        vc.delegate = self
+        surface = vc
+        navigatorVC = vc
+    }
+
     /// After installing a font while reading: open the book again, at the same place, so the page engine can use it.
     func reloadIfFontsChanged() async {
         guard isEPUB, Set(fonts.installed.map(\.family)) != loadedFamilies else { return }
-        navigatorVC = nil; pager = nil; settled = false
+        navigatorVC = nil; surface = nil; settled = false
         await load()
     }
 
@@ -178,7 +193,7 @@ final class ReaderModel: NSObject, ObservableObject, PagedReaderDelegate {
         scheduleReturnExpiry()
         suppressHide = true
         let l = positions[target - 1]
-        Task { await pager?.go(to: l) }
+        Task { await surface?.go(to: l) }
     }
 
     /// "Back to page N" after a long jump, like Kindle.
@@ -186,7 +201,7 @@ final class ReaderModel: NSObject, ObservableObject, PagedReaderDelegate {
         guard let l = returnLocator else { return }
         returnLocator = nil; returnPage = nil
         suppressHide = true
-        Task { await pager?.go(to: l) }
+        Task { await surface?.go(to: l) }
     }
 
     private func scheduleReturnExpiry() {
@@ -215,7 +230,7 @@ final class ReaderModel: NSObject, ObservableObject, PagedReaderDelegate {
 
     func go(to entry: TOCEntry) {
         withAnimation(.snappy) { chrome = false }
-        Task { await pager?.go(to: entry.link) }
+        Task { await surface?.go(to: entry.link) }
     }
 
     /// Applies the current settings. Calls are merged so dragging a slider stays smooth.
@@ -224,13 +239,20 @@ final class ReaderModel: NSObject, ObservableObject, PagedReaderDelegate {
         applyTask?.cancel()
         applyTask = Task {
             try? await Task.sleep(nanoseconds: 150_000_000)
-            if !Task.isCancelled { pager?.apply(prefs) }
+            guard !Task.isCancelled else { return }
+            if wantsScroll != (surface is ScrollReaderViewController) {
+                if !wantsScroll, isEPUB { source = nil }
+                settled = false
+                makeSurface(start: lastLocator)
+            } else {
+                surface?.apply(prefs)
+            }
         }
     }
 
     // MARK: Pager callbacks
 
-    func pager(_ pager: PagedReaderViewController, didSettleOn locator: Locator) {
+    func surface(_ s: ReaderSurfaceViewController, didSettleOn locator: Locator) {
         lastLocator = locator
         let p = locator.locations.totalProgression ?? progress
         progress = p
@@ -243,17 +265,24 @@ final class ReaderModel: NSObject, ObservableObject, PagedReaderDelegate {
         settled = true
     }
 
-    func pagerDidTapCenter(_ pager: PagedReaderViewController) { toggleChrome() }
+    func surfaceDidTapCenter(_ s: ReaderSurfaceViewController) { toggleChrome() }
+
+    /// Following a footnote or contents link: remember where you were so "Back to page N" can return.
+    func surfaceWillFollowLink(_ s: ReaderSurfaceViewController) {
+        if returnLocator == nil || returnPage == nil { returnLocator = lastLocator; returnPage = currentPage > 0 ? currentPage : nil }
+        scheduleReturnExpiry()
+        suppressHide = true
+    }
 
     /// Pinch to resize the text, like Kindle. Only EPUBs have adjustable text.
-    func pager(_ pager: PagedReaderViewController, didPinchBy scale: CGFloat) {
+    func surface(_ s: ReaderSurfaceViewController, didPinchBy scale: CGFloat) {
         guard isEPUB else { return }
         let size = (prefs.fontSize * Double(scale) / 0.05).rounded() * 0.05
         prefs.fontSize = min(3.0, max(0.5, size))
         applyPrefs()
     }
 
-    func pager(_ pager: PagedReaderViewController, didChangeBrightness level: CGFloat) {
+    func surface(_ s: ReaderSurfaceViewController, didChangeBrightness level: CGFloat) {
         brightnessHUD = level
         hudTask?.cancel()
         hudTask = Task {
