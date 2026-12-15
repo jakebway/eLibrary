@@ -21,7 +21,7 @@ struct RootView: View {
     @State private var reader: ReaderRequest?
 
     var body: some View {
-        ZStack(alignment: .bottom) {
+        ZStack(alignment: .leading) {
             Theme.bg.ignoresSafeArea()
             Group {
                 switch tab {
@@ -30,6 +30,7 @@ struct RootView: View {
                 case .settings: SettingsView()
                 }
             }
+            .padding(.leading, 68)          // room for the side bar
             .transition(.opacity)
             tabBar
         }
@@ -49,25 +50,26 @@ struct RootView: View {
         reader = ReaderRequest(book: b)
     }
 
-    /// Full-width Liquid Glass bar. It runs under the Duo's side bar and the home indicator;
-    /// the icons are still laid out across the whole width.
+    /// A vertical Liquid Glass pill on the leading side, like other iPhone Duo apps: it sits beside the content, never
+    /// over it, and nothing is under the camera in the top-right corner.
     private var tabBar: some View {
-        HStack(spacing: 0) {
+        VStack(spacing: 6) {
             ForEach(AppTab.allCases) { t in
-                Button { tab = t } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: t.icon).font(.system(size: 20, weight: .semibold))
-                        Text(t.rawValue).font(.system(size: 11, weight: .semibold))
-                    }
-                    .foregroundStyle(tab == t ? Theme.accent : Color.white.opacity(0.6))
-                    .frame(maxWidth: .infinity, minHeight: Theme.controlHeight)
-                    .contentShape(Rectangle())
+                Button { withAnimation(.snappy) { tab = t } } label: {
+                    Image(systemName: t.icon)
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(tab == t ? Color.black : Color.white.opacity(0.75))
+                        .frame(width: 48, height: 48)
+                        .background(tab == t ? Theme.accent : Color.clear, in: Circle())
+                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(t.rawValue)
+                .accessibilityAddTraits(tab == t ? .isSelected : [])
             }
         }
-        .padding(.top, 6)
-        .background { Color.clear.glass(Rectangle()).ignoresSafeArea() }
-        .ignoresSafeArea(.container, edges: .horizontal)
+        .padding(6)
+        .glass(Capsule())
+        .padding(.leading, 8)
     }
 }

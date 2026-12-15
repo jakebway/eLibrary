@@ -5,7 +5,7 @@
 
 ### The KOReader Z-Library plugin, as a native iPhone app with its own reader.
 
-Search Z-Library, download in one tap, and read EPUB and PDF with page curl, Kindle-style text controls and a Liquid Glass interface. Everything the [zlibrary.koplugin](https://github.com/ZlibraryKO/zlibrary.koplugin) does inside KOReader, on iOS.
+Search Z-Library, download in one tap, and read EPUB and PDF with page curl, Kindle-style text controls and a Liquid Glass interface, with a side tab bar for the iPhone Duo. Everything the [zlibrary.koplugin](https://github.com/ZlibraryKO/zlibrary.koplugin) does inside KOReader, on iOS.
 
 [Install](#install-no-computer-needed) •
 [Features](#features) •

@@ -15,6 +15,7 @@ struct DiscoverView: View {
     @State private var showReadest = false
     @State private var showBrowser = false
     @FocusState private var focused: Bool
+    @State private var refilter: Task<Void, Never>?
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -39,10 +40,20 @@ struct DiscoverView: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)
-            .padding(.bottom, 90)
+            .padding(.bottom, 30)
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.immediately)
+        // Changing a filter while a search is showing runs it again, so the results reorder or narrow on the spot.
+        .onChange(of: account.filters) { _, _ in
+            guard store.searched, !store.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            refilter?.cancel()
+            refilter = Task {
+                try? await Task.sleep(nanoseconds: 450_000_000)       // let a few quick taps settle into one search
+                while loading, !Task.isCancelled { try? await Task.sleep(nanoseconds: 200_000_000) }
+                if !Task.isCancelled { await runSearch(reset: true) }
+            }
+        }
         .onChange(of: store.searched) { _, on in if on { withAnimation { proxy.scrollTo("top", anchor: .top) } } }
         .task { await store.refresh(signedIn: account.signedIn, force: false) }
         .refreshable { await store.refresh(signedIn: account.signedIn, force: true) }

@@ -79,7 +79,7 @@ struct LibraryView: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)
-            .padding(.bottom, 90)
+            .padding(.bottom, 30)
         }
         .scrollIndicators(.hidden)
         .confirmationDialog("Delete this book?", isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }), titleVisibility: .visible) {

@@ -38,7 +38,7 @@ struct SettingsView: View {
                 aboutCard
                 serverCard
             }
-            .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 90)
+            .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 30)
         }
         .scrollIndicators(.hidden)
         .sheet(isPresented: $showSignIn) { SignInView().presentationDetents([.medium, .large]).presentationBackground(Theme.bg) }
