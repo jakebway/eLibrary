@@ -19,13 +19,15 @@ struct RootView: View {
     @EnvironmentObject var fonts: FontStore
     @State private var tab: AppTab = .library
     @State private var reader: ReaderRequest?
+    @State private var duoStrip: CGFloat = 0     // remembered, so hiding the status bar can't flip the layout back to a bottom bar
 
     var body: some View {
         GeometryReader { geo in
             // On the folded iPhone Duo the system keeps a strip on the trailing edge for the status widget and camera.
             // The pages draw under it (no black bar); the tab pill, and in Settings the stat circles, sit inside it.
             // On every other screen shape it is a normal bottom bar.
-            let strip = geo.safeAreaInsets.trailing
+            let seen = geo.safeAreaInsets.trailing
+            let strip = seen > 30 ? seen : duoStrip
             let side = strip > 30
             ZStack(alignment: .bottomTrailing) {
                 Theme.bg.ignoresSafeArea()
@@ -50,14 +52,19 @@ struct RootView: View {
                     .animation(.snappy, value: tab)
                 }
             }
+            .onChange(of: seen) { _, v in if v > 30 { duoStrip = v } }
+            .onAppear { if seen > 30 { duoStrip = seen } }
         }
         .ignoresSafeArea(.container, edges: .trailing)
+        .statusBarHidden(tab != .settings)      // only Settings shows the status bar; everywhere else the room is the app's
         .fullScreenCover(item: $reader) { req in
             if req.book.isComic {
                 ComicReaderScreen(book: req.book, library: library) { reader = nil }
+                    .statusBarHidden(true)
             } else {
                 ReaderScreen(book: req.book, library: library, fonts: fonts) { reader = nil }
                     .environmentObject(fonts)
+                    .statusBarHidden(true)
             }
         }
     }
