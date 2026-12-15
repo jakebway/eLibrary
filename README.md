@@ -30,7 +30,9 @@ It is not KOReader and does not contain any KOReader code. It is built in SwiftU
 - **Readest cloud (optional)**: connect a [Readest](https://github.com/readest/readest) account as a second source and download the books in your cloud library.
 - **Reader built for iPhone**
   - Page curl or slide page turns, or continuous scroll
-  - Tap the edges to turn, tap the middle for menus, pinch to change text size, swipe the left edge for brightness
+  - Tap the edges to turn, tap the middle or swipe down for menus, pinch to change text size, swipe the left edge for brightness
+  - Bookmarks, search inside the book, and press and hold a word for the dictionary
+  - Time left in the chapter or book, learned from your own reading speed (tap the readout to switch, like Kindle)
   - Kindle-style format sheet: fonts, size, spacing, margins, themes (OLED, Slate, Sepia, Paper)
   - Scrubber with a page preview, and a "Back to page" button after following a footnote
   - Tappable links, with your place saved per book
@@ -40,7 +42,7 @@ It is not KOReader and does not contain any KOReader code. It is built in SwiftU
   - Space Saver: comics are stored as HEIC pages sized for your screen, usually a third of the size
   - Ad-free browser (the compass on Discover, home is GetComics): downloaded comics are shrunk and added to your shelf
 - **Fonts**: search and install fonts from Google Fonts for use in the reader.
-- **Library**: continue-reading shelf, covers, progress, and your choice of storage: the default folder or any folder you pick in Files. New files in that folder are picked up automatically.
+- **Library**: search, sort (recent, added, title, author, progress), Books and Comics filters, a continue-reading shelf (press and hold a card to remove it) with time left, reading stats in Settings, and your choice of storage: the default folder or any folder you pick in Files. New files in that folder are picked up automatically.
 - **Built for iPhone Duo**: nothing tappable under the camera cut-out, full-width controls, and an adaptive grid when unfolded.
 
 Formats: EPUB and PDF open in the book reader; CBZ, CBR and CB7 (and any PDF you mark "Read as Comic") open in the comic reader. Other formats (MOBI, FB2 and so on) can be downloaded and shared to another app.

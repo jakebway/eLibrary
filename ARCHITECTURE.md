@@ -51,7 +51,15 @@ Readium is used only to open books (parse, table of contents, positions). Pages 
 - `EPUBSource` keeps a small pool (3) of web views so neighbouring chapters stay laid out and prefetch never reloads one. Page N is shown with a CSS `translateX` (never `scrollLeft`, which clamps on the last page). While photographing a page it also records where each link is, so a tap is a rectangle lookup (`link(at:on:)`).
 - `ReaderModel` is the delegate: it turns settled pages into Readium locators, saves progress, and drives the scrubber.
 
-Not supported by this engine: links inside books, text selection and highlights, the continuous-scroll mode, and the Readium-bundled dyslexia fonts (install Atkinson Hyperlegible or Lexend from Fonts instead).
+- Long press asks `PageSource.word(at:on:)` for the word under the finger (EPUB: `caretRangeFromPoint` in the hidden web view) and shows iOS's dictionary (`DictionaryView`). Scroll mode has real text selection, so iOS's own Look Up works there.
+- `ReaderModel.search` reads each chapter's HTML off the main thread, strips it to text and turns each match into a locator (chapter + progression); PDFs use PDFKit's `findString`. Results, bookmarks (`PageMark` on `LocalBook`) and contents share `ReaderIndexSheet`.
+- Time left: `ReaderModel` learns seconds per position from steady forward turns (shared by all books), adds capped reading time to `LocalBook.readSeconds`, and stores `secondsLeft` for the Library cards.
+
+Not supported by this engine: highlights and notes on paged text (pages are pictures; selection only exists in scroll mode), and the Readium-bundled dyslexia fonts (install Atkinson Hyperlegible or Lexend from Fonts instead).
+
+## Look and controls
+
+`App/Theme.swift` holds the shared sizes, so every screen matches: `controlHeight` 44 (buttons, fields, round icon buttons, following Apple's minimum touch target), `smallControlHeight` 34 (pills inside rows), `tileRadius` 16, `cardRadius` 20, `panelRadius` 28 (reader glass panels). Use `PrimaryButtonStyle` / `SecondaryButtonStyle` (capsules), `GlassIconButton`, `SearchField`, `FieldIconButton`, `.fieldStyle()` and `SheetHeader` (close on the leading side) instead of one-off sizes. Nothing tappable in the top-right corner.
 
 ## Simulator UI test
 `.github/workflows/uitest.yml` (run by hand, optional input `only` = one test) builds for the simulator, opens `Scripts/make-test-epub.py`'s book, drives `Tests/UI/ReaderUITests.swift` and publishes screenshots to the `ci-report` branch under `<branch>/ui/`. The app flag `-freshReaderPrefs` makes it start from default settings at page 1.
