@@ -115,7 +115,7 @@ final class ReaderUITests: XCTestCase {
         // The menus should show a way back.
         at(0.5, 0.5).tap(); settle(1)
         shot("22-back-pill")
-        let back = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Back to page'")).firstMatch
+        let back = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Back to page'")).firstMatch
         if back.waitForExistence(timeout: 3) { back.tap(); settle(3) } else { XCTFail("no Back to page pill") }
         shot("23-after-back")
     }

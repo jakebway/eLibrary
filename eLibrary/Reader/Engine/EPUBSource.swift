@@ -182,6 +182,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     }
 
     private static let measureJS = """
+    document.body.style.transform = 'none';
     await document.fonts.ready;
     await Promise.all(Array.from(document.images).map(i => i.decode ? i.decode().catch(() => {}) : null));
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -232,7 +233,9 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     private func snapshot(_ slot: Slot, page: Int, key: String) async -> UIImage? {
         let found = await run(slot, """
         const el = document.scrollingElement || document.documentElement;
-        el.scrollLeft = page * window.innerWidth;
+        // Slide the page into view with a transform: unlike scrollLeft it can never be clamped short on the last page.
+        el.scrollLeft = 0;
+        document.body.style.transform = 'translateX(' + (-page * window.innerWidth) + 'px)';
         await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
         const out = [];
         for (const a of document.querySelectorAll('a[href]')) {
@@ -333,8 +336,8 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
             let r = await run(slot, """
             const el = document.getElementById(id) || document.getElementsByName(id)[0];
             if (!el) return null;
-            const sc = document.scrollingElement || document.documentElement;
-            return Math.floor((el.getBoundingClientRect().left + sc.scrollLeft) / window.innerWidth);
+            document.body.style.transform = 'none';
+            return Math.floor(el.getBoundingClientRect().left / window.innerWidth);
             """, ["id": fragment.removingPercentEncoding ?? fragment])
             return (r as? NSNumber)?.intValue
         }
