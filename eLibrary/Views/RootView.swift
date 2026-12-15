@@ -58,9 +58,9 @@ struct RootView: View {
                 Button { withAnimation(.snappy) { tab = t } } label: {
                     Image(systemName: t.icon)
                         .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(tab == t ? Color.black : Color.white.opacity(0.75))
+                        .foregroundStyle(tab == t ? Theme.accent : Color.white.opacity(0.6))
                         .frame(width: 48, height: 48)
-                        .background(tab == t ? Theme.accent : Color.clear, in: Circle())
+                        .background(tab == t ? Color.white.opacity(0.14) : Color.clear, in: Circle())
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
