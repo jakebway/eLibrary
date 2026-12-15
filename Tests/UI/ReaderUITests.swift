@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 /// Opens the test book in the simulator and drives the reader like a finger would, saving a screenshot at every step.
 final class ReaderUITests: XCTestCase {

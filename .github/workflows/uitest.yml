@@ -51,7 +51,7 @@ jobs:
           set -o pipefail
           xcodebuild build-for-testing -project eLibrary.xcodeproj -scheme eLibrary \
             -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build-ui \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" 2>&1 | tee build-ui.log | tail -n 40
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" 2>&1 > build-ui.log || { grep -E "error:" build-ui.log | sort -u | head -20; exit 65; }
       - name: Put a test comic in the app
         run: |
           UDID=${{ steps.sim.outputs.udid }}
