@@ -141,11 +141,13 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
     // MARK: Going places
 
     override func go(to locator: Locator) async {
+        prefetchTask?.cancel(); source.cancelSpeculative()
         guard let a = await source.address(for: locator) else { return }
         await show(a)
     }
 
     override func go(to link: ReadiumShared.Link) async {
+        prefetchTask?.cancel(); source.cancelSpeculative()      // the person's request goes first
         guard let a = await source.address(for: link) else { return }
         await show(a)
     }
