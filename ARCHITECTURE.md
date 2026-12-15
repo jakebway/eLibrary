@@ -18,10 +18,11 @@ SwiftUI app, iOS 17+ (Liquid Glass on iOS 26+ with a material fallback). No Mac 
 
 ## Core classes, one line each
 
-- `Account` : Z-Library sign-in, search filters, server choice and speed test.
+- `Account` : Z-Library sign-in, search filters, server choice and speed test. `keepFastest(maxAge:)` re-tests all servers at launch, on returning to the app (10 min), every 15 min, after any failover and after a slow answer. `ZAPI.send` fails over on timeouts (12 s), 5xx, 429 and non-JSON answers.
 - `ZAPI` : the Z-Library app API client (mirror failover, login, search, download links). Only `Account`, `Downloads`, `DiscoverStore` and a few views call it.
 - `LibraryStore` : the books on the shelf, covers, progress, and where files are stored (default folder or a user-picked one).
-- `Downloads` : Z-Library downloads into the library.
+- `Downloads` : Z-Library downloads into the library (optionally converted first; a network failure fails over to another server and retries once).
+- `Converter` : on-device format conversion (EPUB→PDF/TXT, PDF→EPUB/CBZ/TXT, TXT→EPUB/PDF, FB2→EPUB/PDF/TXT, comics→CBZ/PDF). Picked from the Format chip on a book's page.
 - `Readest` : Readest cloud sign-in, library listing and downloads (a second source of books).
 - `DiscoverStore` : remembers Discover shelves and the last search, merges new books in; also `CoverCache`.
 - `FontStore` : Google Fonts search/install and the CSS font declarations handed to the reader.

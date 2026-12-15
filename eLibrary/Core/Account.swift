@@ -24,7 +24,11 @@ final class Account: ObservableObject {
     private let api = ZAPI.shared
 
     init() {
-        api.onBaseChange = { [weak self] url in self?.host = url.host ?? "—" }
+        api.onBaseChange = { [weak self] url in Task { @MainActor in self?.host = url.host ?? "—" } }
+        // Moved off a dead server: re-test them all right away and settle on the fastest.
+        api.onFailover = { [weak self] in Task { @MainActor in await self?.keepFastest(maxAge: 0) } }
+        // A slow answer: re-test if the last check is more than a minute old.
+        api.onSlow = { [weak self] in Task { @MainActor in await self?.keepFastest(maxAge: 60) } }
         if let id = Keychain.get("userID"), let key = Keychain.get("userKey") {
             api.userID = id; api.userKey = key; signedIn = true
         }
@@ -80,9 +84,18 @@ final class Account: ObservableObject {
         testNote = nil
     }
 
+    private var lastCheck: Date?
+
     /// Runs on every launch: re-tests the servers and moves to the fastest, unless the user set their own address.
-    func autoPickServer() async {
-        guard customServer.isEmpty else { return }
+    func autoPickServer() async { await keepFastest(maxAge: 0) }
+
+    /// Keeps the app on the fastest working server without anyone pressing a button. Called at launch, whenever the app
+    /// comes back to the front, every 15 minutes while it's open, after any server stops answering, and after a slow answer.
+    /// `maxAge`: skip if the last full test is newer than this many seconds.
+    func keepFastest(maxAge: TimeInterval) async {
+        guard customServer.isEmpty, !testing else { return }
+        if let last = lastCheck, Date().timeIntervalSince(last) < maxAge { return }
+        lastCheck = Date()
         await findFastestServer()
     }
 

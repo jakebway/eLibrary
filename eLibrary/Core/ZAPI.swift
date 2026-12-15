@@ -50,6 +50,10 @@ final class ZAPI {
     var userID: String?
     var userKey: String?
     var onBaseChange: ((URL) -> Void)?
+    /// A server stopped answering and we moved off it (Account then re-tests them all and settles on the fastest).
+    var onFailover: (() -> Void)?
+    /// A request was slow: worth checking whether another server is quicker now.
+    var onSlow: (() -> Void)?
 
     private let session: URLSession
     private let redirectGuard = RedirectGuard()
@@ -58,7 +62,7 @@ final class ZAPI {
         let cfg = URLSessionConfiguration.default
         cfg.httpShouldSetCookies = false
         cfg.httpCookieStorage = nil
-        cfg.timeoutIntervalForRequest = 30
+        cfg.timeoutIntervalForRequest = 12
         cfg.waitsForConnectivity = false
         session = URLSession(configuration: cfg, delegate: redirectGuard, delegateQueue: nil)
     }
@@ -142,6 +146,12 @@ final class ZAPI {
             }
         }
         throw APIError.noServer
+    }
+
+    /// Leave the current server for the first one that answers, then let Account find the fastest in the background.
+    func failOver() async throws {
+        try await connect(force: true)
+        onFailover?()
     }
 
     func setBase(host: String) {
@@ -261,7 +271,7 @@ final class ZAPI {
         guard let base, let url = URL(string: path, relativeTo: base)?.absoluteURL else { throw APIError.noServer }
         var req = URLRequest(url: url)
         req.httpMethod = method
-        req.timeoutInterval = 30
+        req.timeoutInterval = 12          // a working server answers in well under a second; don't sit on a dead one
         req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
         req.setValue("application/json, text/javascript, */*; q=0.01", forHTTPHeaderField: "Accept")
         if authed, let c = cookie { req.setValue(c, forHTTPHeaderField: "Cookie") }
@@ -273,6 +283,7 @@ final class ZAPI {
             req.setValue(base.absoluteString + "/", forHTTPHeaderField: "Referer")
         }
         let data: Data, http: HTTPURLResponse
+        let started = Date()
         do {
             let (d, r) = try await session.data(for: req)
             guard let h = r as? HTTPURLResponse else { throw APIError.badResponse }
@@ -281,7 +292,16 @@ final class ZAPI {
             throw CancellationError()
         } catch {
             if retried { throw (error as? APIError) ?? APIError.noServer }
-            try await connect(force: true)
+            try await failOver()
+            return try await send(path, method: method, form: form, authed: authed, retried: true)
+        }
+        if Date().timeIntervalSince(started) > 4 { onSlow?() }
+        // A server that is up but broken (errors, rate limits, a parking page instead of the API): move on too.
+        let head = data.prefix(64).drop(while: { $0 == 0x20 || $0 == 0x0A || $0 == 0x0D || $0 == 0x09 }).first
+        let isJSON = head == UInt8(ascii: "{") || head == UInt8(ascii: "[")
+        if !retried, Self.customOrigin == nil,
+           http.statusCode >= 500 || http.statusCode == 429 || (path.hasPrefix("/eapi") && !isJSON && !(301...308).contains(http.statusCode)) {
+            try await failOver()
             return try await send(path, method: method, form: form, authed: authed, retried: true)
         }
         // Mirror moved to another host: pin it and repeat once.
@@ -294,7 +314,7 @@ final class ZAPI {
         }
         if Self.looksLikeChallenge(data) {
             if retried { throw APIError.blocked }
-            try await connect(force: true)
+            try await failOver()
             return try await send(path, method: method, form: form, authed: authed, retried: true)
         }
         return Resp(data: data, status: http.statusCode, url: url, headers: http.allHeaderFields)
@@ -380,6 +400,11 @@ final class ZAPI {
 
     func similar(_ b: ZBook) async throws -> [ZBook] {
         J.books(try checked(try object(try await send("/eapi/book/\(b.id)/\(b.hash)/similar")))["books"])
+    }
+
+    /// The same book in other formats (separate files on Z-Library), e.g. the EPUB of a PDF.
+    func otherFormats(_ b: ZBook) async throws -> [ZBook] {
+        J.books(try checked(try object(try await send("/eapi/book/\(b.id)/\(b.hash)/formats")))["books"])
     }
 
     func downloadURL(for b: ZBook) async throws -> URL {

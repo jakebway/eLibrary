@@ -67,7 +67,10 @@ final class LibraryStore: ObservableObject {
     }
 
     func fileURL(for b: LocalBook) -> URL { booksDir.appendingPathComponent(b.fileName) }
-    func localCopy(ofRemote id: String) -> LocalBook? { books.first { $0.remoteID == id } }
+    /// The downloaded copy of a Z-Library book (in `format`, when given: a converted copy is a different file).
+    func localCopy(ofRemote id: String, format: String? = nil) -> LocalBook? {
+        books.first { $0.remoteID == id && (format == nil || $0.format.lowercased() == format!.lowercased()) }
+    }
 
     // MARK: - Storage location
 

@@ -122,29 +122,33 @@ struct GetButton: View {
     @EnvironmentObject var account: Account
     let book: ZBook
     var compact = false
+    /// Convert to this format after downloading (nil = keep the book's own format).
+    var convertTo: String? = nil
     var onRead: (LocalBook) -> Void
     var onNeedSignIn: () -> Void
 
     var body: some View {
-        if let local = library.localCopy(ofRemote: book.id) {
+        if let local = library.localCopy(ofRemote: book.id, format: convertTo ?? book.format) {
             pill(label: "Read", icon: "book.fill", filled: true) { onRead(local) }
         } else {
             switch downloads.state(for: book) {
             case .none:
-                pill(label: "Get", icon: "arrow.down", filled: false) {
+                pill(label: convertTo.map { "Get as \($0.uppercased())" } ?? "Get", icon: "arrow.down", filled: false) {
                     if account.signedIn {
-                        downloads.start(book, library: library, account: account)
+                        downloads.start(book, library: library, account: account, convertTo: convertTo)
                     } else { onNeedSignIn() }
                 }
             case .preparing:
                 progressPill(value: nil)
             case .downloading(let p):
                 progressPill(value: p)
+            case .converting(let f):
+                progressPill(value: nil, text: "Converting to \(f.uppercased())…")
             case .failed(let msg):
                 VStack(alignment: .trailing, spacing: 4) {
                     pill(label: "Retry", icon: "arrow.clockwise", filled: false) {
                         downloads.dismissError(book)
-                        downloads.start(book, library: library, account: account)
+                        downloads.start(book, library: library, account: account, convertTo: convertTo)
                     }
                     if !compact { Text(msg).font(.caption).foregroundStyle(Theme.danger).multilineTextAlignment(.trailing) }
                 }
@@ -165,7 +169,7 @@ struct GetButton: View {
         .buttonStyle(.plain)
     }
 
-    private func progressPill(value: Double?) -> some View {
+    private func progressPill(value: Double?, text: String? = nil) -> some View {
         Button { downloads.cancel(book) } label: {
             HStack(spacing: 8) {
                 ZStack {
@@ -175,7 +179,7 @@ struct GetButton: View {
                     } else { ProgressView().tint(Theme.accent) }
                 }
                 .frame(width: compact ? 18 : 22, height: compact ? 18 : 22)
-                if !compact { Text(value.map { "\(Int($0 * 100))%" } ?? "Preparing…").font(.headline).foregroundStyle(Theme.accent) }
+                if !compact { Text(text ?? value.map { "\(Int($0 * 100))%" } ?? "Preparing…").font(.headline).foregroundStyle(Theme.accent) }
             }
             .padding(.horizontal, compact ? 14 : 22)
             .frame(height: compact ? 34 : 50)

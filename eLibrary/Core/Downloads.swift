@@ -3,6 +3,7 @@ import SwiftUI
 enum DownloadState: Equatable {
     case preparing
     case downloading(Double)
+    case converting(String)        // target format
     case failed(String)
 }
 
@@ -59,13 +60,41 @@ final class Downloads: ObservableObject {
 
     func state(for b: ZBook) -> DownloadState? { states[b.id] }
 
-    func start(_ b: ZBook, library: LibraryStore, account: Account, onDone: ((LocalBook) -> Void)? = nil) {
+    /// Downloads `b`; with `convertTo`, converts it on the phone before it goes on the shelf.
+    func start(_ b: ZBook, library: LibraryStore, account: Account, convertTo: String? = nil, onDone: ((LocalBook) -> Void)? = nil) {
         guard tasks[b.id] == nil else { return }
         states[b.id] = .preparing
         tasks[b.id] = Task {
             defer { tasks[b.id] = nil }
             do {
-                let api = ZAPI.shared
+                var (file, ext) = try await fetch(b)
+                var meta = b
+                if let to = convertTo?.lowercased(), to != ext {
+                    states[b.id] = .converting(to)
+                    let converted = try await Converter.convert(file, from: ext, to: to, title: b.title, author: b.author)
+                    try? FileManager.default.removeItem(at: file)
+                    file = converted
+                    ext = to
+                }
+                meta.format = ext
+                guard let local = await library.add(from: file, meta: meta, move: true) else { throw APIError.message("Couldn't save the file.") }
+                states[b.id] = nil
+                await account.refreshQuota()
+                onDone?(local)
+            } catch is CancellationError {
+                states[b.id] = nil
+            } catch {
+                states[b.id] = .failed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
+            }
+        }
+    }
+
+    /// Gets the file. A network failure moves to another server and tries once more, so a dead mirror never sticks.
+    private func fetch(_ b: ZBook) async throws -> (URL, String) {
+        let api = ZAPI.shared
+        var attempt = 0
+        while true {
+            do {
                 let link = try await api.downloadURL(for: b)
                 var req = URLRequest(url: link)
                 req.setValue(ZAPI.userAgent, forHTTPHeaderField: "User-Agent")
@@ -80,14 +109,11 @@ final class Downloads: ObservableObject {
                     throw http.statusCode == 200 && type.contains("text/html") ? APIError.limit : APIError.message("Download failed (\(http.statusCode)).")
                 }
                 states[b.id] = .downloading(1)
-                guard let local = await library.add(from: file, meta: b, move: true) else { throw APIError.message("Couldn't save the file.") }
-                states[b.id] = nil
-                await account.refreshQuota()
-                onDone?(local)
-            } catch is CancellationError {
-                states[b.id] = nil
-            } catch {
-                states[b.id] = .failed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
+                return (file, (b.format ?? "epub").lowercased())
+            } catch let e as URLError where attempt == 0 && e.code != .cancelled {
+                attempt += 1
+                states[b.id] = .preparing
+                try await api.failOver()
             }
         }
     }
