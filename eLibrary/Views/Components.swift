@@ -195,6 +195,8 @@ struct GetButton: View {
 /// reaching the top) brings them back, the same way PanelSnap's reader does it.
 final class ChromeState: ObservableObject {
     @Published var hidden = false
+    /// One curve for the status bar, the pill and the bottom bar, so they move away together.
+    static let animation = Animation.easeInOut(duration: 0.3)
 }
 
 private struct HidesChromeOnScroll: ViewModifier {
@@ -204,7 +206,7 @@ private struct HidesChromeOnScroll: ViewModifier {
             content.onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y + $0.contentInsets.top }) { _, new in
                 // Shown only at the very top; any scroll away from it tucks both away, so the page gets the whole screen.
                 let away = new > 12
-                if chrome.hidden != away { chrome.hidden = away }
+                if chrome.hidden != away { withAnimation(ChromeState.animation) { chrome.hidden = away } }
             }
         } else {
             content

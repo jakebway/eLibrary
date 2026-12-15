@@ -44,7 +44,7 @@ struct RootView: View {
                     }
                 }
                 .environment(\.stripInset, side ? strip : 0)
-                .safeAreaInset(edge: .bottom, spacing: 0) { if !side && !chrome.hidden { bottomBar.transition(.move(edge: .bottom).combined(with: .opacity)) } }
+                .safeAreaInset(edge: .bottom, spacing: 0) { if !side && !chrome.hidden { bottomBar.transition(.move(edge: .bottom)) } }
                 // On the unfolded screen only the top-right corner holds the status widget, so pages start higher.
                 .ignoresSafeArea(.container, edges: wide ? [.trailing, .top] : .trailing)
                 .frame(width: geo.size.width + (side && seen > 30 ? strip : 0), height: geo.size.height)
@@ -64,13 +64,14 @@ struct RootView: View {
                     .animation(.snappy, value: tab)
                 }
             }
-            .animation(.snappy, value: chrome.hidden)
-            .onChange(of: tab) { _, _ in chrome.hidden = false }
+            .animation(ChromeState.animation, value: chrome.hidden)
+            .onChange(of: tab) { _, _ in withAnimation(ChromeState.animation) { chrome.hidden = false } }
             .onChange(of: seen) { _, v in if v > 30 { duoStrip = v } }
             .onAppear { if seen > 30 { duoStrip = seen } }
         }
         .environmentObject(chrome)
         .statusBarHidden(chrome.hidden)
+        .animation(ChromeState.animation, value: chrome.hidden)
         .fullScreenCover(item: $reader) { req in
             if req.book.isComic {
                 ComicReaderScreen(book: req.book, library: library) { reader = nil }
