@@ -201,11 +201,10 @@ private struct HidesChromeOnScroll: ViewModifier {
     @EnvironmentObject var chrome: ChromeState
     func body(content: Content) -> some View {
         if #available(iOS 18.0, *) {
-            content.onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y + $0.contentInsets.top }) { old, new in
-                let delta = new - old
-                if new <= 12 { if chrome.hidden { chrome.hidden = false } }
-                else if delta > 14 { if !chrome.hidden { chrome.hidden = true } }
-                else if delta < -14 { if chrome.hidden { chrome.hidden = false } }
+            content.onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y + $0.contentInsets.top }) { _, new in
+                // Shown only at the very top; any scroll away from it tucks both away, so the page gets the whole screen.
+                let away = new > 12
+                if chrome.hidden != away { chrome.hidden = away }
             }
         } else {
             content
