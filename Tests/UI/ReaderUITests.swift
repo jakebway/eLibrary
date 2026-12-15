@@ -108,14 +108,15 @@ final class ReaderUITests: XCTestCase {
     func testLinks() {
         openBook()
         at(0.5, 0.5).tap(); settle(1)               // hide menus
-        for _ in 0..<2 { at(0.93, 0.5).tap(); settle(2) }
-        shot("20-before-footnote")
-        // The footnote marker sits in paragraph 3 of chapter 1; find it by tapping text lines until the page changes.
-        let before = shot("21-link-search")
-        for y in stride(from: 0.3, through: 0.8, by: 0.04) {
-            at(0.55, y).tap(); settle(1.2)
-            let now = shot("22-tap-\(Int(y * 100))")
-            if diff(before, now) > 0.05 { break }
-        }
+        let before = shot("20-footnote-page")
+        at(0.767, 0.843).tap(); settle(3)           // the [1] marker on page 1
+        let after = shot("21-after-footnote-tap")
+        XCTAssertGreaterThan(diff(before, after), 0.02, "tapping the footnote should jump to its note")
+        // The menus should show a way back.
+        at(0.5, 0.5).tap(); settle(1)
+        shot("22-back-pill")
+        let back = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Back to page'")).firstMatch
+        if back.waitForExistence(timeout: 3) { back.tap(); settle(3) } else { XCTFail("no Back to page pill") }
+        shot("23-after-back")
     }
 }
