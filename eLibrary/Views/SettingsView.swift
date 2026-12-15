@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var prefs = ReaderPrefs.load()
     @State private var serverText = ""
     @State private var serverError = false
+    @State private var showOwn = false
 
     var body: some View {
         ScrollView {
@@ -32,28 +33,44 @@ struct SettingsView: View {
 
                 card("Server") {
                     row("Current", account.customServer.isEmpty ? account.host : "\(account.host) (yours)")
-                    TextField("Your own address, e.g. z-lib.fo", text: $serverText)
-                        .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .submitLabel(.done).onSubmit { saveServer() }
-                        .padding(.horizontal, 16).frame(height: 50)
-                        .background(Theme.cardHi, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    if serverError { Text("That doesn't look like a web address.").font(.caption).foregroundStyle(Theme.danger) }
-                    HStack(spacing: 10) {
-                        Button("Use this address") { saveServer() }.buttonStyle(PrimaryButtonStyle())
-                            .disabled(serverText.trimmingCharacters(in: .whitespaces).isEmpty)
-                        if !account.customServer.isEmpty {
-                            Button("Back to automatic") { serverText = ""; saveServer() }.buttonStyle(SecondaryButtonStyle())
+
+                    Button { Task { await account.findFastestServer() } } label: {
+                        HStack(spacing: 10) {
+                            if account.testing { ProgressView().tint(.black) } else { Image(systemName: "bolt.fill") }
+                            Text(account.testing ? "Testing \(account.serverResults.count) of \(account.testTotal)…" : "Find fastest server")
                         }
                     }
-                    if account.customServer.isEmpty {
-                        Button { Task { await account.findFastestServer() } } label: {
-                            HStack { if account.busy { ProgressView().tint(Theme.accent) }; Text(account.busy ? "Looking…" : "Find fastest server") }
-                        }.buttonStyle(SecondaryButtonStyle())
-                    }
-                    Text(account.customServer.isEmpty
-                         ? "Z-Library moves between addresses often. eLibrary tries them automatically if one stops working."
-                         : "Only your address is used. If it stops working, change it here or go back to automatic.")
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(account.testing)
+
+                    if let note = account.testNote { Text(note).font(.caption).foregroundStyle(Theme.danger) }
+                    if !account.serverResults.isEmpty { results }
+
+                    Text("Tests every server in the list and switches to the quickest one. eLibrary also moves on by itself if a server stops working.")
                         .font(.caption).foregroundStyle(Theme.text3)
+
+                    DisclosureGroup(isExpanded: $showOwn) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            TextField("Your own address, e.g. z-lib.fo", text: $serverText)
+                                .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                                .submitLabel(.done).onSubmit { saveServer() }
+                                .padding(.horizontal, 16).frame(height: 50)
+                                .background(Theme.cardHi, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            if serverError { Text("That doesn't look like a web address.").font(.caption).foregroundStyle(Theme.danger) }
+                            HStack(spacing: 10) {
+                                Button("Use this address") { saveServer() }.buttonStyle(SecondaryButtonStyle())
+                                    .disabled(serverText.trimmingCharacters(in: .whitespaces).isEmpty)
+                                if !account.customServer.isEmpty {
+                                    Button("Back to automatic") { serverText = ""; saveServer() }.buttonStyle(SecondaryButtonStyle())
+                                }
+                            }
+                            Text("Only your address is used while it's set.").font(.caption).foregroundStyle(Theme.text3)
+                        }
+                        .padding(.top, 10)
+                    } label: {
+                        Text("Use my own address").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text2)
+                    }
+                    .tint(Theme.text2)
                 }
 
                 card("Search") {
@@ -103,6 +120,31 @@ struct SettingsView: View {
         .sheet(isPresented: $showSignIn) { SignInView().presentationDetents([.medium, .large]).presentationBackground(Theme.bg) }
         .sheet(isPresented: $showFilters) { FiltersView().presentationDetents([.large]).presentationBackground(Theme.bg) }
         .task { await account.refreshQuota(); serverText = account.customServer }
+    }
+
+    /// Fastest answers first; unreachable ones are summarised in one line.
+    private var results: some View {
+        let ok = account.serverResults.filter { $0.ms != nil }
+        let down = account.serverResults.count - ok.count
+        return VStack(spacing: 0) {
+            ForEach(ok.prefix(6)) { r in
+                Button { account.use(server: r.host) } label: {
+                    HStack {
+                        Image(systemName: r.host == account.host && account.customServer.isEmpty ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(r.host == account.host && account.customServer.isEmpty ? Theme.accent : Theme.text3)
+                        Text(r.host).foregroundStyle(.white).lineLimit(1)
+                        Spacer()
+                        Text("\(r.ms ?? 0) ms").font(.footnote.monospacedDigit()).foregroundStyle(Theme.text2)
+                    }
+                    .padding(.vertical, 10).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                Divider().overlay(Theme.line)
+            }
+            if !account.testing && down > 0 {
+                Text("\(down) of \(account.serverResults.count) servers didn't answer")
+                    .font(.caption).foregroundStyle(Theme.text3).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+            }
+        }
     }
 
     private func saveServer() {

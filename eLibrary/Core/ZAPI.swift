@@ -26,6 +26,12 @@ private final class RedirectGuard: NSObject, URLSessionTaskDelegate {
     }
 }
 
+struct ServerResult: Identifiable, Equatable {
+    let host: String
+    let ms: Int?          // nil = unreachable, blocked or not answering as Z-Library
+    var id: String { host }
+}
+
 /// Talks to Z-Library's app API (the same one the KOReader plugin uses). Unofficial: it can change at any time.
 @MainActor
 final class ZAPI {
@@ -155,6 +161,64 @@ final class ZAPI {
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               J.isSuccess(obj) else { return nil }
         return host
+    }
+
+    /// Round-trip time to a server's health endpoint in milliseconds, best of two tries (the first one pays for DNS and TLS).
+    nonisolated static func timedProbe(_ host: String) async -> Int? {
+        guard await probe(host) != nil else { return nil }
+        var best: Int?
+        for _ in 0..<2 {
+            guard let url = URL(string: "https://\(host)/eapi/info/ok") else { break }
+            var req = URLRequest(url: url, timeoutInterval: 6)
+            req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+            req.cachePolicy = .reloadIgnoringLocalCacheData
+            let t0 = Date()
+            guard let (_, resp) = try? await URLSession.shared.data(for: req), (resp as? HTTPURLResponse)?.statusCode == 200 else { continue }
+            let ms = Int(Date().timeIntervalSince(t0) * 1000)
+            best = min(best ?? ms, ms)
+        }
+        return best
+    }
+
+    /// Every server from the plugin's list (plus any the server has told us about), unique, in a stable order.
+    func allServers() -> [String] { candidateHosts(excluding: nil) }
+
+    /// Tests every known server, a handful at a time, and reports results as they come in. Returns them fastest first.
+    func benchmark(onUpdate: @escaping ([ServerResult], Int) -> Void) async -> [ServerResult] {
+        let hosts = allServers()
+        var results: [ServerResult] = []
+        var next = 0
+        await withTaskGroup(of: ServerResult.self) { group in
+            func addNext() {
+                guard next < hosts.count else { return }
+                let h = hosts[next]; next += 1
+                group.addTask { ServerResult(host: h, ms: await Self.timedProbe(h)) }
+            }
+            for _ in 0..<min(8, hosts.count) { addNext() }
+            for await r in group {
+                results.append(r)
+                onUpdate(Self.ranked(results), hosts.count)
+                if Task.isCancelled { group.cancelAll() } else { addNext() }
+            }
+        }
+        return Self.ranked(results)
+    }
+
+    nonisolated static func ranked(_ r: [ServerResult]) -> [ServerResult] {
+        r.sorted { a, b in
+            switch (a.ms, b.ms) {
+            case let (x?, y?): return x < y
+            case (_?, nil): return true
+            case (nil, _?): return false
+            default: return a.host < b.host
+            }
+        }
+    }
+
+    /// Use this server from now on (switches back to automatic mode if a custom address was set).
+    func pin(host: String) {
+        UserDefaults.standard.removeObject(forKey: "zlib.custom")
+        setBase(host: host)
     }
 
     nonisolated static func looksLikeChallenge(_ data: Data) -> Bool {

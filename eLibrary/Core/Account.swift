@@ -9,6 +9,10 @@ final class Account: ObservableObject {
     @Published var host: String = UserDefaults.standard.string(forKey: "zlib.host") ?? "—"
     @Published var quota: (today: Int, limit: Int)?
     @Published var busy = false
+    @Published var testing = false
+    @Published var serverResults: [ServerResult] = []
+    @Published var testTotal = 0
+    @Published var testNote: String?
     @Published var customServer: String = UserDefaults.standard.string(forKey: "zlib.custom") ?? ""
     @Published var filters: SearchFilters = {
         if let d = UserDefaults.standard.data(forKey: "filters"), let f = try? JSONDecoder().decode(SearchFilters.self, from: d) { return f }
@@ -55,10 +59,28 @@ final class Account: ObservableObject {
         return true
     }
 
+    /// Tests every server on the list, then switches to the fastest one that answers.
     func findFastestServer() async {
-        busy = true; defer { busy = false }
-        try? await api.connect(force: true)
-        host = api.base?.host ?? host
+        guard !testing else { return }
+        testing = true; serverResults = []; testTotal = 0; testNote = nil
+        defer { testing = false }
+        let ranked = await api.benchmark { [weak self] results, total in
+            self?.serverResults = results; self?.testTotal = total
+        }
+        serverResults = ranked
+        guard let best = ranked.first(where: { $0.ms != nil }) else {
+            testNote = "None of the servers answered. Check your connection, or try your own address below."
+            return
+        }
+        use(server: best.host)
+        testNote = nil
+    }
+
+    /// Switch to a specific server from the test results.
+    func use(server host: String) {
+        api.pin(host: host)
+        customServer = ""
+        self.host = host
     }
 
     /// Call when a request says the saved sign-in no longer works.
