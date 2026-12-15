@@ -10,7 +10,8 @@ SwiftUI app, iOS 17+ (Liquid Glass on iOS 26+ with a material fallback). No Mac 
 | `App/` | `eLibraryApp.swift` (entry point; creates the shared stores; scans the library and picks the fastest server at launch), `Theme.swift` (colors, `glass()` helper, button styles) |
 | `Core/` | Everything that isn't a screen. One class per job, each an `ObservableObject` injected as an environment object |
 | `Views/` | The three tabs (`LibraryView`, `DiscoverView`, `SettingsView`), their sheets, and shared pieces in `Components.swift` |
-| `Reader/` | The reader: `ReaderScreen` (UI), `ReaderModel` (Readium + page/scrub logic), `ReaderPrefs` (all appearance settings), `FormatSheet` (the Aa editor) |
+| `Reader/` | The reader: `ReaderScreen` (UI), `ReaderModel` (page numbers, scrubber, progress), `ReaderPrefs` (all appearance settings), `FormatSheet` (the Aa editor) |
+| `Reader/Engine/` | Our own page engine (below) |
 | `Resources/` | Assets and `domains.json` (the Z-Library mirror list) |
 
 ## Core classes, one line each
@@ -33,3 +34,15 @@ SwiftUI app, iOS 17+ (Liquid Glass on iOS 26+ with a material fallback). No Mac 
 - Reader preferences are optional values: `nil` means "use the book's own formatting".
 - Name clashes to qualify: `ReadiumShared.Link` vs `SwiftUI.Link`, `PDFKit.PDFDocument`, `ReadiumNavigator.Theme`.
 - Nothing here is compiled by Claude's workspace; the GitHub Actions build is the compiler. Paste build errors back to fix them.
+
+## The reader engine (`Reader/Engine/`)
+
+Readium is used only to open books (parse, table of contents, positions). Pages are drawn by us:
+
+- `PageSource` : the protocol every book type implements: "how many pages in this section, give me a picture of page N, where is this locator".
+- `EPUBSource` : lays each chapter out in a hidden web view as CSS columns exactly one screen wide (`EPUBStyle` builds the CSS from `ReaderPrefs`), scrolls to page N and photographs it. Files are served to the web view by `EBSchemeHandler` as `eb://book/...`.
+- `FlatSource` : PDFs (PDFKit) and comics (CBZ images); one section, every page already a picture.
+- `PagedReaderViewController` : shows page pictures in a `UIPageViewController` (Apple's page curl, or a slide), prefetches neighbours, and owns the gestures (edge taps, centre tap for menus, pinch for text size, left-edge swipe for brightness).
+- `ReaderModel` is the delegate: it turns settled pages into Readium locators, saves progress, and drives the scrubber.
+
+Not supported by this engine: links inside books, text selection and highlights, the continuous-scroll mode, and the Readium-bundled dyslexia fonts (install Atkinson Hyperlegible or Lexend from Fonts instead).

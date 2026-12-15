@@ -133,8 +133,8 @@ struct SettingsView: View {
                     }.buttonStyle(.plain)
                 }
             }
-            Picker("Layout", selection: Binding(get: { prefs.scroll }, set: { prefs.scroll = $0; prefs.save() })) {
-                Text("Pages").tag(false); Text("Scroll").tag(true)
+            Picker("Page turn", selection: Binding(get: { prefs.pageTurn }, set: { prefs.turn = $0; prefs.save() })) {
+                ForEach(ReaderPrefs.Turn.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }.pickerStyle(.segmented)
             Text("Open a book and tap the Aa button for size, fonts, spacing, margins and more.").font(.caption).foregroundStyle(Theme.text3)
         }

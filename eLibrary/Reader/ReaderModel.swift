@@ -1,17 +1,19 @@
 import SwiftUI
 import PDFKit
 import ReadiumShared
-import ReadiumNavigator
 
 struct TOCEntry: Identifiable { let id = UUID(); let title: String; let depth: Int; let link: ReadiumShared.Link }
 
-/// Opens a book and drives the Readium navigator. The SwiftUI chrome observes this.
+/// Opens a book and drives the page engine. The SwiftUI reader screen only watches this object.
+///
+/// Pages are numbered with Readium "positions": the same numbering on every device, and what the scrubber shows.
 @MainActor
-final class ReaderModel: NSObject, ObservableObject, EPUBNavigatorDelegate, PDFNavigatorDelegate {
+final class ReaderModel: NSObject, ObservableObject, PagedReaderDelegate {
     let book: LocalBook
     private let library: LibraryStore
     private let fonts: FontStore
 
+    // What the screen shows
     @Published var navigatorVC: UIViewController?
     @Published var chrome = true
     @Published var progress: Double
@@ -20,8 +22,9 @@ final class ReaderModel: NSObject, ObservableObject, EPUBNavigatorDelegate, PDFN
     @Published var error: String?
     @Published var prefs = ReaderPrefs.load()
     @Published var isEPUB = false
+    @Published var brightnessHUD: CGFloat?
 
-    // Pages (Readium "positions": the same numbering on every device) and the scrubber
+    // Pages and the scrubber
     @Published private(set) var totalPages = 0
     @Published private(set) var currentPage = 0
     @Published private(set) var scrubbing = false
@@ -30,24 +33,23 @@ final class ReaderModel: NSObject, ObservableObject, EPUBNavigatorDelegate, PDFN
     @Published private(set) var previewImage: UIImage?
     @Published private(set) var returnPage: Int?
 
-    private var publication: Publication?
-    private var epubNav: EPUBNavigatorViewController?
-    private var nav: Navigator?
-    private var adapter: DirectionalNavigationAdapter?
-    private var settled = false
-    private var lastLocator: Locator?
-    private var returnLocator: Locator?
-    private var returnTask: Task<Void, Never>?
-    private var applyTask: Task<Void, Never>?
+    private var pager: PagedReaderViewController?
     private var positions: [Locator] = []
-    private var readingIndex: [String: Int] = [:]
+    private var index: PositionIndex?
     private var chapterMarks: [(order: Int, title: String)] = []
     private var pdfChapterMarks: [(page: Int, title: String)] = []
     private var pdf: PDFKit.PDFDocument?
     private var thumbs = NSCache<NSNumber, UIImage>()
-    private let haptic = UISelectionFeedbackGenerator()
-    private var loadedFamilies: Set<String> = []
+
+    private var lastLocator: Locator?
+    private var returnLocator: Locator?
+    private var returnTask: Task<Void, Never>?
+    private var applyTask: Task<Void, Never>?
+    private var hudTask: Task<Void, Never>?
+    private var settled = false
     private var suppressHide = false
+    private var loadedFamilies: Set<String> = []
+    private let haptic = UISelectionFeedbackGenerator()
 
     init(book: LocalBook, library: LibraryStore, fonts: FontStore) {
         self.book = book
@@ -61,58 +63,47 @@ final class ReaderModel: NSObject, ObservableObject, EPUBNavigatorDelegate, PDFN
 
     func load() async {
         do {
-            let pub = try await ReadiumEnv.shared.open(library.fileURL(for: book))
-            publication = pub
+            let url = library.fileURL(for: book)
+            let pub = try await ReadiumEnv.shared.open(url)
+            positions = (try? await pub.positions().get()) ?? []
+            let index = PositionIndex(publication: pub, positions: positions)
+            self.index = index
             let start = lastLocator ?? book.locator.flatMap { try? Locator(jsonString: $0) }
-            let vc: UIViewController & Navigator
-            if book.format.lowercased() == "pdf" {
-                vc = try PDFNavigatorViewController(publication: pub, initialLocation: start, config: .init(), delegate: self)
-                pdf = PDFKit.PDFDocument(url: library.fileURL(for: book))
-            } else {
+
+            let source: PageSource
+            switch book.format.lowercased() {
+            case "pdf":
+                guard let doc = PDFKit.PDFDocument(url: url) else { throw ReadiumError.unsupported }
+                pdf = doc
+                source = FlatSource(kind: .pdf(doc), index: index)
+            case "cbz":
+                source = FlatSource(kind: .images(pub), index: index)
+            default:
                 loadedFamilies = Set(fonts.installed.map(\.family))
-                let cfg = EPUBNavigatorViewController.Configuration(
-                    preferences: prefs.epub(),
-                    contentInset: [.compact: (top: 48, bottom: 40), .regular: (top: 64, bottom: 44)],
-                    fontFamilyDeclarations: fonts.declarations()
-                )
-                let e = try EPUBNavigatorViewController(publication: pub, initialLocation: start, config: cfg)
-                e.delegate = self
-                epubNav = e
                 isEPUB = true
-                vc = e
+                source = EPUBSource(publication: pub, index: index, fonts: fonts.files())
             }
-            vc.view.backgroundColor = prefs.look.bg
-            nav = vc
-            wireInput(vc)
+
+            let vc = PagedReaderViewController(source: source, prefs: prefs, start: start)
+            vc.delegate = self
+            pager = vc
             navigatorVC = vc
 
             let links = (try? await pub.tableOfContents().get()) ?? []
             toc = Self.flatten(links, depth: 0)
-            positions = (try? await pub.positions().get()) ?? []
             totalPages = positions.count
-            indexChapters(pub)
-            if let l = lastLocator ?? start { updatePage(for: l) }
+            indexChapters()
+            if let l = start { updatePage(for: l) }
         } catch {
             self.error = (error as? LocalizedError)?.errorDescription ?? "Couldn't open this book. The file may be damaged or protected."
         }
     }
 
-    /// After installing a font while reading: rebuild the page view (same place) so the new font can be used.
+    /// After installing a font while reading: open the book again, at the same place, so the page engine can use it.
     func reloadIfFontsChanged() async {
         guard isEPUB, Set(fonts.installed.map(\.family)) != loadedFamilies else { return }
-        navigatorVC = nil; epubNav = nil; nav = nil; adapter = nil; settled = false
+        navigatorVC = nil; pager = nil; settled = false
         await load()
-    }
-
-    private func wireInput(_ vc: UIViewController & Navigator) {
-        guard let visual = vc as? VisualNavigator else { return }
-        let a = DirectionalNavigationAdapter(pointerPolicy: .init(types: [.mouse, .touch], horizontalEdgeThresholdPercent: 0.28), animatedTransition: true)
-        a.bind(to: visual)
-        adapter = a
-        visual.addObserver(.activate { [weak self] _ in
-            self?.toggleChrome()
-            return true
-        })
     }
 
     private static func flatten(_ links: [ReadiumShared.Link], depth: Int) -> [TOCEntry] {
@@ -125,17 +116,13 @@ final class ReaderModel: NSObject, ObservableObject, EPUBNavigatorDelegate, PDFN
 
     // MARK: Chapters
 
-    private static func base(_ href: String) -> String { String(href.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first ?? "") }
-
-    private func indexChapters(_ pub: Publication) {
-        readingIndex = [:]
-        for (i, l) in pub.readingOrder.enumerated() { readingIndex[Self.base(l.href)] = i }
+    private func indexChapters() {
         chapterMarks = []; pdfChapterMarks = []
         for e in toc {
             if !isEPUB, let r = e.link.href.range(of: "page=") {
                 let digits = e.link.href[r.upperBound...].prefix { $0.isNumber }
                 if let n = Int(digits) { pdfChapterMarks.append((n, e.title)) }
-            } else if let o = readingIndex[Self.base(e.link.href)] {
+            } else if let o = index?.section(ofHref: e.link.href) {
                 chapterMarks.append((o, e.title))
             }
         }
@@ -146,7 +133,7 @@ final class ReaderModel: NSObject, ObservableObject, EPUBNavigatorDelegate, PDFN
     private func chapterTitle(forPage page: Int) -> String {
         guard page >= 1, page <= positions.count else { return "" }
         if !isEPUB { return pdfChapterMarks.last(where: { $0.page <= page })?.title ?? "" }
-        let order = readingIndex[Self.base(positions[page - 1].href.string)] ?? 0
+        let order = index?.section(ofHref: positions[page - 1].href.string) ?? 0
         return chapterMarks.last(where: { $0.order <= order })?.title ?? ""
     }
 
@@ -186,18 +173,20 @@ final class ReaderModel: NSObject, ObservableObject, EPUBNavigatorDelegate, PDFN
     func endScrub() {
         let target = scrubPage
         scrubbing = false; previewImage = nil
-        guard totalPages > 0, target != currentPage, target >= 1, target <= positions.count, let nav else { return }
+        guard totalPages > 0, target != currentPage, target >= 1, target <= positions.count else { return }
         if returnLocator == nil || returnPage == nil { returnLocator = lastLocator; returnPage = currentPage > 0 ? currentPage : nil }
         scheduleReturnExpiry()
         suppressHide = true
-        Task { _ = await nav.go(to: positions[target - 1], options: NavigatorGoOptions(animated: false)) }
+        let l = positions[target - 1]
+        Task { await pager?.go(to: l) }
     }
 
     /// "Back to page N" after a long jump, like Kindle.
     func goBack() {
-        guard let l = returnLocator, let nav else { return }
+        guard let l = returnLocator else { return }
         returnLocator = nil; returnPage = nil
-        Task { _ = await nav.go(to: l, options: NavigatorGoOptions(animated: false)) }
+        suppressHide = true
+        Task { await pager?.go(to: l) }
     }
 
     private func scheduleReturnExpiry() {
@@ -225,38 +214,51 @@ final class ReaderModel: NSObject, ObservableObject, EPUBNavigatorDelegate, PDFN
     func toggleChrome() { withAnimation(.snappy(duration: 0.25)) { chrome.toggle() } }
 
     func go(to entry: TOCEntry) {
-        guard let nav else { return }
         withAnimation(.snappy) { chrome = false }
-        Task { _ = await nav.go(to: entry.link, options: NavigatorGoOptions(animated: false)) }
+        Task { await pager?.go(to: entry.link) }
     }
 
     /// Applies the current settings. Calls are merged so dragging a slider stays smooth.
     func applyPrefs() {
         prefs.save()
-        navigatorVC?.view.backgroundColor = prefs.look.bg
         applyTask?.cancel()
         applyTask = Task {
-            try? await Task.sleep(nanoseconds: 120_000_000)
-            if !Task.isCancelled { epubNav?.submitPreferences(prefs.epub()) }
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            if !Task.isCancelled { pager?.apply(prefs) }
         }
     }
 
-    // MARK: Navigator delegates
+    // MARK: Pager callbacks
 
-    func navigator(_ navigator: Navigator, locationDidChange locator: Locator) {
+    func pager(_ pager: PagedReaderViewController, didSettleOn locator: Locator) {
         lastLocator = locator
         let p = locator.locations.totalProgression ?? progress
         progress = p
         updatePage(for: locator)
         if let t = locator.title, !t.isEmpty { chapter = t }
-        else if currentPage > 0 { let c = chapterTitle(forPage: currentPage); if !c.isEmpty { chapter = c } }
+        if currentPage > 0 { let c = chapterTitle(forPage: currentPage); if !c.isEmpty { chapter = c } }
         library.saveProgress(book.id, progress: p, locator: try? locator.jsonString())
         if settled, chrome, !scrubbing, !suppressHide { withAnimation(.snappy(duration: 0.25)) { chrome = false } }
         suppressHide = false
         settled = true
     }
 
-    func navigator(_ navigator: Navigator, presentError error: NavigatorError) {
-        self.error = "This book couldn't be displayed."
+    func pagerDidTapCenter(_ pager: PagedReaderViewController) { toggleChrome() }
+
+    /// Pinch to resize the text, like Kindle. Only EPUBs have adjustable text.
+    func pager(_ pager: PagedReaderViewController, didPinchBy scale: CGFloat) {
+        guard isEPUB else { return }
+        let size = (prefs.fontSize * Double(scale) / 0.05).rounded() * 0.05
+        prefs.fontSize = min(3.0, max(0.5, size))
+        applyPrefs()
+    }
+
+    func pager(_ pager: PagedReaderViewController, didChangeBrightness level: CGFloat) {
+        brightnessHUD = level
+        hudTask?.cancel()
+        hudTask = Task {
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            if !Task.isCancelled { withAnimation { brightnessHUD = nil } }
+        }
     }
 }

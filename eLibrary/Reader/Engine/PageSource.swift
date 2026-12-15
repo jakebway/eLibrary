@@ -1,0 +1,92 @@
+import UIKit
+import ReadiumShared
+
+/// One page of a book: which section (EPUB chapter, or the whole PDF/comic) and which page inside it.
+struct PageAddress: Hashable {
+    var section: Int
+    var page: Int
+}
+
+/// Something that can turn a book into page pictures. The reader (`PagedReaderViewController`) only knows this protocol,
+/// so EPUBs, PDFs and comics all get the same page curl, scrubber and progress saving.
+@MainActor
+protocol PageSource: AnyObject {
+    var sectionCount: Int { get }
+
+    /// Gives the source a place to put any helper views it needs (the EPUB source lays pages out in a hidden web view).
+    func attach(to host: UIView)
+    /// Called when the page size or any reading setting changes. Forgets everything laid out so far.
+    func configure(prefs: ReaderPrefs, size: CGSize)
+
+    func knownPageCount(in section: Int) -> Int?
+    func pageCount(in section: Int) async -> Int
+
+    func cachedImage(_ a: PageAddress) -> UIImage?
+    func render(_ a: PageAddress) async -> UIImage?
+
+    func address(for locator: Locator) async -> PageAddress?
+    func address(for link: ReadiumShared.Link) async -> PageAddress?
+    func locator(for a: PageAddress) -> Locator?
+}
+
+/// Maps between pages and Readium "positions" (the numbering the scrubber and saved progress use), the same on every device.
+struct PositionIndex {
+    let positions: [Locator]
+    let readingOrder: [ReadiumShared.Link]
+    private let sectionByHref: [String: Int]
+
+    init(publication: Publication, positions: [Locator]) {
+        self.positions = positions
+        readingOrder = publication.readingOrder
+        var map: [String: Int] = [:]
+        for (i, l) in readingOrder.enumerated() { map[Self.base(l.href)] = i }
+        sectionByHref = map
+    }
+
+    static func base(_ href: String) -> String {
+        String(href.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first ?? "")
+    }
+
+    static func fragment(_ href: String) -> String? {
+        guard let i = href.firstIndex(of: "#") else { return nil }
+        let f = String(href[href.index(after: i)...])
+        return f.isEmpty ? nil : f
+    }
+
+    func section(ofHref href: String) -> Int? { sectionByHref[Self.base(href)] }
+
+    /// A locator for a spot `progression` (0...1) of the way through a reading-order section.
+    func locator(section: Int, progression: Double) -> Locator? {
+        guard section >= 0, section < readingOrder.count else { return nil }
+        let link = readingOrder[section]
+        var best: (index: Int, locator: Locator)?
+        for (i, p) in positions.enumerated() where section == self.section(ofHref: p.href.string) {
+            if (p.locations.progression ?? 0) <= progression + 0.0001 { best = (i, p) }
+        }
+        let total = best?.locator.locations.totalProgression
+        return Locator(
+            href: link.url(), mediaType: link.mediaType ?? .xhtml, title: link.title,
+            locations: .init(progression: progression, totalProgression: total, position: best.map { $0.index + 1 })
+        )
+    }
+
+    /// How far through its section a locator points.
+    func progression(of l: Locator) -> Double {
+        if let p = l.locations.progression { return p }
+        if let n = l.locations.position, n >= 1, n <= positions.count { return positions[n - 1].locations.progression ?? 0 }
+        return 0
+    }
+}
+
+extension UIImage {
+    /// Draws the image centred and scaled to fit inside a canvas of `size`, on a solid background.
+    static func fitted(_ image: UIImage, in size: CGSize, background: UIColor) -> UIImage {
+        let fmt = UIGraphicsImageRendererFormat(); fmt.opaque = true
+        return UIGraphicsImageRenderer(size: size, format: fmt).image { ctx in
+            background.setFill(); ctx.fill(CGRect(origin: .zero, size: size))
+            let s = min(size.width / image.size.width, size.height / image.size.height)
+            let w = image.size.width * s, h = image.size.height * s
+            image.draw(in: CGRect(x: (size.width - w) / 2, y: (size.height - h) / 2, width: w, height: h))
+        }
+    }
+}

@@ -34,6 +34,9 @@ struct ReaderScreen: View {
                 ProgressView().tint(Theme.accent).scaleEffect(1.3)
             }
 
+            if !model.chrome, !model.scrubbing, model.navigatorVC != nil { footer }
+            if let level = model.brightnessHUD { brightnessBar(level) }
+
             if (model.chrome || model.scrubbing), model.navigatorVC != nil {
                 // The Duo's side bar shrinks the safe area, but the page already runs edge to edge, so the controls do too.
                 chrome.ignoresSafeArea(.container, edges: .horizontal).transition(.opacity)
@@ -54,6 +57,38 @@ struct ReaderScreen: View {
                 .presentationBackgroundInteraction(.enabled(upThrough: .fraction(0.6)))
                 .presentationBackground(Theme.bg)
         }
+    }
+
+    /// Quiet page indicator while the menus are hidden, like Kindle and Kobo.
+    private var footer: some View {
+        VStack {
+            Spacer()
+            Text(model.totalPages > 0 ? "\(model.chapter.isEmpty ? "" : model.chapter + "  ·  ")Page \(max(model.currentPage, 1)) of \(model.totalPages)" : "")
+                .font(.caption2.weight(.medium)).lineLimit(1)
+                .foregroundStyle(Color(model.prefs.look.fg).opacity(0.45))
+                .padding(.horizontal, 24).padding(.bottom, 12)
+        }
+        .allowsHitTesting(false)
+    }
+
+    /// Shown while swiping along the left edge.
+    private func brightnessBar(_ level: CGFloat) -> some View {
+        HStack {
+            VStack(spacing: 8) {
+                Image(systemName: "sun.max.fill").font(.caption).foregroundStyle(.white)
+                ZStack(alignment: .bottom) {
+                    Capsule().fill(Color.white.opacity(0.2))
+                    Capsule().fill(Theme.accent).frame(height: 140 * level)
+                }
+                .frame(width: 6, height: 140)
+            }
+            .padding(.vertical, 14).padding(.horizontal, 12)
+            .glass(Capsule())
+            .padding(.leading, 14)
+            Spacer()
+        }
+        .allowsHitTesting(false)
+        .transition(.opacity)
     }
 
     private var chrome: some View {

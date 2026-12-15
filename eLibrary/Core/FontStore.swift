@@ -1,7 +1,5 @@
 import Foundation
 import CoreText
-import ReadiumShared
-import ReadiumNavigator
 
 struct FontFaceRec: Codable, Hashable {
     var file: String          // file name inside the family's folder
@@ -196,19 +194,10 @@ final class FontStore: ObservableObject {
         if let d = try? JSONEncoder().encode(installed) { try? d.write(to: indexURL, options: .atomic) }
     }
 
-    /// The installed fonts, in the form the EPUB reader needs them.
-    func declarations() -> [AnyHTMLFontFamilyDeclaration] {
-        installed.compactMap { f in
-            let faces: [CSSFontFace] = f.faces.compactMap { r in
-                guard let file = FileURL(url: fileURL(f, r)) else { return nil }
-                let weight: CSSFontWeight
-                if r.weightMax > r.weight { weight = .variable(r.weight ... r.weightMax) }
-                else if let std = CSSStandardFontWeight(rawValue: r.weight) { weight = .standard(std) }
-                else { weight = .variable(r.weight ... r.weight) }
-                return CSSFontFace(file: file, style: r.italic ? .italic : .normal, weight: weight)
-            }
-            guard !faces.isEmpty else { return nil }
-            return CSSFontFamilyDeclaration(fontFamily: FontFamily(rawValue: f.family), fontFaces: faces).eraseToAnyHTMLFontFamilyDeclaration()
+    /// Every installed font file, for the reader's pages.
+    func files() -> [FontFile] {
+        installed.flatMap { f in
+            f.faces.map { FontFile(family: f.family, weight: $0.weight, weightMax: max($0.weight, $0.weightMax), italic: $0.italic, url: fileURL(f, $0)) }
         }
     }
 }
