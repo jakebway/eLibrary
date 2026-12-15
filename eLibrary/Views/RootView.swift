@@ -56,7 +56,6 @@ struct RootView: View {
             .onAppear { if seen > 30 { duoStrip = seen } }
         }
         .ignoresSafeArea(.container, edges: .trailing)
-        .statusBarHidden(tab != .settings)      // only Settings shows the status bar; everywhere else the room is the app's
         .fullScreenCover(item: $reader) { req in
             if req.book.isComic {
                 ComicReaderScreen(book: req.book, library: library) { reader = nil }
