@@ -150,4 +150,14 @@ final class ReaderUITests: XCTestCase {
         settle(30)                                   // first run compiles the ad-block lists, then loads GetComics
         shot("c8-browser")
     }
+
+    /// Converts the test book and comic every way the converter offers and screenshots the results list.
+    func testConvert() {
+        app.terminate()
+        app.launchArguments += ["-convertSelfTest"]
+        app.launch()
+        let done = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'DONE'")).firstMatch
+        _ = done.waitForExistence(timeout: 180)
+        shot("v1-convert")
+    }
 }

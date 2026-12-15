@@ -1,4 +1,5 @@
 import SwiftUI
+import PDFKit
 
 @main
 struct eLibraryApp: App {
@@ -8,6 +9,7 @@ struct eLibraryApp: App {
     @StateObject private var fonts = FontStore()
     @StateObject private var readest = Readest()
     @Environment(\.scenePhase) private var scenePhase
+    @State private var selfTest = ""
 
     var body: some Scene {
         WindowGroup {
@@ -32,6 +34,31 @@ struct eLibraryApp: App {
                     // The server test starts at once, alongside the library scan, so Discover isn't stuck on a dead server.
                     Task { await account.autoPickServer(); await account.refreshQuota() }
                     await library.rescan()
+                }
+                .overlay(alignment: .center) { if !selfTest.isEmpty { Text(selfTest).font(.caption.monospaced()).padding(12).background(.black.opacity(0.85)).foregroundStyle(.green) } }
+                .task {
+                    // UI test only: convert the test book and comic every possible way and show what came out.
+                    guard ProcessInfo.processInfo.arguments.contains("-convertSelfTest") else { return }
+                    try? await Task.sleep(nanoseconds: 3_000_000_000)
+                    var lines: [String] = []
+                    for b in library.books where ["epub", "cbz", "pdf", "txt", "fb2"].contains(b.format) {
+                        for to in Converter.targets(from: b.format) {
+                            let t0 = Date()
+                            do {
+                                let out = try await Converter.convert(library.fileURL(for: b), from: b.format, to: to, title: b.title, author: b.author)
+                                let kb = ComicCompressor.fileSize(out) / 1024
+                                let ok: Bool = { switch to {
+                                    case "epub": return (try? EPUBBook(out).spineFiles.count) ?? 0 > 0
+                                    case "cbz": return ((try? ComicOpener.open(url: out))?.pageCount ?? 0) > 0
+                                    case "pdf": return (PDFKit.PDFDocument(url: out)?.pageCount ?? 0) > 0
+                                    default: return kb > 0 } }()
+                                let pages = to == "pdf" ? " \(PDFKit.PDFDocument(url: out)?.pageCount ?? 0)p" : ""
+                                lines.append("\(ok ? "OK " : "BAD") \(b.format)→\(to) \(kb)KB\(pages) \(String(format: "%.1fs", Date().timeIntervalSince(t0)))")
+                            } catch { lines.append("ERR \(b.format)→\(to) \(error.localizedDescription)") }
+                            selfTest = lines.joined(separator: "\n")
+                        }
+                    }
+                    selfTest = (lines.isEmpty ? ["no books"] : lines).joined(separator: "\n") + "\nDONE"
                 }
                 .task {
                     // While the app is open, re-check every 15 minutes.
