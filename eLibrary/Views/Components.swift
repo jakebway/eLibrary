@@ -42,12 +42,7 @@ struct RemoteCover: View {
     var body: some View {
         Group {
             if let url = book.cover {
-                AsyncImage(url: url) { phase in
-                    switch phase {
-                    case .success(let img): img.resizable().scaledToFill()
-                    default: GeneratedCover(title: book.title, author: book.author)
-                    }
-                }
+                CachedImage(url: url) { GeneratedCover(title: book.title, author: book.author) }
             } else {
                 GeneratedCover(title: book.title, author: book.author)
             }

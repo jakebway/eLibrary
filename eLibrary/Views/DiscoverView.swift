@@ -4,15 +4,9 @@ struct DiscoverView: View {
     @EnvironmentObject var account: Account
     let openBook: (LocalBook) -> Void
 
-    @State private var query = ""
-    @State private var results: [ZBook] = []
-    @State private var searched = false
-    @State private var page = 1
-    @State private var hasMore = false
+    @ObservedObject private var store = DiscoverStore.shared
     @State private var loading = false
     @State private var error: String?
-    @State private var popular: [ZBook] = []
-    @State private var forYou: [ZBook] = []
     @State private var detail: ZBook?
     @State private var showFilters = false
     @State private var showSignIn = false
@@ -26,7 +20,7 @@ struct DiscoverView: View {
                 if !account.signedIn { signInCard }
                 if let error { errorBanner(error) }
 
-                if searched {
+                if store.searched {
                     resultsList
                 } else {
                     shelves
@@ -38,8 +32,9 @@ struct DiscoverView: View {
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.immediately)
-        .task { await loadShelves() }
-        .onChange(of: account.signedIn) { _, _ in Task { await loadShelves() } }
+        .task { await store.refresh(signedIn: account.signedIn, force: false) }
+        .refreshable { await store.refresh(signedIn: account.signedIn, force: true) }
+        .onChange(of: account.signedIn) { _, v in Task { await store.refresh(signedIn: v, force: true) } }
         .sheet(item: $detail) { b in
             BookDetailView(book: b, openBook: openBook, onNeedSignIn: { detail = nil; showSignIn = true })
                 .presentationDetents([.large])
@@ -60,20 +55,20 @@ struct DiscoverView: View {
         HStack(spacing: 10) {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.text2)
-                TextField("Title, author or ISBN", text: $query)
+                TextField("Title, author or ISBN", text: $store.query)
                     .focused($focused)
                     .submitLabel(.search)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .onSubmit { Task { await runSearch(reset: true) } }
-                if !query.isEmpty {
-                    Button { query = ""; searched = false; results = []; error = nil } label: {
+                if !store.query.isEmpty {
+                    Button { store.query = ""; store.searched = false; store.results = []; error = nil } label: {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.text3)
                     }.buttonStyle(.plain)
                 }
             }
             .padding(.horizontal, 16).frame(height: 48)
-            .glass(Capsule())
+            .background(Theme.card, in: Capsule())
 
             Button { showFilters = true } label: {
                 Image(systemName: "line.3.horizontal.decrease")
@@ -84,7 +79,7 @@ struct DiscoverView: View {
                     }
             }
             .buttonStyle(.plain)
-            .glass(Circle(), interactive: true)
+            .background(Theme.card, in: Circle())
         }
     }
 
@@ -114,9 +109,9 @@ struct DiscoverView: View {
     // MARK: Shelves
 
     @ViewBuilder private var shelves: some View {
-        if !forYou.isEmpty { shelf("For you", forYou) }
-        if !popular.isEmpty { shelf("Popular right now", popular) }
-        if popular.isEmpty && forYou.isEmpty && error == nil {
+        if !store.forYou.isEmpty { shelf("For you", store.forYou) }
+        if !store.popular.isEmpty { shelf("Popular right now", store.popular) }
+        if store.popular.isEmpty && store.forYou.isEmpty && error == nil && store.refreshing {
             ProgressView().tint(Theme.accent).frame(maxWidth: .infinity).padding(.top, 60)
         }
     }
@@ -147,11 +142,11 @@ struct DiscoverView: View {
     // MARK: Results
 
     @ViewBuilder private var resultsList: some View {
-        if results.isEmpty && !loading && error == nil {
+        if store.results.isEmpty && !loading && error == nil {
             EmptyState(icon: "text.magnifyingglass", title: "No results", message: "Try fewer words, or loosen the format and language filters.")
                 .frame(maxWidth: .infinity).padding(.top, 40)
         }
-        ForEach(results) { b in
+        ForEach(store.results) { b in
             HStack(alignment: .center, spacing: 14) {
                 Button { detail = b } label: {
                     HStack(spacing: 14) {
@@ -167,7 +162,7 @@ struct DiscoverView: View {
                 }.buttonStyle(.plain)
                 GetButton(book: b, compact: true, onRead: openBook, onNeedSignIn: { showSignIn = true })
             }
-            .onAppear { if b.id == results.last?.id { Task { await runSearch(reset: false) } } }
+            .onAppear { if b.id == store.results.last?.id { Task { await runSearch(reset: false) } } }
             Divider().overlay(Theme.line)
         }
         if loading { ProgressView().tint(Theme.accent).frame(maxWidth: .infinity).padding(.vertical, 20) }
@@ -182,25 +177,19 @@ struct DiscoverView: View {
     }
 
     private func runSearch(reset: Bool) async {
-        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty, !loading, reset || hasMore else { return }
+        let q = store.query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty, !loading, reset || store.hasMore else { return }
         guard account.signedIn else { showSignIn = true; return }
         focused = false
         loading = true; error = nil; defer { loading = false }
-        if reset { page = 1; results = []; hasMore = false }
-        searched = true
+        if reset { store.page = 1; store.results = []; store.hasMore = false }
+        store.searched = true
         do {
-            let p = try await ZAPI.shared.search(q, page: page, filters: account.filters)
-            let known = Set(results.map(\.id))
-            results += p.items.filter { !known.contains($0.id) }
-            hasMore = p.hasMore
-            page += 1
+            let p = try await ZAPI.shared.search(q, page: store.page, filters: account.filters)
+            let known = Set(store.results.map(\.id))
+            store.results += p.items.filter { !known.contains($0.id) }
+            store.hasMore = p.hasMore
+            store.page += 1
         } catch { handle(error) }
-    }
-
-    private func loadShelves() async {
-        error = nil
-        do { popular = try await ZAPI.shared.popular() } catch { if popular.isEmpty { handle(error) } }
-        if account.signedIn { forYou = (try? await ZAPI.shared.recommended()) ?? [] } else { forYou = [] }
     }
 }

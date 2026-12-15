@@ -25,7 +25,7 @@ struct SettingsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 18) {
                 PageHeader(title: "Settings") { EmptyView() }
 
                 accountCard
@@ -106,7 +106,7 @@ struct SettingsView: View {
         card("Readest") {
             if readest.signedIn {
                 row("Connected as", readest.email.isEmpty ? "Your Readest account" : readest.email)
-                Button { showReadestLibrary = true } label: { Label("Download from my Readest library", systemImage: "icloud.and.arrow.down") }
+                Button { showReadestLibrary = true } label: { Label("Open my Readest library", systemImage: "icloud.and.arrow.down") }
                     .buttonStyle(PrimaryButtonStyle())
                 textButton("Disconnect", destructive: true) { readest.signOut() }
             } else {
@@ -285,12 +285,12 @@ struct SettingsView: View {
     // MARK: Building blocks
 
     private func card<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(title.uppercased()).font(.caption.weight(.bold)).tracking(1).foregroundStyle(Theme.text3)
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text3)
             content()
+            Divider().overlay(Theme.line).padding(.top, 6)
         }
-        .padding(18).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func row(_ k: String, _ v: String) -> some View {

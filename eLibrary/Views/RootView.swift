@@ -19,7 +19,6 @@ struct RootView: View {
     @EnvironmentObject var fonts: FontStore
     @State private var tab: AppTab = .library
     @State private var reader: ReaderRequest?
-    @Namespace private var pill
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -46,28 +45,24 @@ struct RootView: View {
         reader = ReaderRequest(book: b)
     }
 
-    /// Floating Liquid Glass pill. Icons only until selected, so it stays small and out of the way.
+    /// A plain bar: three icons with labels, amber for the one you're on.
     private var tabBar: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 0) {
             ForEach(AppTab.allCases) { t in
-                Button { withAnimation(.snappy(duration: 0.3)) { tab = t } } label: {
-                    HStack(spacing: 7) {
-                        Image(systemName: t.icon).font(.system(size: 17, weight: .semibold))
-                        if tab == t { Text(t.rawValue).font(.system(size: 15, weight: .semibold)).lineLimit(1) }
+                Button { tab = t } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: t.icon).font(.system(size: 20, weight: .semibold))
+                        Text(t.rawValue).font(.system(size: 11, weight: .semibold))
                     }
-                    .foregroundStyle(tab == t ? Color.black : Color.white.opacity(0.85))
-                    .padding(.horizontal, tab == t ? 18 : 16)
-                    .frame(height: 46)
-                    .background {
-                        if tab == t { Capsule().fill(Theme.accent).matchedGeometryEffect(id: "sel", in: pill) }
-                    }
-                    .contentShape(Capsule())
+                    .foregroundStyle(tab == t ? Theme.accent : Theme.text3)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(5)
-        .glass(Capsule(), interactive: true)
-        .padding(.bottom, 8)
+        .padding(.top, 6)
+        .background(Theme.bg.opacity(0.96).ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) { Divider().overlay(Theme.line) }
     }
 }
