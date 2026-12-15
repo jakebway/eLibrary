@@ -73,7 +73,7 @@ struct RootView: View {
     private static func windowTrailing() -> CGFloat {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let windows: [UIWindow] = scenes.flatMap { $0.windows }
-        return windows.first(where: { $0.isKeyWindow })?.safeAreaInsets.trailing ?? 0
+        return windows.first(where: { $0.isKeyWindow })?.safeAreaInsets.right ?? 0
     }
 
     private func open(_ b: LocalBook) {
