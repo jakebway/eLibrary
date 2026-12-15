@@ -41,11 +41,17 @@ struct eLibraryApp: App {
                     guard ProcessInfo.processInfo.arguments.contains("-convertSelfTest") else { return }
                     try? await Task.sleep(nanoseconds: 3_000_000_000)
                     var lines: [String] = []
-                    for b in library.books where ["epub", "cbz", "pdf", "txt", "fb2"].contains(b.format) {
-                        for to in Converter.targets(from: b.format) {
+                    // The test files, then (one level down) whatever they turned into, so PDF and TXT inputs get covered too.
+                    var queue: [(URL, String, String)] = library.books.filter { ["epub", "cbz"].contains($0.format) }
+                        .map { (library.fileURL(for: $0), $0.format, $0.title) }
+                    var seen = Set(queue.map(\.1))
+                    while !queue.isEmpty {
+                        let (file, from, title) = queue.removeFirst()
+                        for to in Converter.targets(from: from) {
                             let t0 = Date()
                             do {
-                                let out = try await Converter.convert(library.fileURL(for: b), from: b.format, to: to, title: b.title, author: b.author)
+                                let out = try await Converter.convert(file, from: from, to: to, title: title, author: "Test")
+                                if !seen.contains(to) { seen.insert(to); queue.append((out, to, title)) }
                                 let kb = ComicCompressor.fileSize(out) / 1024
                                 let ok: Bool = { switch to {
                                     case "epub": return (try? EPUBBook(out).spineFiles.count) ?? 0 > 0
@@ -53,8 +59,8 @@ struct eLibraryApp: App {
                                     case "pdf": return (PDFKit.PDFDocument(url: out)?.pageCount ?? 0) > 0
                                     default: return kb > 0 } }()
                                 let pages = to == "pdf" ? " \(PDFKit.PDFDocument(url: out)?.pageCount ?? 0)p" : ""
-                                lines.append("\(ok ? "OK " : "BAD") \(b.format)→\(to) \(kb)KB\(pages) \(String(format: "%.1fs", Date().timeIntervalSince(t0)))")
-                            } catch { lines.append("ERR \(b.format)→\(to) \(error.localizedDescription)") }
+                                lines.append("\(ok ? "OK " : "BAD") \(from)→\(to) \(kb)KB\(pages) \(String(format: "%.1fs", Date().timeIntervalSince(t0)))")
+                            } catch { lines.append("ERR \(from)→\(to) \(error.localizedDescription)") }
                             selfTest = lines.joined(separator: "\n")
                         }
                     }
