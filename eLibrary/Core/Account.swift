@@ -49,6 +49,10 @@ final class Account: ObservableObject {
     func refreshQuota() async {
         guard signedIn else { return }
         quota = try? await api.profile() ?? nil
+        if email.isEmpty, let e = api.profileEmail {
+            email = e
+            UserDefaults.standard.set(e, forKey: "acct.email")
+        }
     }
 
     /// Uses the address the user typed (empty goes back to automatic). Returns false when it isn't a valid address.
@@ -74,6 +78,12 @@ final class Account: ObservableObject {
         }
         use(server: best.host)
         testNote = nil
+    }
+
+    /// Runs on every launch: re-tests the servers and moves to the fastest, unless the user set their own address.
+    func autoPickServer() async {
+        guard customServer.isEmpty else { return }
+        await findFastestServer()
     }
 
     /// Switch to a specific server from the test results.

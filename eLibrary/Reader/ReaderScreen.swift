@@ -82,7 +82,7 @@ struct ReaderScreen: View {
                 bottomPanel
             }
             .padding(.horizontal, 14).padding(.bottom, 10)
-            .frame(maxWidth: 620)
+            .frame(maxWidth: .infinity)
             .animation(.snappy, value: model.returnPage)
         }
     }
@@ -107,6 +107,7 @@ struct ReaderScreen: View {
             }
         }
         .padding(.horizontal, 18).padding(.vertical, 14)
+        .frame(maxWidth: .infinity)
         .glass(RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
 

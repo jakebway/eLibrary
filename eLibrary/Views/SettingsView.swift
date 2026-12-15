@@ -52,7 +52,7 @@ struct SettingsView: View {
     private var accountCard: some View {
         card("Z-Library account") {
             if account.signedIn {
-                row("Signed in", account.email.isEmpty ? "Yes" : account.email)
+                row("Signed in as", account.email.isEmpty ? "Your Z-Library account" : account.email)
                 if let q = account.quota {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack { Text("Downloads today").foregroundStyle(.white); Spacer(); Text("\(q.today) of \(q.limit)").foregroundStyle(Theme.text2) }

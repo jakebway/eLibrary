@@ -17,7 +17,10 @@ struct eLibraryApp: App {
                 .preferredColorScheme(.dark)
                 .tint(Theme.accent)
                 .onOpenURL { url in Task { await library.importFiles([url]) } }
-                .task { await account.refreshQuota() }
+                .task {
+                    await account.autoPickServer()
+                    await account.refreshQuota()
+                }
         }
     }
 }

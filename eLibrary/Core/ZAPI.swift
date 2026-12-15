@@ -342,8 +342,12 @@ final class ZAPI {
         throw APIError.auth(lastMessage ?? "Incorrect email or password.")
     }
 
+    /// The account email from the last profile fetch, so Settings can show who is signed in.
+    private(set) var profileEmail: String?
+
     func profile() async throws -> (today: Int, limit: Int)? {
         let d = try checked(try object(try await send("/eapi/user/profile")))
+        if let e = (d["user"] as? [String: Any]).flatMap({ J.string($0["email"]) }), !e.isEmpty { profileEmail = e }
         guard let u = d["user"] as? [String: Any], let t = J.int(u["downloads_today"]), let l = J.int(u["downloads_limit"]) else { return nil }
         return (t, l)
     }
