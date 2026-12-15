@@ -104,7 +104,7 @@ struct ReadestSignInView: View {
                         TextField("Readest public key", text: $readest.anonKey)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                             .padding(.horizontal, 16).frame(height: 48).background(Theme.cardHi, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        Text("The public key Readest's own apps use to talk to its server. It isn't a secret and isn't your password.")
+                        Text("Built in already. Only change it if Readest rotates its public key.")
                             .font(.caption).foregroundStyle(Theme.text3)
                     }.padding(.top, 8)
                 } label: { Text("Advanced").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text2) }
@@ -113,7 +113,7 @@ struct ReadestSignInView: View {
             .padding(24)
         }
         .background(Theme.bg)
-        .onAppear { email = readest.email; showKey = readest.anonKey.isEmpty }
+        .onAppear { email = readest.email; showKey = false }
     }
 
     private func go() async {

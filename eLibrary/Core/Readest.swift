@@ -27,13 +27,13 @@ final class Readest: ObservableObject {
     @Published var loadError: String?
     @Published var states: [String: DownloadState] = [:]
 
-    /// Readest's public (anon) Supabase key, the same one its apps ship with. Paste it under Advanced if sign-in asks for it.
-    @Published var anonKey: String = UserDefaults.standard.string(forKey: "readest.anonKey") ?? Readest.builtInKey {
+    /// Readest's public (anon) Supabase key, the same one its open-source KOReader plugin ships with. Built in; only changes if Readest rotates it.
+    @Published var anonKey: String = (UserDefaults.standard.string(forKey: "readest.anonKey")).flatMap { $0.isEmpty ? nil : $0 } ?? Readest.builtInKey {
         didSet { UserDefaults.standard.set(anonKey, forKey: "readest.anonKey") }
     }
-    static let builtInKey = ""
+    static let builtInKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZic3l4ZnVzampxZHhranFseXNjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzQxMjM2NzEsImV4cCI6MjA0OTY5OTY3MX0.3U5Uqaou_1SgrVe1eo9rApc0uKjqhpQdUXhvwUHmUfg"
 
-    private let auth = "https://readest.supabase.co/auth/v1/token"
+    private let auth = "https://vbsyxfusjjqdxkjqlysc.supabase.co/auth/v1/token"
     private let api = "https://web.readest.com/api"
     private var userID = Keychain.get("readest.user") ?? ""
     private var token = Keychain.get("readest.access") ?? ""
@@ -61,7 +61,7 @@ final class Readest: ObservableObject {
 
     private func tokenRequest(grant: String, body: [String: String]) async throws {
         guard !anonKey.trimmingCharacters(in: .whitespaces).isEmpty else {
-            throw ReadestError.message("Readest sign-in needs its public key. Open Advanced below and paste it in.")
+            throw ReadestError.message("Readest sign-in needs its public key. It is under Advanced on the connect screen.")
         }
         var req = URLRequest(url: URL(string: auth + "?grant_type=" + grant)!)
         req.httpMethod = "POST"
