@@ -6,6 +6,8 @@ struct BookDetailView: View {
     @State var book: ZBook
     let openBook: (LocalBook) -> Void
     let onNeedSignIn: () -> Void
+    /// Tapping an author closes this page and searches for their books.
+    var onAuthor: (String) -> Void = { _ in }
 
     @State private var similar: [ZBook] = []
     @State private var expanded = false
@@ -37,7 +39,7 @@ struct BookDetailView: View {
                 RemoteCover(book: book).frame(width: 170).padding(.top, 26)
                 VStack(spacing: 6) {
                     Text(book.title).font(.title2.weight(.bold)).foregroundStyle(.white).multilineTextAlignment(.center)
-                    Text(book.author).font(.headline).foregroundStyle(Theme.accent).multilineTextAlignment(.center)
+                    authorLine
                     if let s = book.series { Text(s).font(.subheadline).foregroundStyle(Theme.text2) }
                 }
                 facts
@@ -71,6 +73,34 @@ struct BookDetailView: View {
             book = await BookInfoCache.shared.details(for: book)
             similar = await sim
         }
+    }
+
+    /// Z-Library lists several authors in one string ("A; B", "A, B", "A & B"). One name taps straight through;
+    /// several open a small menu to pick whose books to see.
+    private var authorNames: [String] {
+        book.author.split(whereSeparator: { ";,&".contains($0) })
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    @ViewBuilder private var authorLine: some View {
+        let names = authorNames
+        if names.count > 1 {
+            Menu {
+                ForEach(names, id: \.self) { n in Button(n) { dismiss(); onAuthor(n) } }
+            } label: { authorLabel }
+        } else if let n = names.first {
+            Button { dismiss(); onAuthor(n) } label: { authorLabel }.buttonStyle(.plain)
+        }
+    }
+
+    private var authorLabel: some View {
+        HStack(spacing: 4) {
+            Text(book.author).font(.headline).multilineTextAlignment(.center)
+            Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
+        }
+        .foregroundStyle(Theme.accent)
+        .contentShape(Rectangle())
+        .accessibilityHint("Shows more books by this author")
     }
 
     private var facts: some View {

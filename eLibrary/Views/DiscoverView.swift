@@ -17,6 +17,7 @@ struct DiscoverView: View {
     @FocusState private var focused: Bool
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 20) {
                 PageHeader(title: "Discover") {
@@ -24,6 +25,7 @@ struct DiscoverView: View {
                     GlassIconButton(icon: "safari") { showBrowser = true }
                         .accessibilityLabel("Browser")
                 }
+                .id("top")
                 if readest.signedIn { readestCard }
                 searchBar
                 if !account.signedIn { signInCard }
@@ -41,11 +43,16 @@ struct DiscoverView: View {
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.immediately)
+        .onChange(of: store.searched) { _, on in if on { withAnimation { proxy.scrollTo("top", anchor: .top) } } }
         .task { await store.refresh(signedIn: account.signedIn, force: false) }
         .refreshable { await store.refresh(signedIn: account.signedIn, force: true) }
         .onChange(of: account.signedIn) { _, v in Task { await store.refresh(signedIn: v, force: true) } }
         .sheet(item: $detail) { b in
-            BookDetailView(book: BookInfoCache.shared.best(b), openBook: openBook, onNeedSignIn: { detail = nil; showSignIn = true })
+            BookDetailView(book: BookInfoCache.shared.best(b), openBook: openBook, onNeedSignIn: { detail = nil; showSignIn = true },
+                           onAuthor: { name in
+                               store.query = name
+                               Task { try? await Task.sleep(nanoseconds: 350_000_000); await runSearch(reset: true) }
+                           })
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Theme.bg)
@@ -61,6 +68,7 @@ struct DiscoverView: View {
         }
         .sheet(isPresented: $showSignIn) {
             SignInView().presentationDetents([.medium, .large]).presentationBackground(Theme.bg)
+        }
         }
     }
 
