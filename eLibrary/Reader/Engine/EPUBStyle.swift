@@ -15,7 +15,7 @@ struct FontFile {
 /// "scroll to N screens across". The reader's settings are layered on top of the book's own styles.
 enum EPUBStyle {
     static let topInset: CGFloat = 48
-    static let bottomInset: CGFloat = 44
+    static let bottomInset: CGFloat = 76
 
     static func columns(for p: ReaderPrefs, width: CGFloat) -> Int {
         switch p.columns {

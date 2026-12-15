@@ -70,7 +70,8 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
             positions = (try? await pub.positions().get()) ?? []
             let index = PositionIndex(publication: pub, positions: positions)
             self.index = index
-            let start = lastLocator ?? book.locator.flatMap { try? Locator(jsonString: $0) }
+            let fresh = ProcessInfo.processInfo.arguments.contains("-freshReaderPrefs")   // UI tests always open at the start
+            let start = fresh ? nil : (lastLocator ?? book.locator.flatMap { try? Locator(jsonString: $0) })
 
             switch book.format.lowercased() {
             case "pdf":

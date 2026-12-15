@@ -109,7 +109,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
 
     func configure(prefs: ReaderPrefs, size: CGSize) {
         self.prefs = prefs
-        self.size = size
+        self.size = CGSize(width: size.width.rounded(.down), height: size.height.rounded(.down))   // whole points, so page N starts exactly at N * width
         generation += 1
         epoch += 1
         counts = [:]
