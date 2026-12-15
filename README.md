@@ -33,11 +33,16 @@ It is not KOReader and does not contain any KOReader code. It is built in SwiftU
   - Kindle-style format sheet: fonts, size, spacing, margins, themes (OLED, Slate, Sepia, Paper)
   - Scrubber with a page preview, and a "Back to page" button after following a footnote
   - Tappable links, with your place saved per book
+- **Comics, from [PanelSnap](https://github.com/jakebway/PanelSnap)**: CBZ, CBR and CB7 live on the same shelf as your books.
+  - Panel Zoom: a neural network ([Inkwell](https://huggingface.co/cedarrapidsboy/inkwell-panel-models) panel models) finds each panel and tap moves panel to panel
+  - Vertical scroll and right-to-left (manga) modes, pinch and double-tap zoom
+  - Space Saver: comics are stored as HEIC pages sized for your screen, usually a third of the size
+  - Ad-free browser (the compass on Discover, home is GetComics): downloaded comics are shrunk and added to your shelf
 - **Fonts**: search and install fonts from Google Fonts for use in the reader.
 - **Library**: continue-reading shelf, covers, progress, and your choice of storage: the default folder or any folder you pick in Files. New files in that folder are picked up automatically.
 - **Built for iPhone Duo**: nothing tappable under the camera cut-out, full-width controls, and an adaptive grid when unfolded.
 
-Formats: EPUB and PDF open in the reader, CBZ opens as a comic. Other formats (MOBI, FB2 and so on) can be downloaded and shared to another app.
+Formats: EPUB and PDF open in the book reader; CBZ, CBR and CB7 (and any PDF you mark "Read as Comic") open in the comic reader. Other formats (MOBI, FB2 and so on) can be downloaded and shared to another app.
 
 ## Install (no computer needed)
 

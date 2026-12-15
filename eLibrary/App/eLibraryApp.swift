@@ -24,6 +24,8 @@ struct eLibraryApp: App {
                     if phase == .active { Task { await library.rescan() } }
                 }
                 .task {
+                    MLPanelDetector.warmUp()
+                    BrowserModel.shared.attach(library)
                     await library.rescan()
                     await account.autoPickServer()
                     await account.refreshQuota()

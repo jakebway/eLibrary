@@ -21,6 +21,8 @@ struct SettingsView: View {
     @State private var showOwn = false
     @State private var showFilters = false
     @State private var pendingStorage: StorageChange?
+    @AppStorage("comicSpaceSaver") private var spaceSaver = true
+    @AppStorage("comicSnapPanels") private var snapPanels = true
 
     var body: some View {
         ScrollView {
@@ -30,6 +32,7 @@ struct SettingsView: View {
                 accountCard
                 searchFiltersCard
                 readingCard
+                comicsCard
                 fontsCard
                 libraryCard
                 aboutCard
@@ -138,6 +141,18 @@ struct SettingsView: View {
         }
     }
 
+    private var comicsCard: some View {
+        card("Comics") {
+            Toggle("Panel Zoom", isOn: $snapPanels).tint(Theme.accent).foregroundStyle(.white)
+            Text("Tap the edges to move panel by panel. Each comic can change this from its own menu.")
+                .font(.caption).foregroundStyle(Theme.text3)
+            Toggle("Space Saver", isOn: $spaceSaver).tint(Theme.accent).foregroundStyle(.white)
+                .onChange(of: spaceSaver) { _, on in if on { ComicOptimizer.shared.catchUp(library) } }
+            Text("Comics are stored as HEIC pages sized for this screen, usually a third of the size. Applies to downloads and anything you add.")
+                .font(.caption).foregroundStyle(Theme.text3)
+        }
+    }
+
     private var fontsCard: some View {
         card("Fonts") {
             row("Installed", fonts.installed.isEmpty ? "None yet" : "\(fonts.installed.count)")
@@ -156,8 +171,8 @@ struct SettingsView: View {
             row("Books", "\(library.books.count)")
             row("Saved in", library.storageName ?? "eLibrary (default)")
             Text(library.storageName == nil
-                 ? "In the Files app: On My iPhone → eLibrary → Books. Drop EPUB or PDF files there and they show up on your shelf."
-                 : "Your own folder. New downloads and imports are saved there, and any EPUB or PDF already inside it is added to your shelf.")
+                 ? "In the Files app: On My iPhone → eLibrary → Books. Drop books or comics there and they show up on your shelf."
+                 : "Your own folder. New downloads and imports are saved there, and any book or comic already inside it is added to your shelf.")
                 .font(.caption).foregroundStyle(Theme.text3)
             if let note = library.storageNote { Text(note).font(.caption).foregroundStyle(Theme.danger) }
 

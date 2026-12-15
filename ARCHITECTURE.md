@@ -12,6 +12,8 @@ SwiftUI app, iOS 17+ (Liquid Glass on iOS 26+ with a material fallback). No Mac 
 | `Views/` | The three tabs (`LibraryView`, `DiscoverView`, `SettingsView`), their sheets, and shared pieces in `Components.swift` |
 | `Reader/` | The reader: `ReaderScreen` (UI), `ReaderModel` (page numbers, scrubber, progress), `ReaderPrefs` (all appearance settings), `FormatSheet` (the Aa editor) |
 | `Reader/Engine/` | Our own page engine (below) |
+| `Comics/` | The comic reader from PanelSnap: panel detection, Panel Zoom, vertical scroll, Space Saver (below) |
+| `Browser/` | The ad-free browser from PanelSnap (compass button on Discover; home is GetComics) |
 | `Resources/` | Assets and `domains.json` (the Z-Library mirror list) |
 
 ## Core classes, one line each
@@ -52,3 +54,22 @@ Not supported by this engine: links inside books, text selection and highlights,
 
 ## Simulator UI test
 `.github/workflows/uitest.yml` (run by hand, optional input `only` = one test) builds for the simulator, opens `Scripts/make-test-epub.py`'s book, drives `Tests/UI/ReaderUITests.swift` and publishes screenshots to the `ci-report` branch under `<branch>/ui/`. The app flag `-freshReaderPrefs` makes it start from default settings at page 1.
+
+## Comics (`Comics/`, ported from PanelSnap)
+
+Comics (`cbz`, `cbr`, `cb7`, and any PDF marked "Read as Comic") sit on the same shelf as books; `LocalBook.isComic` decides
+which reader opens. `RootView` shows `ComicReaderScreen` for them.
+
+- `ComicFiles.swift` : `ComicSource` (one picture per page), `ComicOpener` (sniffs the real file type), names from the file
+  name and ComicInfo.xml (`ComicIdentity`), and `ComicArrival` (title, writer, cover, page count when a comic is added).
+- `MiniZip.swift` : our own small ZIP reader/writer. Readium owns the ZIPFoundation package name, so PanelSnap's can't come along.
+- `ComicSources.swift`, `RarComicSource.swift`, `SevenZipComicSource.swift` : CBZ / PDF, CBR (Unrar package), CB7 (SevenZip package).
+  If those two packages ever fail to build, `Scripts/build-ipa.sh` retries without them (CBR/CB7 then show an error).
+- `MLPanelDetector.swift` + `OrderModel.swift` : Inkwell's YOLO panel detector (Core ML, `Resources/InkwellPanels.mlmodel`) and
+  reading-order trees (`InkwellOrder.json`). `PanelCache` saves results per book id.
+- `ComicReaderModel` : current page image, its panels (0...1 coordinates) and `panelIndex` (-1 = whole page); prefetches neighbours.
+- `ComicReaderScreen` : the UI (same glass close/title and bottom panel as the book reader). `PanelCanvas` flies the camera to
+  a panel; `ZoomLayer` holds pinch/pan (window-level UIKit recognisers); `VerticalComicReader` is the continuous scroll mode.
+- `ComicCompressor` / `ComicOptimizer` : Space Saver. Rewrites a comic as a CBZ of HEIC pages sized for the screen, biggest
+  first, one at a time, never while it is open. Browser downloads are shrunk before they are added (`LibraryStore.addDownload`).
+- Per-comic choices live on `LocalBook` (`snapPanels`, `verticalScroll`, `rightToLeft`); Settings → Comics holds the defaults.

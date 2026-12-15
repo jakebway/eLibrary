@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct LocalBook: Identifiable, Codable, Hashable {
     var id: String = UUID().uuidString
@@ -13,9 +14,22 @@ struct LocalBook: Identifiable, Codable, Hashable {
     var remoteID: String?
     var hasCover = false
 
+    // Comics (all optional, so libraries saved before comics existed still load)
+    var pageCount: Int?
+    var comicPage: Int?
+    var comicPanel: Int?            // -1 = whole page
+    var verticalScroll: Bool?
+    var snapPanels: Bool?           // nil = follow Settings
+    var rightToLeft: Bool?          // nil = what the comic's own info says
+    var optimized: Bool?            // shrunk by Space Saver (or checked and not worth it)
+    var readAsComic: Bool?          // a PDF the user chose to read with the comic reader
+
+    static let comicFormats: Set<String> = ["cbz", "cbr", "cb7"]
+
     var finished: Bool { progress >= 0.985 }
     var started: Bool { progress > 0.005 && !finished }
-    var readable: Bool { SearchFilters.readable.contains(format.lowercased()) }
+    var isComic: Bool { Self.comicFormats.contains(format.lowercased()) || (readAsComic == true && format.lowercased() == "pdf") }
+    var readable: Bool { isComic || SearchFilters.readable.contains(format.lowercased()) }
 }
 
 /// The books on this device: files in Documents/Books (visible in the Files app) plus an index with covers and progress.
@@ -26,6 +40,8 @@ final class LibraryStore: ObservableObject {
     /// Name of the folder chosen for storage, or nil while using the default folder.
     @Published private(set) var storageName: String?
     @Published var storageNote: String?
+    /// The book open in a reader right now (Space Saver never swaps a file that's being read).
+    var openID: String?
 
     private let fm = FileManager.default
     private var booksDir: URL
@@ -133,6 +149,13 @@ final class LibraryStore: ObservableObject {
 
     // MARK: - Importing
 
+    /// What the Add from Files picker lets you choose: books, PDFs and comic archives.
+    static var pickerTypes: [UTType] {
+        [.epub, .pdf, .plainText, .zip]
+            + ["com.jakebway.elibrary.cbz", "com.jakebway.elibrary.cbr", "com.jakebway.elibrary.cb7"].map { UTType(importedAs: $0) }
+            + ["rar", "7z"].compactMap { UTType(filenameExtension: $0) }
+    }
+
     /// Adds files the user picked or opened from elsewhere (copies them in).
     func importFiles(_ urls: [URL]) async {
         for url in urls {
@@ -146,7 +169,7 @@ final class LibraryStore: ObservableObject {
     @discardableResult
     func add(from url: URL, meta: ZBook?, move: Bool) async -> LocalBook? {
         importing += 1; defer { importing -= 1 }
-        let ext = (meta?.format ?? url.pathExtension).lowercased()
+        let ext = Self.normalized((meta?.format ?? url.pathExtension).lowercased(), file: url)
         let baseName: String = {
             if let m = meta { return Self.safeName("\(m.title) - \(m.author)") }
             return Self.safeName(url.deletingPathExtension().lastPathComponent)
@@ -158,8 +181,27 @@ final class LibraryStore: ObservableObject {
         return await register(dest, meta: meta)
     }
 
+    /// Archives that arrive as .zip/.rar/.7z are comics; the bytes decide when the name doesn't say.
+    static func normalized(_ ext: String, file: URL) -> String {
+        switch ext {
+        case "zip": return "cbz"
+        case "rar": return "cbr"
+        case "7z": return "cb7"
+        case "cbz", "cbr", "cb7", "epub", "pdf", "txt", "mobi", "azw3", "fb2", "djvu": return ext
+        default:
+            switch ComicOpener.sniff(file) {
+            case .cbz: return "cbz"
+            case .cbr: return "cbr"
+            case .cb7: return "cb7"
+            case .pdf: return "pdf"
+            default: return ext
+            }
+        }
+    }
+
     private func register(_ file: URL, meta: ZBook?) async -> LocalBook? {
         let ext = file.pathExtension.lowercased()
+        if LocalBook.comicFormats.contains(ext), meta == nil { return await registerComic(file) }
         var info = BookInfo()
         if SearchFilters.readable.contains(ext) { info = await ReadiumEnv.shared.inspect(file) }
         var book = LocalBook(
@@ -178,14 +220,65 @@ final class LibraryStore: ObservableObject {
         return book
     }
 
+    /// A comic: its name and writer come from the file name and its ComicInfo.xml, the cover is its first page.
+    private func registerComic(_ file: URL, optimized: Bool = false) async -> LocalBook? {
+        let info = await Task.detached(priority: .userInitiated) { ComicArrival.read(file) }.value
+        var book = LocalBook(title: info?.title ?? file.deletingPathExtension().lastPathComponent, author: info?.author ?? "",
+                             fileName: file.lastPathComponent, format: file.pathExtension.lowercased())
+        book.pageCount = info?.pageCount
+        if info?.rtl == true { book.rightToLeft = true }
+        if optimized { book.optimized = true }
+        if let jpg = info?.cover?.jpegData(compressionQuality: 0.85) {
+            try? jpg.write(to: coverURL(book.id)); book.hasCover = true
+        }
+        books.insert(book, at: 0)
+        persist()
+        if !optimized { ComicOptimizer.shared.enqueue(book.id, library: self) }
+        return book
+    }
+
+    /// A file finished downloading in the browser. Comics go through Space Saver first, then onto the shelf.
+    /// Returns the book and how many bytes Space Saver saved.
+    func addDownload(_ url: URL) async -> (book: LocalBook?, saved: Int64) {
+        let ext = Self.normalized(url.pathExtension.lowercased(), file: url)
+        guard LocalBook.comicFormats.contains(ext) else { return (await add(from: url, meta: nil, move: true), 0) }
+        importing += 1; defer { importing -= 1 }
+        var file = url
+        if file.pathExtension.lowercased() != ext {
+            let renamed = file.deletingPathExtension().appendingPathExtension(ext)
+            if (try? fm.moveItem(at: file, to: renamed)) != nil { file = renamed }
+        }
+        var saved: Int64 = 0
+        var shrunk = false
+        if ComicCompressor.enabled {
+            let px = ComicCompressor.targetPixel
+            let source = file
+            if let o = await Task.detached(priority: .userInitiated, operation: { try? ComicCompressor.compress(source, maxPixel: px) }).value {
+                if o.worthIt {
+                    saved = o.before - o.after
+                    let stem = file.deletingPathExtension().lastPathComponent
+                    try? fm.removeItem(at: file)
+                    file = o.url.deletingLastPathComponent().appendingPathComponent(stem + ".cbz")
+                    try? fm.removeItem(at: file)
+                    try? fm.moveItem(at: o.url, to: file)
+                }
+                shrunk = true
+            }
+        }
+        let dest = uniqueURL(base: Self.safeName(file.deletingPathExtension().lastPathComponent), ext: file.pathExtension.lowercased())
+        guard (try? fm.moveItem(at: file, to: dest)) != nil else { return (nil, 0) }
+        return (await registerComic(dest, optimized: shrunk), saved)
+    }
+
     /// Picks up books dropped into the Books folder with the Files app.
     func rescan() async {
         let known = Set(books.map(\.fileName))
         let files = (try? fm.contentsOfDirectory(at: booksDir, includingPropertiesForKeys: nil)) ?? []
-        let bookTypes: Set<String> = ["epub", "pdf", "mobi", "azw3", "fb2", "txt", "cbz", "djvu"]
+        let bookTypes: Set<String> = ["epub", "pdf", "mobi", "azw3", "fb2", "txt", "cbz", "cbr", "cb7", "djvu"]
         for f in files where !known.contains(f.lastPathComponent) && !f.lastPathComponent.hasPrefix(".") && bookTypes.contains(f.pathExtension.lowercased()) {
             _ = await register(f, meta: nil)
         }
+        ComicOptimizer.shared.catchUp(self)
     }
 
     // MARK: - Changes
@@ -200,7 +293,53 @@ final class LibraryStore: ObservableObject {
         update(id) { $0.progress = done ? 1 : 0; if !done { $0.locator = nil } }
     }
 
+    // MARK: Comics
+
+    func saveComicProgress(_ id: String, page: Int, panel: Int, pageCount: Int, finished: Bool) {
+        update(id) {
+            $0.comicPage = page
+            $0.comicPanel = panel
+            $0.pageCount = pageCount
+            // Kept just under "finished" until the last page is really done, so the shelf never ticks it off early.
+            $0.progress = finished ? 1 : min(0.98, Double(page + 1) / Double(max(pageCount, 1)))
+        }
+    }
+
+    func setComicReading(_ id: String, vertical: Bool? = nil, snap: Bool? = nil, rtl: Bool? = nil) {
+        update(id) {
+            if let vertical { $0.verticalScroll = vertical }
+            if let snap { $0.snapPanels = snap }
+            if let rtl { $0.rightToLeft = rtl }
+        }
+    }
+
+    func setReadAsComic(_ id: String, _ on: Bool) { update(id) { $0.readAsComic = on } }
+
+    func markOptimized(_ id: String) { update(id) { $0.optimized = true } }
+
+    /// Space Saver finished: the smaller CBZ takes the old file's place (a CBR or CB7 becomes a CBZ).
+    func replaceComicFile(_ id: String, with tmp: URL) {
+        guard let b = books.first(where: { $0.id == id }) else { try? fm.removeItem(at: tmp); return }
+        let old = fileURL(for: b)
+        let stem = (b.fileName as NSString).deletingPathExtension
+        var dest = booksDir.appendingPathComponent(stem + ".cbz")
+        if dest.standardizedFileURL != old.standardizedFileURL, fm.fileExists(atPath: dest.path) { dest = uniqueURL(base: stem, ext: "cbz") }
+        do {
+            if dest.standardizedFileURL == old.standardizedFileURL {
+                _ = try fm.replaceItemAt(old, withItemAt: tmp)
+            } else {
+                try fm.moveItem(at: tmp, to: dest)
+                try? fm.removeItem(at: old)
+            }
+        } catch {
+            try? fm.removeItem(at: tmp)
+            return
+        }
+        update(id) { $0.fileName = dest.lastPathComponent; $0.format = "cbz"; $0.optimized = true }
+    }
+
     func delete(_ b: LocalBook) {
+        try? fm.removeItem(at: PanelCache.fileURL(for: b.id))
         try? fm.removeItem(at: fileURL(for: b))
         try? fm.removeItem(at: coverURL(b.id))
         coverCache.removeObject(forKey: b.id as NSString)

@@ -34,8 +34,12 @@ struct RootView: View {
             tabBar
         }
         .fullScreenCover(item: $reader) { req in
-            ReaderScreen(book: req.book, library: library, fonts: fonts) { reader = nil }
-                .environmentObject(fonts)
+            if req.book.isComic {
+                ComicReaderScreen(book: req.book, library: library) { reader = nil }
+            } else {
+                ReaderScreen(book: req.book, library: library, fonts: fonts) { reader = nil }
+                    .environmentObject(fonts)
+            }
         }
     }
 

@@ -6,35 +6,56 @@ cd "$(dirname "$0")/.."
 SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/null}"
 LOG=build-ipa.log
 
-echo "::group::XcodeGen"
-rm -rf build eLibrary.xcodeproj
-xcodegen generate --spec project.yml || exit 1
-echo "::endgroup::"
+build() {   # $1 = spec, $2 = log
+  rm -rf build eLibrary.xcodeproj
+  xcodegen generate --spec "$1" || return 1
+  xcodebuild \
+    -project eLibrary.xcodeproj \
+    -scheme eLibrary \
+    -configuration Release \
+    -sdk iphoneos \
+    -destination 'generic/platform=iOS' \
+    -derivedDataPath build \
+    -skipPackagePluginValidation -skipMacroValidation \
+    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+    build 2>&1 | tee "$2"
+  return ${PIPESTATUS[0]}
+}
 
-echo "::group::xcodebuild"
-xcodebuild \
-  -project eLibrary.xcodeproj \
-  -scheme eLibrary \
-  -configuration Release \
-  -sdk iphoneos \
-  -destination 'generic/platform=iOS' \
-  -derivedDataPath build \
-  -skipPackagePluginValidation -skipMacroValidation \
-  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-  build 2>&1 | tee "$LOG"
-STATUS=${PIPESTATUS[0]}
-echo "::endgroup::"
-
-if [ "$STATUS" -ne 0 ]; then
+report() {
   {
     echo "## Build failed"
     echo ""
     echo "Copy the lines below and paste them to Claude. They are the first errors:"
     echo ""
     echo '```'
-    grep -E "error:|fatal error|Resolve Package|could not resolve" "$LOG" | sort -u | head -40
+    grep -E "error:|fatal error|Resolve Package|could not resolve" "$1" | sort -u | head -40
     echo '```'
   } >> "$SUMMARY"
+}
+
+echo "::group::xcodebuild"
+build project.yml "$LOG"
+STATUS=$?
+echo "::endgroup::"
+
+# If only the RAR / 7-Zip libraries failed, build without them (CBR and CB7 then can't open; everything else works).
+if [ "$STATUS" -ne 0 ] && grep -E "error:" "$LOG" | grep -qiE "unrar|sevenzip|7zip|lzma"; then
+  echo "::warning::RAR/7z libraries failed to build - retrying without them"
+  python3 - <<'PY'
+import re
+s = open("project.yml").read()
+s = re.sub(r"  # Comics: CBR.*?\n(  Unrar:\n(?:    .*\n)+)(  SevenZip:\n(?:    .*\n)+)", "", s)
+s = re.sub(r"    - package: (Unrar|SevenZip)\n      product: \w+\n", "", s)
+open("project.lite.yml", "w").write(s)
+PY
+  build project.lite.yml build-lite.log
+  STATUS=$?
+  LOG=build-lite.log
+fi
+
+if [ "$STATUS" -ne 0 ]; then
+  report "$LOG"
   exit 1
 fi
 

@@ -9,6 +9,13 @@ packages:
   Readium:
     url: https://github.com/readium/swift-toolkit
     exactVersion: 3.11.1
+  # Comics: CBR (RAR) and CB7 (7-Zip). CBZ is read by our own MiniZip (Readium already owns the ZIPFoundation name).
+  Unrar:
+    url: https://github.com/mtgto/Unrar.swift
+    exactVersion: 0.5.4
+  SevenZip:
+    url: https://github.com/mtgto/SevenZip.swift
+    exactVersion: 0.5.0
 targets:
   eLibrary:
     type: application
@@ -22,6 +29,10 @@ targets:
       product: ReadiumShared
     - package: Readium
       product: ReadiumStreamer
+    - package: Unrar
+      product: Unrar
+    - package: SevenZip
+      product: SevenZip
     settings:
       base:
         PRODUCT_NAME: eLibrary
@@ -71,3 +82,32 @@ targets:
           - org.idpf.epub-container
           - com.adobe.pdf
           - public.plain-text
+        - CFBundleTypeName: Comic Book Archive
+          CFBundleTypeRole: Viewer
+          LSHandlerRank: Alternate
+          LSItemContentTypes:
+          - com.jakebway.elibrary.cbz
+          - com.jakebway.elibrary.cbr
+          - com.jakebway.elibrary.cb7
+        UTImportedTypeDeclarations:
+        - UTTypeIdentifier: com.jakebway.elibrary.cbz
+          UTTypeDescription: Comic Book Archive (ZIP)
+          UTTypeConformsTo:
+          - public.data
+          UTTypeTagSpecification:
+            public.filename-extension:
+            - cbz
+        - UTTypeIdentifier: com.jakebway.elibrary.cbr
+          UTTypeDescription: Comic Book Archive (RAR)
+          UTTypeConformsTo:
+          - public.data
+          UTTypeTagSpecification:
+            public.filename-extension:
+            - cbr
+        - UTTypeIdentifier: com.jakebway.elibrary.cb7
+          UTTypeDescription: Comic Book Archive (7z)
+          UTTypeConformsTo:
+          - public.data
+          UTTypeTagSpecification:
+            public.filename-extension:
+            - cb7

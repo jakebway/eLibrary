@@ -3,6 +3,7 @@ import SwiftUI
 struct DiscoverView: View {
     @EnvironmentObject var account: Account
     @EnvironmentObject var readest: Readest
+    @EnvironmentObject var library: LibraryStore
     let openBook: (LocalBook) -> Void
 
     @ObservedObject private var store = DiscoverStore.shared
@@ -12,12 +13,21 @@ struct DiscoverView: View {
     @State private var showFilters = false
     @State private var showSignIn = false
     @State private var showReadest = false
+    @State private var showBrowser = false
     @FocusState private var focused: Bool
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 20) {
-                PageHeader(title: "Discover") { EmptyView() }
+                PageHeader(title: "Discover") {
+                    // Next to the title, never in the top-right corner (the Duo's camera).
+                    Button { showBrowser = true } label: {
+                        Image(systemName: "safari").font(.system(size: 18, weight: .semibold)).foregroundStyle(.white)
+                            .frame(width: 38, height: 38).glass(Circle(), interactive: true)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Browser")
+                }
                 if readest.signedIn { readestCard }
                 searchBar
                 if !account.signedIn { signInCard }
@@ -43,6 +53,9 @@ struct DiscoverView: View {
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Theme.bg)
+        }
+        .fullScreenCover(isPresented: $showBrowser) {
+            BrowserView { showBrowser = false }.environmentObject(library)
         }
         .sheet(isPresented: $showReadest) {
             ReadestView().presentationDetents([.large]).presentationBackground(Theme.bg)

@@ -6,7 +6,7 @@ struct LibraryView: View {
     let openBook: (LocalBook) -> Void
     let goDiscover: () -> Void
 
-    enum Filter: String, CaseIterable { case all = "All", reading = "Reading", finished = "Finished" }
+    enum Filter: String, CaseIterable { case all = "All", reading = "Reading", finished = "Finished", comics = "Comics" }
     @State private var filter: Filter = .all
     @State private var toDelete: LocalBook?
     @State private var shareItem: URL?
@@ -17,6 +17,7 @@ struct LibraryView: View {
         case .all: return library.books
         case .reading: return library.books.filter(\.started)
         case .finished: return library.books.filter(\.finished)
+        case .comics: return library.books.filter(\.isComic)
         }
     }
 
@@ -58,12 +59,12 @@ struct LibraryView: View {
         } message: { Text(toDelete?.title ?? "") }
         .alert("Can't open this format", isPresented: Binding(get: { notReadable != nil }, set: { if !$0 { notReadable = nil } })) {
             Button("OK", role: .cancel) {}
-        } message: { Text("eLibrary reads EPUB and PDF. Search for the EPUB version of this book, or share the file to another reader.") }
+        } message: { Text("eLibrary reads EPUB, PDF and comics (CBZ, CBR, CB7). Search for the EPUB version of this book, or share the file to another reader.") }
         .sheet(item: $shareItem) { url in ShareSheet(url: url) }
     }
 
     private func addFromFiles() {
-        FilePicker.present(types: [.epub, .pdf], multiple: true) { urls in
+        FilePicker.present(types: LibraryStore.pickerTypes, multiple: true) { urls in
             Task { await library.importFiles(urls) }
         }
     }
@@ -74,7 +75,7 @@ struct LibraryView: View {
         VStack(spacing: 22) {
             Spacer(minLength: 60)
             EmptyState(icon: "books.vertical", title: "Your shelf is empty",
-                       message: "Add EPUB or PDF files, or search Z-Library and download books straight to this shelf.")
+                       message: "Add books and comics from Files, or find books on Discover and download them straight to this shelf.")
             VStack(spacing: 10) {
                 Button("Find books online", action: goDiscover).buttonStyle(PrimaryButtonStyle())
                 Button("Add from Files", action: addFromFiles).buttonStyle(SecondaryButtonStyle())
@@ -122,12 +123,16 @@ struct LibraryView: View {
         .buttonStyle(.plain)
     }
 
+    /// "Comics" only shows up once there are comics on the shelf.
     private var chips: some View {
-        HStack(spacing: 8) {
-            ForEach(Filter.allCases, id: \.self) { f in
-                Button { withAnimation(.snappy) { filter = f } } label: { Chip(text: f.rawValue, selected: filter == f) }.buttonStyle(.plain)
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(Filter.allCases.filter { $0 != .comics || library.books.contains(where: \.isComic) }, id: \.self) { f in
+                    Button { withAnimation(.snappy) { filter = f } } label: { Chip(text: f.rawValue, selected: filter == f) }.buttonStyle(.plain)
+                }
             }
         }
+        .scrollIndicators(.hidden)
     }
 
     private var grid: some View {
@@ -152,6 +157,11 @@ struct LibraryView: View {
                     Button { tap(b) } label: { Label("Open", systemImage: "book") }
                     Button { library.setFinished(b.id, !b.finished) } label: {
                         Label(b.finished ? "Mark as unread" : "Mark as finished", systemImage: b.finished ? "arrow.uturn.backward" : "checkmark.circle")
+                    }
+                    if b.format.lowercased() == "pdf" {
+                        Button { library.setReadAsComic(b.id, !(b.readAsComic ?? false)) } label: {
+                            Label(b.readAsComic == true ? "Read as Book" : "Read as Comic", systemImage: b.readAsComic == true ? "book" : "rectangle.split.2x2")
+                        }
                     }
                     Button { shareItem = library.fileURL(for: b) } label: { Label("Share file", systemImage: "square.and.arrow.up") }
                     Divider()
