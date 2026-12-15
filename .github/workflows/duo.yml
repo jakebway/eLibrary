@@ -1,0 +1,84 @@
+name: Duo simulator look
+
+# Builds the app, runs it on the iPhone Duo simulator, and publishes screenshots + simctl notes to ci-report/<branch>/duo
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: duo-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  duo:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - name: Reuse the previous build
+        uses: actions/cache@v4
+        with:
+          path: build-duo
+          key: duo-build-${{ github.sha }}
+          restore-keys: duo-build-
+      - run: xcodegen generate --spec project.yml
+      - name: Pick the Duo
+        id: sim
+        run: |
+          xcrun simctl list devices available | grep -i duo || true
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=[(r,x) for r,v in d.items() for x in v if 'Duo' in x['name']]
+          c.sort(key=lambda t:t[0]); print(c[-1][1]['udid'])")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build -project eLibrary.xcodeproj -scheme eLibrary -sdk iphonesimulator \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build-duo \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" 2>&1 > build-duo.log || { grep -E "error:" build-duo.log | sort -u | head -20; exit 65; }
+      - name: Run and look
+        run: |
+          mkdir -p report/duo
+          UDID=${{ steps.sim.outputs.udid }}
+          APP=$(find build-duo/Build/Products -name eLibrary.app -maxdepth 3 | head -1)
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch "$UDID" com.jakebway.elibrary; sleep 6
+          xcrun simctl terminate "$UDID" com.jakebway.elibrary || true
+          DATA=$(xcrun simctl get_app_container "$UDID" com.jakebway.elibrary data)
+          mkdir -p "$DATA/Documents/Books"
+          for i in 1 2 3 4 5 6 7 8 9 10 11 12; do python3 Scripts/make-test-comic.py "$DATA/Documents/Books/UITest Comic 0$i.cbz" || true; done
+          python3 Scripts/make-test-epub.py "$DATA/Documents/Books/UITest Book.epub" || true
+          xcrun simctl launch "$UDID" com.jakebway.elibrary; sleep 8
+          xcrun simctl io "$UDID" screenshot report/duo/01-launch.png
+          { xcrun simctl help; echo ----; xcrun simctl ui "$UDID" 2>&1; echo ----; xcrun simctl io "$UDID" enumerate 2>&1 | head -40; } > report/duo/simctl-help.txt 2>&1 || true
+          xcrun simctl list devices | grep -i duo >> report/duo/simctl-help.txt
+          xcrun simctl status_bar "$UDID" list 2>&1 | head -5 >> report/duo/simctl-help.txt || true
+      - name: Publish to ci-report
+        if: always()
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          SLUG="$(echo "$GITHUB_REF_NAME" | tr '/' '-')"
+          URL="https://x-access-token:${TOKEN}@github.com/${REPO}.git"
+          for attempt in 1 2 3 4; do
+            rm -rf /tmp/pub
+            if git clone --quiet --depth 1 --branch ci-report "$URL" /tmp/pub 2>/dev/null; then :; else
+              mkdir -p /tmp/pub && cd /tmp/pub && git init -q -b ci-report && git remote add origin "$URL" && cd -
+            fi
+            cd /tmp/pub
+            git config user.name "elibrary-ci"; git config user.email "ci@users.noreply.github.com"
+            rm -rf "$SLUG/duo"; mkdir -p "$SLUG/duo"
+            cp -R "$GITHUB_WORKSPACE"/report/duo/. "$SLUG/duo"/
+            git add -A; git commit -q -m "Duo report ($GITHUB_SHA)" || true
+            if git push -q origin ci-report; then exit 0; fi
+            cd /; sleep $((attempt * 3))
+          done
