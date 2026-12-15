@@ -36,6 +36,20 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
     @Published private(set) var previewImage: UIImage?
     @Published private(set) var returnPage: Int?
 
+    // Bookmarks, look-up and time left
+    @Published private(set) var bookmarks: [PageMark] = []
+    @Published var lookup: LookupWord?
+    /// What the progress readout shows: 0 = page, 1 = time left in the chapter, 2 = time left in the book. Tap to change.
+    @Published var progressMode = UserDefaults.standard.integer(forKey: "readerProgressMode") {
+        didSet { UserDefaults.standard.set(progressMode, forKey: "readerProgressMode") }
+    }
+    /// Seconds you take per page (a Readium position), learned from your own page turns and shared by every book.
+    private var secondsPerPage: Double = {
+        let v = UserDefaults.standard.double(forKey: "readerSecondsPerPage")
+        return v > 0 ? v : 40
+    }()
+    private var lastTurn: (date: Date, page: Int)?
+
     private var surface: ReaderSurfaceViewController?
     private var publication: Publication?
     private var source: PageSource?
@@ -61,6 +75,7 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
         self.library = library
         self.fonts = fonts
         progress = book.progress
+        bookmarks = book.bookmarks ?? []
         super.init()
     }
 
@@ -264,12 +279,15 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
         if let t = locator.title, !t.isEmpty { chapter = t }
         if currentPage > 0 { let c = chapterTitle(forPage: currentPage); if !c.isEmpty { chapter = c } }
         library.saveProgress(book.id, progress: p, locator: try? locator.jsonString())
+        learnSpeed()
         if settled, chrome, !scrubbing, !suppressHide { withAnimation(.snappy(duration: 0.25)) { chrome = false } }
         suppressHide = false
         settled = true
     }
 
     func surfaceDidTapCenter(_ s: ReaderSurfaceViewController) { toggleChrome() }
+
+    func surface(_ s: ReaderSurfaceViewController, lookUp word: String) { lookup = LookupWord(text: word) }
 
     func surfaceDidSwipeDown(_ s: ReaderSurfaceViewController) {
         guard !chrome else { return }
@@ -314,4 +332,156 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
             if !Task.isCancelled { withAnimation { brightnessHUD = nil } }
         }
     }
+
+    // MARK: Time left and reading time
+
+    /// Every turn adds the time since the last one to the book (capped, so a book left open overnight doesn't count),
+    /// and a steady forward turn teaches the app how fast you read, like Kindle's "time left".
+    private func learnSpeed() {
+        let now = Date()
+        defer { lastTurn = (now, currentPage) }
+        guard let last = lastTurn, !scrubbing else { return }
+        let dt = now.timeIntervalSince(last.date)
+        let pages = currentPage - last.page
+        if pages >= 1, pages <= 3, dt > 3, dt < 600 {
+            secondsPerPage = secondsPerPage * 0.9 + (dt / Double(pages)) * 0.1
+            UserDefaults.standard.set(secondsPerPage, forKey: "readerSecondsPerPage")
+        }
+        library.addReading(book.id, seconds: min(dt, 180), left: totalPages > 0 ? secondsLeftInBook : nil)
+    }
+
+    private var secondsLeftInBook: Double { Double(max(0, totalPages - max(currentPage, 1))) * secondsPerPage }
+
+    /// The first page of the next chapter, or the end of the book.
+    private var chapterEnd: Int {
+        let page = max(currentPage, 1)
+        guard page <= positions.count else { return totalPages }
+        if !isEPUB { return (pdfChapterMarks.first(where: { $0.page > page })?.page).map { $0 - 1 } ?? totalPages }
+        let order = index?.section(ofHref: positions[page - 1].href.string) ?? 0
+        guard let next = chapterMarks.first(where: { $0.order > order }) else { return totalPages }
+        return positions.firstIndex(where: { (index?.section(ofHref: $0.href.string) ?? 0) >= next.order }) ?? totalPages
+    }
+
+    var timeLeftInChapter: String { ReadTime.text(Double(max(0, chapterEnd - max(currentPage, 1))) * secondsPerPage) + " left in chapter" }
+    var timeLeftInBook: String { ReadTime.text(secondsLeftInBook) + " left in book" }
+
+    func cycleProgressMode() { withAnimation(.snappy) { progressMode = (progressMode + 1) % 3 } }
+
+    // MARK: Bookmarks
+
+    var isBookmarked: Bool { currentPage > 0 && bookmarks.contains { $0.page == currentPage } }
+
+    func toggleBookmark() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        if isBookmarked {
+            bookmarks.removeAll { $0.page == currentPage }
+        } else if let l = lastLocator, let json = try? l.jsonString() {
+            bookmarks.append(PageMark(locator: json, page: currentPage, chapter: chapter))
+            bookmarks.sort { $0.page < $1.page }
+        }
+        library.setBookmarks(book.id, bookmarks)
+    }
+
+    func removeBookmark(_ b: PageMark) {
+        bookmarks.removeAll { $0.id == b.id }
+        library.setBookmarks(book.id, bookmarks)
+    }
+
+    func go(to b: PageMark) {
+        guard let l = try? Locator(jsonString: b.locator) else { return }
+        jump(to: l)
+    }
+
+    /// A jump that offers "Back to page N", for bookmarks and search results.
+    func jump(to l: Locator) {
+        if returnLocator == nil || returnPage == nil { returnLocator = lastLocator; returnPage = currentPage > 0 ? currentPage : nil }
+        scheduleReturnExpiry()
+        suppressHide = true
+        Task { await surface?.go(to: l) }
+    }
+
+    // MARK: Search in the book
+
+    var canSearch: Bool { isEPUB || pdf != nil }
+
+    /// Finds every match (up to 300), with a little text either side, the page and the chapter.
+    func search(_ query: String) async -> [SearchHit] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard q.count >= 2 else { return [] }
+        var hits: [SearchHit] = []
+        if let pdf {
+            for sel in pdf.findString(q, withOptions: [.caseInsensitive, .diacriticInsensitive]).prefix(300) {
+                guard let page = sel.pages.first else { continue }
+                let i = pdf.index(for: page)
+                let line = sel.copy() as? PDFSelection
+                line?.extendForLineBoundaries()
+                let text = (line?.string ?? sel.string ?? q).replacingOccurrences(of: "\n", with: " ")
+                let l = i < positions.count ? positions[i] : nil
+                guard let l else { continue }
+                hits.append(SearchHit(locator: l, page: i + 1, chapter: chapterTitle(forPage: i + 1), snippet: Self.snippet(text, q)))
+            }
+            return hits
+        }
+        guard let pub = publication, let index else { return [] }
+        for (section, link) in index.readingOrder.enumerated() {
+            if Task.isCancelled || hits.count >= 300 { break }
+            guard let res = pub.get(link), let data = try? await res.read().get() else { continue }
+            let room = 300 - hits.count
+            let found = await Task.detached(priority: .userInitiated) { Self.matches(in: data, q, limit: room) }.value
+            for (prog, text) in found {
+                guard let l = index.locator(section: section, progression: prog) else { continue }
+                let page = self.page(for: l)
+                hits.append(SearchHit(locator: l, page: page, chapter: chapterTitle(forPage: page), snippet: Self.snippet(text, q)))
+            }
+        }
+        return hits
+    }
+
+    /// Where `q` appears in one chapter (0...1 of the way through it) and the text around each match.
+    nonisolated private static func matches(in data: Data, _ q: String, limit: Int) -> [(Double, String)] {
+        let text = plainText(String(decoding: data, as: UTF8.self))
+        let total = Double(max(text.utf16.count, 1))
+        var out: [(Double, String)] = []
+        var from = text.startIndex
+        while out.count < limit, let r = text.range(of: q, options: [.caseInsensitive, .diacriticInsensitive], range: from..<text.endIndex) {
+            from = r.upperBound
+            let lo = text.index(r.lowerBound, offsetBy: -40, limitedBy: text.startIndex) ?? text.startIndex
+            let hi = text.index(r.upperBound, offsetBy: 60, limitedBy: text.endIndex) ?? text.endIndex
+            out.append((Double(r.lowerBound.utf16Offset(in: text)) / total, String(text[lo..<hi])))
+        }
+        return out
+    }
+
+    /// Chapter HTML to the words you read: no head, scripts, styles or tags, entities decoded, spaces squashed.
+    nonisolated private static func plainText(_ html: String) -> String {
+        var t = html
+        for pattern in ["(?is)<head.*?</head>", "(?is)<script.*?</script>", "(?is)<style.*?</style>", "<[^>]+>"] {
+            t = t.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
+        }
+        for (k, v) in ["&nbsp;": " ", "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": "\"", "&#39;": "'", "&apos;": "'", "&rsquo;": "’", "&lsquo;": "‘", "&ldquo;": "“", "&rdquo;": "”", "&mdash;": "—", "&ndash;": "–", "&hellip;": "…"] {
+            t = t.replacingOccurrences(of: k, with: v)
+        }
+        return t.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+    }
+
+    /// The snippet with the match in bold.
+    private static func snippet(_ text: String, _ q: String) -> AttributedString {
+        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var a = AttributedString("…" + clean + "…")
+        if let r = a.range(of: q, options: [.caseInsensitive, .diacriticInsensitive]) {
+            a[r].font = .subheadline.weight(.bold)
+            a[r].foregroundColor = Theme.accent
+        }
+        return a
+    }
+}
+
+struct LookupWord: Identifiable { let id = UUID(); let text: String }
+
+struct SearchHit: Identifiable {
+    let id = UUID()
+    let locator: Locator
+    let page: Int
+    let chapter: String
+    let snippet: AttributedString
 }

@@ -23,12 +23,12 @@ struct SignInView: View {
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .focused($field, equals: .email).submitLabel(.next)
                         .onSubmit { field = .password }
-                        .padding(.horizontal, 16).frame(height: Theme.controlHeight).background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .fieldStyle()
                     SecureField("Password", text: $password)
                         .textContentType(.password)
                         .focused($field, equals: .password).submitLabel(.go)
                         .onSubmit { Task { await submit() } }
-                        .padding(.horizontal, 16).frame(height: Theme.controlHeight).background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .fieldStyle()
                 }
                 if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger).multilineTextAlignment(.center) }
 
@@ -101,11 +101,10 @@ struct FiltersView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                HStack {
-                    Text("Search filters").font(.title2.weight(.bold)).foregroundStyle(.white)
-                    Spacer()
-                    Button("Reset") { account.filters = SearchFilters() }.foregroundStyle(Theme.accent)
-                    Button("Done") { dismiss() }.fontWeight(.bold).foregroundStyle(Theme.accent)
+                SheetHeader(title: "Search filters", close: { dismiss() }) {
+                    if account.filters != SearchFilters() {
+                        Button("Reset") { account.filters = SearchFilters() }.font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
+                    }
                 }
                 FilterOptions()
             }

@@ -5,6 +5,14 @@ enum Theme {
     static let accent = Color(red: 1.0, green: 0.42, blue: 0.17)
     /// Height of buttons and text fields. 44pt is Apple's minimum touch target (Human Interface Guidelines), so nothing needs to be bigger.
     static let controlHeight: CGFloat = 44
+    /// Small pills that sit inside a row (Get on a search result, Install on a font). Still easy to hit inside a 44pt+ row.
+    static let smallControlHeight: CGFloat = 34
+    /// Cards and rows on the dark pages.
+    static let cardRadius: CGFloat = 20
+    /// Small tiles: facts, text fields, banners, theme swatches.
+    static let tileRadius: CGFloat = 16
+    /// Floating glass panels in the readers.
+    static let panelRadius: CGFloat = 28
     static let bg = Color.black
     static let card = Color(white: 0.09)
     static let cardHi = Color(white: 0.14)
@@ -34,7 +42,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.black)
             .frame(maxWidth: .infinity, minHeight: Theme.controlHeight)
-            .background(Theme.accent.opacity(configuration.isPressed ? 0.75 : 1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(Theme.accent.opacity(configuration.isPressed ? 0.75 : 1), in: Capsule())
     }
 }
 
@@ -44,7 +52,7 @@ struct SecondaryButtonStyle: ButtonStyle {
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, minHeight: Theme.controlHeight)
-            .background(Theme.cardHi.opacity(configuration.isPressed ? 0.7 : 1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(Theme.cardHi.opacity(configuration.isPressed ? 0.7 : 1), in: Capsule())
     }
 }
 
@@ -73,7 +81,7 @@ extension View {
 struct GlassIconButton: View {
     let icon: String
     var tint: Color? = nil
-    var size: CGFloat = 44
+    var size: CGFloat = Theme.controlHeight
     let action: () -> Void
     var body: some View {
         Button(action: action) {
@@ -86,4 +94,83 @@ struct GlassIconButton: View {
         .buttonStyle(.plain)
         .glass(Circle(), tint: tint, interactive: true)
     }
+}
+
+/// A text field on a dark page: same height and shape everywhere (sign-in forms, server address).
+struct FieldBackground: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, 16).frame(height: Theme.controlHeight)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.tileRadius, style: .continuous))
+    }
+}
+
+extension View {
+    func fieldStyle() -> some View { modifier(FieldBackground()) }
+}
+
+/// The one search field: Library, Discover, Readest, Fonts and search inside a book.
+struct SearchField: View {
+    let prompt: String
+    @Binding var text: String
+    var focused: FocusState<Bool>.Binding? = nil
+    var onSubmit: () -> Void = {}
+    var onClear: () -> Void = {}
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Theme.text2)
+            field
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .onSubmit(onSubmit)
+            if !text.isEmpty {
+                Button { text = ""; onClear() } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.text3) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear")
+            }
+        }
+        .padding(.horizontal, 16).frame(height: Theme.controlHeight)
+        .background(Theme.card, in: Capsule())
+    }
+
+    @ViewBuilder private var field: some View {
+        if let focused { TextField(prompt, text: $text).focused(focused) } else { TextField(prompt, text: $text) }
+    }
+}
+
+/// A round button that sits beside a search field (filters, sort).
+struct FieldIconButton<Content: View>: View {
+    var active = false
+    @ViewBuilder var label: () -> Content
+    var body: some View {
+        label()
+            .font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
+            .frame(width: Theme.controlHeight, height: Theme.controlHeight)
+            .background(Theme.card, in: Circle())
+            .overlay(alignment: .topTrailing) {
+                if active { Circle().fill(Theme.accent).frame(width: 9, height: 9).offset(x: -6, y: 6) }
+            }
+            .contentShape(Circle())
+    }
+}
+
+/// Top of every sheet: close on the leading side, then the title. Nothing goes in the top-right corner (the Duo's camera).
+struct SheetHeader<Accessory: View>: View {
+    let title: String
+    let close: () -> Void
+    @ViewBuilder var accessory: () -> Accessory
+    var body: some View {
+        HStack(spacing: 12) {
+            GlassIconButton(icon: "xmark", action: close).accessibilityLabel("Close")
+            Text(title).font(.title2.weight(.bold)).foregroundStyle(.white).lineLimit(1)
+            accessory()
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+extension SheetHeader where Accessory == EmptyView {
+    init(title: String, close: @escaping () -> Void) { self.init(title: title, close: close) { EmptyView() } }
 }

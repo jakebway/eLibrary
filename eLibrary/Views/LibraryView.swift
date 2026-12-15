@@ -9,6 +9,19 @@ struct LibraryView: View {
     enum Filter: String, CaseIterable { case all = "All", reading = "Reading", finished = "Finished", books = "Books", comics = "Comics" }
     @State private var filter: Filter = .all
     @State private var query = ""
+    @AppStorage("librarySort") private var sort: Sort = .recent
+
+    enum Sort: String, CaseIterable { case recent = "Recently Read", added = "Recently Added", title = "Title", author = "Author", progress = "Progress" }
+
+    private func sorted(_ list: [LocalBook]) -> [LocalBook] {
+        switch sort {
+        case .recent: return list.sorted { ($0.lastOpened ?? $0.addedAt) > ($1.lastOpened ?? $1.addedAt) }
+        case .added: return list.sorted { $0.addedAt > $1.addedAt }
+        case .title: return list.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        case .author: return list.sorted { $0.author == $1.author ? $0.title.localizedStandardCompare($1.title) == .orderedAscending : $0.author.localizedStandardCompare($1.author) == .orderedAscending }
+        case .progress: return list.sorted { $0.progress > $1.progress }
+        }
+    }
     @State private var toDelete: LocalBook?
     @State private var shareItem: URL?
     @State private var notReadable: LocalBook?
@@ -17,7 +30,7 @@ struct LibraryView: View {
 
     private var shown: [LocalBook] {
         let q = query.trimmingCharacters(in: .whitespaces)
-        let base = filtered
+        let base = sorted(filtered)
         guard !q.isEmpty else { return base }
         return base.filter { $0.title.localizedCaseInsensitiveContains(q) || $0.author.localizedCaseInsensitiveContains(q) }
     }
@@ -43,12 +56,8 @@ struct LibraryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 PageHeader(title: "Library") {
-                    Button { addFromFiles() } label: {
-                        Image(systemName: "doc.badge.plus").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
-                            .frame(width: 38, height: 38).glass(Circle(), interactive: true)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Add from Files")
+                    GlassIconButton(icon: "doc.badge.plus") { addFromFiles() }
+                        .accessibilityLabel("Add from Files")
                     if library.importing > 0 { ProgressView().tint(Theme.accent) }
                 }
 
@@ -58,7 +67,14 @@ struct LibraryView: View {
                     searchField
                     if !recent.isEmpty, filter == .all, !searching { continueShelf }
                     chips
-                    grid
+                    if shown.isEmpty {
+                        EmptyState(icon: searching ? "text.magnifyingglass" : "books.vertical",
+                                   title: searching ? "No matches" : "Nothing here yet",
+                                   message: searching ? "Nothing on your shelf matches \u{201C}\(query)\u{201D}." : "Books you add will show up here.")
+                            .frame(maxWidth: .infinity).padding(.top, 30)
+                    } else {
+                        grid
+                    }
                 }
             }
             .padding(.horizontal, 20)
@@ -123,14 +139,14 @@ struct LibraryView: View {
                     if !b.author.isEmpty { Text(b.author).font(.subheadline).foregroundStyle(Theme.text2).lineLimit(1) }
                     Spacer(minLength: 4)
                     ProgressView(value: b.progress).tint(Theme.accent)
-                    Text("\(Int(b.progress * 100))% read").font(.caption).foregroundStyle(Theme.text3)
+                    Text(cardStatus(b)).font(.caption).foregroundStyle(Theme.text3).lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
             .padding(14)
             .frame(maxWidth: .infinity, minHeight: 140, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(Theme.line, lineWidth: 0.5))
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).stroke(Theme.line, lineWidth: 0.5))
         }
         .buttonStyle(.plain)
         .contextMenu {
@@ -138,17 +154,24 @@ struct LibraryView: View {
         }
     }
 
+    /// "42% · 35 min left" once there's a reading speed to go on, like Kindle's time left.
+    private func cardStatus(_ b: LocalBook) -> String {
+        var parts = ["\(Int(b.progress * 100))%"]
+        if let left = b.secondsLeft, !b.isComic { parts.append(ReadTime.text(left) + " left") }
+        else if let read = b.readSeconds, read >= 60 { parts.append(ReadTime.text(read) + " read") }
+        return parts.joined(separator: " · ")
+    }
+
     private var searchField: some View {
         HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Theme.text2)
-            TextField("Search your library", text: $query)
-                .submitLabel(.search).autocorrectionDisabled()
-            if !query.isEmpty {
-                Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.text3) }.buttonStyle(.plain)
+            SearchField(prompt: "Search your library", text: $query)
+            Menu {
+                Picker("Sort by", selection: $sort) { ForEach(Sort.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+            } label: {
+                FieldIconButton(active: sort != .recent) { Image(systemName: "arrow.up.arrow.down") }
             }
+            .accessibilityLabel("Sort, \(sort.rawValue)")
         }
-        .padding(.horizontal, 14).frame(height: Theme.controlHeight)
-        .background(Theme.card, in: Capsule())
     }
 
     /// "Books" and "Comics" only show up once there are comics on the shelf.

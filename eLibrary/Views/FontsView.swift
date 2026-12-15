@@ -9,23 +9,11 @@ struct FontsView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 18) {
-                HStack {
-                    Text("Fonts").font(.title2.weight(.bold)).foregroundStyle(.white)
-                    Spacer()
-                    Button("Done") { dismiss() }.fontWeight(.bold).foregroundStyle(Theme.accent)
-                }
+                SheetHeader(title: "Fonts", close: { dismiss() })
                 Text("Free fonts from Google Fonts. Installed fonts show up in the reader's Font list.")
                     .font(.footnote).foregroundStyle(Theme.text2)
 
-                HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(Theme.text2)
-                    TextField("Search \(fonts.catalog.isEmpty ? "fonts" : "\(fonts.catalog.count) fonts")", text: $query)
-                        .autocorrectionDisabled().textInputAutocapitalization(.never)
-                    if !query.isEmpty {
-                        Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.text3) }.buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, 16).frame(height: 48).glass(Capsule())
+                SearchField(prompt: "Search \(fonts.catalog.isEmpty ? "fonts" : "\(fonts.catalog.count) fonts")", text: $query)
 
                 if !fonts.installed.isEmpty && query.isEmpty {
                     SectionTitle(text: "Installed")
@@ -65,12 +53,12 @@ struct FontsView: View {
                         Button(role: .destructive) { fonts.uninstall(f.family) } label: { Label("Remove font", systemImage: "trash") }
                     } label: {
                         Label("Installed", systemImage: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(Theme.accent)
-                            .padding(.horizontal, 12).frame(height: 32).background(Theme.accent.opacity(0.16), in: Capsule())
+                            .padding(.horizontal, 12).frame(height: Theme.smallControlHeight).background(Theme.accent.opacity(0.16), in: Capsule())
                     }
                 } else {
                     Button { Task { await fonts.install(f.family) } } label: {
                         Text(fonts.errors[f.family] == nil ? "Install" : "Retry").font(.footnote.weight(.bold)).foregroundStyle(.black)
-                            .padding(.horizontal, 16).frame(height: 32).background(Theme.accent, in: Capsule())
+                            .padding(.horizontal, 16).frame(height: Theme.smallControlHeight).background(Theme.accent, in: Capsule())
                     }.buttonStyle(.plain)
                 }
             }
@@ -81,6 +69,6 @@ struct FontsView: View {
             if let e = fonts.errors[f.family] { Text(e).font(.caption).foregroundStyle(Theme.danger) }
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
     }
 }

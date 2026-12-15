@@ -14,11 +14,7 @@ struct FormatSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 14) {
-                HStack {
-                    Text("Appearance").font(.title3.weight(.bold)).foregroundStyle(.white)
-                    Spacer()
-                    Button("Done") { dismiss() }.fontWeight(.bold).foregroundStyle(Theme.accent)
-                }
+                SheetHeader(title: "Appearance", close: { dismiss() })
                 Picker("Section", selection: $tab) { ForEach(Tab.allCases) { Text($0.rawValue).tag($0) } }
                     .pickerStyle(.segmented)
             }
@@ -60,8 +56,8 @@ struct FormatSheet: View {
                         VStack(spacing: 6) {
                             Text("Aa").font(.system(size: 22, weight: .semibold, design: .serif)).foregroundStyle(Color(l.fg))
                                 .frame(maxWidth: .infinity, minHeight: 64)
-                                .background(Color(l.bg), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(model.prefs.look == l ? Theme.accent : Theme.line, lineWidth: model.prefs.look == l ? 2.5 : 1))
+                                .background(Color(l.bg), in: RoundedRectangle(cornerRadius: Theme.tileRadius, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: Theme.tileRadius, style: .continuous).stroke(model.prefs.look == l ? Theme.accent : Theme.line, lineWidth: model.prefs.look == l ? 2.5 : 1))
                             Text(l.name).font(.caption).foregroundStyle(Theme.text2)
                         }
                     }.buttonStyle(.plain)
@@ -116,11 +112,8 @@ struct FormatSheet: View {
                         Divider().overlay(Theme.line)
                     }
                 }
-                Button { showFonts = true } label: {
-                    Label("Find and install more fonts", systemImage: "arrow.down.circle")
-                        .font(.subheadline.weight(.bold)).foregroundStyle(.black).frame(maxWidth: .infinity, minHeight: 46)
-                        .background(Theme.accent, in: Capsule())
-                }.buttonStyle(.plain)
+                Button { showFonts = true } label: { Label("Find and install more fonts", systemImage: "arrow.down.circle") }
+                    .buttonStyle(PrimaryButtonStyle())
             }
         }
     }

@@ -55,7 +55,7 @@ struct BrowserView: View {
 
     private var topBar: some View {
         HStack(spacing: 10) {
-            GlassIconButton(icon: "xmark", size: 40) { close() }.accessibilityLabel("Close browser")
+            GlassIconButton(icon: "xmark") { close() }.accessibilityLabel("Close browser")
             HStack(spacing: 8) {
                 Image(systemName: "shield.lefthalf.filled")
                     .font(.system(size: 13, weight: .semibold))
@@ -72,8 +72,8 @@ struct BrowserView: View {
                         .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 14).frame(height: 40)
-            .background(Theme.cardHi, in: Capsule())
+            .padding(.horizontal, 14).frame(height: Theme.controlHeight)
+            .background(Theme.card, in: Capsule())
         }
         .padding(.leading, 16).padding(.trailing, 70)        // the Duo's camera sits in the top-right corner
         .padding(.top, 6).padding(.bottom, 8)
@@ -167,8 +167,8 @@ struct BrowserView: View {
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Theme.line, lineWidth: 0.5))
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).stroke(Theme.line, lineWidth: 0.5))
         .contextMenu {
             Button(role: .destructive) { model.dismissDownload(item.id) } label: { Label(isBusy(item.state) ? "Stop" : "Remove", systemImage: "xmark") }
         }

@@ -23,6 +23,8 @@ protocol ReaderSurfaceDelegate: AnyObject {
     func surfaceWillFollowLink(_ s: ReaderSurfaceViewController)
     /// A downward flick: show the menus.
     func surfaceDidSwipeDown(_ s: ReaderSurfaceViewController)
+    /// A long press landed on a word: look it up.
+    func surface(_ s: ReaderSurfaceViewController, lookUp word: String)
 }
 
 /// What every way of reading shares: where to go, how to restyle, and the gestures that work the same everywhere

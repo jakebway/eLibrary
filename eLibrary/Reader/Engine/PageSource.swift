@@ -36,6 +36,12 @@ protocol PageSource: AnyObject {
     func address(for locator: Locator) async -> PageAddress?
     func address(for link: ReadiumShared.Link) async -> PageAddress?
     func locator(for a: PageAddress) -> Locator?
+    /// The word under a long press, for the dictionary. Only sources with real text can answer.
+    func word(at point: CGPoint, on a: PageAddress) async -> String?
+}
+
+extension PageSource {
+    func word(at point: CGPoint, on a: PageAddress) async -> String? { nil }
 }
 
 /// Maps between pages and Readium "positions" (the numbering the scrubber and saved progress use), the same on every device.

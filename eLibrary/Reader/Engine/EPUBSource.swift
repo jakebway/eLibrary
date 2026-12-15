@@ -299,6 +299,32 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         }
     }
 
+    // MARK: Words
+
+    /// Puts the page back under the hidden web view and asks it which word sits at the point.
+    func word(at point: CGPoint, on a: PageAddress) async -> String? {
+        let gen = generation
+        return await serialized { [self] in
+            guard gen == generation, let slot = await prepare(a.section) else { return nil }
+            let page = min(a.page, (counts[a.section] ?? 1) - 1)
+            let w = await run(slot, Self.wordJS, ["page": page, "x": Double(point.x), "y": Double(point.y)]) as? String
+            return (w?.isEmpty ?? true) ? nil : w
+        }
+    }
+
+    private static let wordJS = """
+    document.body.style.transform = 'translateX(' + (-page * window.innerWidth) + 'px)';
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const r = document.caretRangeFromPoint(x, y);
+    if (!r || !r.startContainer || r.startContainer.nodeType !== 3) return '';
+    const t = r.startContainer.textContent;
+    const isW = c => /[\\p{L}\\p{N}'’-]/u.test(c);
+    let s = r.startOffset, e = r.startOffset;
+    while (s > 0 && isW(t[s - 1])) s--;
+    while (e < t.length && isW(t[e])) e++;
+    return t.slice(s, e).replace(/^['’-]+|['’-]+$/g, '');
+    """
+
     // MARK: Links
 
     func link(at point: CGPoint, on a: PageAddress) -> BookLink? {

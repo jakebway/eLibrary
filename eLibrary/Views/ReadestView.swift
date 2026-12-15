@@ -10,22 +10,12 @@ struct ReadestView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    Text("Readest").font(.system(size: 34, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                    Spacer()
-                    Button("Done") { dismiss() }.fontWeight(.bold).foregroundStyle(Theme.accent)
-                }
+                SheetHeader(title: "Readest", close: { dismiss() })
                 if !readest.signedIn {
                     EmptyState(icon: "person.crop.circle.badge.exclamationmark", title: "Not connected",
                                message: "Connect your Readest account in Settings to download the books in your cloud library.")
                 } else {
-                    HStack(spacing: 10) {
-                        Image(systemName: "magnifyingglass").foregroundStyle(Theme.text2)
-                        TextField("Search your Readest books", text: $query)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    }
-                    .padding(.horizontal, 16).frame(height: 48)
-                    .background(Theme.card, in: Capsule())
+                    SearchField(prompt: "Search your Readest books", text: $query)
 
                     if let e = readest.loadError { Text(e).font(.footnote).foregroundStyle(Theme.danger) }
                     if readest.busy && readest.books.isEmpty { ProgressView().tint(Theme.accent).frame(maxWidth: .infinity).padding(40) }
@@ -64,13 +54,13 @@ struct ReadestView: View {
             Spacer(minLength: 8)
             switch readest.states[b.id] {
             case .preparing?, .downloading?:
-                ProgressView().tint(Theme.accent).frame(height: 34).padding(.horizontal, 14)
+                ProgressView().tint(Theme.accent).frame(height: Theme.smallControlHeight).padding(.horizontal, 14)
             default:
                 Button { readest.download(b, into: library) } label: {
                     Label(have ? "Added" : "Get", systemImage: have ? "checkmark" : "arrow.down")
                         .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(have ? Theme.text3 : Theme.accent)
-                        .padding(.horizontal, 14).frame(height: 34)
+                        .padding(.horizontal, 14).frame(height: Theme.smallControlHeight)
                         .background((have ? Theme.cardHi : Theme.accent.opacity(0.16)), in: Capsule())
                 }
                 .buttonStyle(.plain).disabled(have || !b.inCloud)
@@ -115,9 +105,9 @@ struct ReadestSignInView: View {
                     .font(.footnote).foregroundStyle(Theme.text2).frame(maxWidth: .infinity, alignment: .leading)
                 TextField("Email", text: $email).textContentType(.username).keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .padding(.horizontal, 16).frame(height: Theme.controlHeight).background(Theme.cardHi, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .fieldStyle()
                 SecureField("Password", text: $password).textContentType(.password)
-                    .padding(.horizontal, 16).frame(height: Theme.controlHeight).background(Theme.cardHi, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .fieldStyle()
                 if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
                 Button { Task { await go() } } label: {
                     if readest.busy { ProgressView().tint(.black) } else { Text("Connect") }
@@ -128,7 +118,7 @@ struct ReadestSignInView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         TextField("Readest public key", text: $readest.anonKey)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .padding(.horizontal, 16).frame(height: 48).background(Theme.cardHi, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .fieldStyle()
                         Text("Built in already. Only change it if Readest rotates its public key.")
                             .font(.caption).foregroundStyle(Theme.text3)
                     }.padding(.top, 8)

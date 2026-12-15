@@ -127,8 +127,8 @@ struct SettingsView: View {
                         VStack(spacing: 6) {
                             Text("Aa").font(.system(size: 18, weight: .semibold, design: .serif)).foregroundStyle(Color(l.fg))
                                 .frame(maxWidth: .infinity, minHeight: Theme.controlHeight)
-                                .background(Color(l.bg), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(prefs.look == l ? Theme.accent : Theme.line, lineWidth: prefs.look == l ? 2.5 : 1))
+                                .background(Color(l.bg), in: RoundedRectangle(cornerRadius: Theme.tileRadius, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: Theme.tileRadius, style: .continuous).stroke(prefs.look == l ? Theme.accent : Theme.line, lineWidth: prefs.look == l ? 2.5 : 1))
                             Text(l.name).font(.caption2).foregroundStyle(Theme.text3)
                         }
                     }.buttonStyle(.plain)
@@ -169,6 +169,9 @@ struct SettingsView: View {
     private var libraryCard: some View {
         card("Library") {
             row("Books", "\(library.books.count)")
+            row("Finished", "\(library.books.filter(\.finished).count)")
+            let read = library.books.compactMap(\.readSeconds).reduce(0, +)
+            if read >= 60 { row("Time reading", ReadTime.text(read)) }
             row("Saved in", library.storageName ?? "eLibrary (default)")
             Text(library.storageName == nil
                  ? "In the Files app: On My iPhone → eLibrary → Books. Drop books or comics there and they show up on your shelf."
@@ -248,8 +251,7 @@ struct SettingsView: View {
                     TextField("Your own address, e.g. z-lib.fo", text: $serverText)
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .submitLabel(.done).onSubmit { saveServer() }
-                        .padding(.horizontal, 16).frame(height: Theme.controlHeight)
-                        .background(Theme.cardHi, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .fieldStyle()
                     if serverError { Text("That doesn't look like a web address.").font(.caption).foregroundStyle(Theme.danger) }
                     HStack(spacing: 10) {
                         Button("Use this address") { saveServer() }.buttonStyle(SecondaryButtonStyle())
@@ -315,7 +317,7 @@ struct SettingsView: View {
 
     private func textButton(_ title: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.headline).foregroundStyle(destructive ? Theme.danger : Theme.accent).frame(maxWidth: .infinity, minHeight: 44)
+            Text(title).font(.headline).foregroundStyle(destructive ? Theme.danger : Theme.accent).frame(maxWidth: .infinity, minHeight: Theme.controlHeight)
         }.buttonStyle(.plain)
     }
 }

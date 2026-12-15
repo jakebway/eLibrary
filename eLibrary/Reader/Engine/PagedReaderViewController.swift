@@ -77,6 +77,9 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         view.backgroundColor = prefs.look.bg
         source.attach(to: view)
         view.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped(_:))))
+        let press = UILongPressGestureRecognizer(target: self, action: #selector(pressed(_:)))
+        press.minimumPressDuration = 0.45
+        view.addGestureRecognizer(press)
         installCommonGestures()
     }
 
@@ -258,6 +261,17 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         if x > 0.75 { turn(forward: true) }
         else if x < 0.25 { turn(forward: false) }
         else { delegate?.surfaceDidTapCenter(self) }
+    }
+
+    /// Press and hold a word to look it up, like Kindle and Kobo.
+    @objc private func pressed(_ g: UILongPressGestureRecognizer) {
+        guard g.state == .began, let a = current else { return }
+        let point = g.location(in: view)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        Task { [weak self] in
+            guard let self, let w = await source.word(at: point, on: a) else { return }
+            delegate?.surface(self, lookUp: w)
+        }
     }
 
     private func turn(forward: Bool) {

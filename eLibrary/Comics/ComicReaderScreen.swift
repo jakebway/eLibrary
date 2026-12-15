@@ -341,7 +341,7 @@ struct ComicReaderView: View {
         }
         .padding(.horizontal, 18).padding(.vertical, 14)
         .frame(maxWidth: .infinity)
-        .glass(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .glass(RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
     }
 
     private var panelLabel: String {
@@ -394,7 +394,7 @@ struct ComicReaderView: View {
         }
         .padding(22)
         .frame(maxWidth: 340)
-        .glass(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .glass(RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
         .padding(30)
     }
 }

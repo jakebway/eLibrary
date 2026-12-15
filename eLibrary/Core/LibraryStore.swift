@@ -25,12 +25,37 @@ struct LocalBook: Identifiable, Codable, Hashable {
     var hiddenFromRecents: Bool?    // removed from Continue Reading by hand; opening it again brings it back
     var readAsComic: Bool?          // a PDF the user chose to read with the comic reader
 
+    // Reading life (optional for the same reason)
+    var bookmarks: [PageMark]?
+    var readSeconds: Double?        // time spent reading this book
+    var secondsLeft: Double?        // estimated from your reading speed, refreshed on every page
+
     static let comicFormats: Set<String> = ["cbz", "cbr", "cb7"]
 
     var finished: Bool { progress >= 0.985 }
     var started: Bool { progress > 0.005 && !finished }
     var isComic: Bool { Self.comicFormats.contains(format.lowercased()) || (readAsComic == true && format.lowercased() == "pdf") }
     var readable: Bool { isComic || SearchFilters.readable.contains(format.lowercased()) }
+}
+
+/// A saved place in a book, like a dog-eared page.
+struct PageMark: Codable, Hashable, Identifiable {
+    var id = UUID().uuidString
+    var locator: String
+    var page: Int
+    var chapter: String
+    var date = Date()
+}
+
+/// "2 h 5 min", "12 min", "under a minute".
+enum ReadTime {
+    static func text(_ seconds: Double) -> String {
+        let m = Int((seconds / 60).rounded())
+        if m < 1 { return "under a minute" }
+        if m < 60 { return "\(m) min" }
+        let h = m / 60, r = m % 60
+        return r == 0 ? "\(h) h" : "\(h) h \(r) min"
+    }
 }
 
 /// The books on this device: files in Documents/Books (visible in the Files app) plus an index with covers and progress.
@@ -289,6 +314,16 @@ final class LibraryStore: ObservableObject {
 
     func markOpened(_ id: String) { update(id) { $0.lastOpened = Date(); $0.hiddenFromRecents = nil } }
     func hideFromRecents(_ id: String) { update(id) { $0.hiddenFromRecents = true } }
+
+    func setBookmarks(_ id: String, _ marks: [PageMark]) { update(id) { $0.bookmarks = marks.isEmpty ? nil : marks } }
+
+    /// Adds reading time and the latest "time left" estimate.
+    func addReading(_ id: String, seconds: Double, left: Double?) {
+        update(id) { b in
+            b.readSeconds = (b.readSeconds ?? 0) + seconds
+            if let left { b.secondsLeft = left }
+        }
+    }
 
     func saveProgress(_ id: String, progress: Double, locator: String?) {
         update(id) { $0.progress = progress; $0.locator = locator }

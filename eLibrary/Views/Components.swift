@@ -159,10 +159,10 @@ struct GetButton: View {
     private func pill(label: String, icon: String, filled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(label, systemImage: icon)
-                .font(.system(size: compact ? 14 : 17, weight: .bold))
+                .font(.system(size: compact ? 14 : 16, weight: .bold))
                 .foregroundStyle(filled ? Color.black : Theme.accent)
                 .padding(.horizontal, compact ? 14 : 22)
-                .frame(height: compact ? 34 : 50)
+                .frame(height: compact ? Theme.smallControlHeight : Theme.controlHeight)
                 .frame(minWidth: compact ? 0 : 160)
                 .background(filled ? Theme.accent : Theme.accent.opacity(0.16), in: Capsule())
         }
@@ -182,7 +182,7 @@ struct GetButton: View {
                 if !compact { Text(text ?? value.map { "\(Int($0 * 100))%" } ?? "Preparing…").font(.headline).foregroundStyle(Theme.accent) }
             }
             .padding(.horizontal, compact ? 14 : 22)
-            .frame(height: compact ? 34 : 50)
+            .frame(height: compact ? Theme.smallControlHeight : Theme.controlHeight)
             .frame(minWidth: compact ? 0 : 160)
             .background(Theme.accent.opacity(0.16), in: Capsule())
         }

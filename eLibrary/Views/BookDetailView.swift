@@ -52,7 +52,7 @@ struct BookDetailView: View {
                           : "This is a \(book.formatLabel) file. eLibrary reads EPUB, PDF and comics, so you can download it and share it to another app.",
                           systemImage: "info.circle")
                         .font(.footnote).foregroundStyle(Theme.text2)
-                        .padding(14).background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .padding(14).background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.tileRadius, style: .continuous))
                 }
                 if let s = book.summary, !s.isEmpty { about(s) }
                 if !similar.isEmpty { similarShelf }
@@ -82,7 +82,7 @@ struct BookDetailView: View {
         if items.isEmpty && book.format == nil {
             return AnyView(HStack(spacing: 10) {
                 ForEach(0..<3, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card).frame(width: 84, height: 54)
+                    RoundedRectangle(cornerRadius: Theme.tileRadius, style: .continuous).fill(Theme.card).frame(width: 84, height: 54)
                 }
             }.frame(maxWidth: .infinity, alignment: .center).redacted(reason: .placeholder))
         }
@@ -95,7 +95,7 @@ struct BookDetailView: View {
                         Text(k).font(.caption2).foregroundStyle(Theme.text3)
                     }
                     .padding(.horizontal, 16).padding(.vertical, 10)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.tileRadius, style: .continuous))
                 }
             }
         }
@@ -123,8 +123,8 @@ struct BookDetailView: View {
                 Text("Format").font(.caption2).foregroundStyle(Theme.text3)
             }
             .padding(.horizontal, 16).padding(.vertical, 10)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(choice == .original ? Color.clear : Theme.accent.opacity(0.6), lineWidth: 1))
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.tileRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.tileRadius, style: .continuous).stroke(choice == .original ? Color.clear : Theme.accent.opacity(0.6), lineWidth: 1))
         }
         .accessibilityLabel("Format \(chosenFormat)")
     }

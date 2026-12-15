@@ -21,12 +21,8 @@ struct DiscoverView: View {
             LazyVStack(alignment: .leading, spacing: 20) {
                 PageHeader(title: "Discover") {
                     // Next to the title, never in the top-right corner (the Duo's camera).
-                    Button { showBrowser = true } label: {
-                        Image(systemName: "safari").font(.system(size: 18, weight: .semibold)).foregroundStyle(.white)
-                            .frame(width: 38, height: 38).glass(Circle(), interactive: true)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Browser")
+                    GlassIconButton(icon: "safari") { showBrowser = true }
+                        .accessibilityLabel("Browser")
                 }
                 if readest.signedIn { readestCard }
                 searchBar
@@ -72,33 +68,14 @@ struct DiscoverView: View {
 
     private var searchBar: some View {
         HStack(spacing: 10) {
-            HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Theme.text2)
-                TextField("Title, author or ISBN", text: $store.query)
-                    .focused($focused)
-                    .submitLabel(.search)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .onSubmit { Task { await runSearch(reset: true) } }
-                if !store.query.isEmpty {
-                    Button { store.query = ""; store.searched = false; store.results = []; error = nil } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.text3)
-                    }.buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 16).frame(height: 48)
-            .background(Theme.card, in: Capsule())
-
+            SearchField(prompt: "Title, author or ISBN", text: $store.query, focused: $focused,
+                        onSubmit: { Task { await runSearch(reset: true) } },
+                        onClear: { store.searched = false; store.results = []; error = nil })
             Button { showFilters = true } label: {
-                Image(systemName: "line.3.horizontal.decrease")
-                    .font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
-                    .frame(width: 48, height: 48)
-                    .overlay(alignment: .topTrailing) {
-                        if account.filters != SearchFilters() { Circle().fill(Theme.accent).frame(width: 9, height: 9).offset(x: -8, y: 8) }
-                    }
+                FieldIconButton(active: account.filters != SearchFilters()) { Image(systemName: "line.3.horizontal.decrease") }
             }
             .buttonStyle(.plain)
-            .background(Theme.card, in: Circle())
+            .accessibilityLabel("Search filters")
         }
     }
 
@@ -111,7 +88,7 @@ struct DiscoverView: View {
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.text3)
             }
-            .padding(.horizontal, 14).frame(height: 36)
+            .padding(.horizontal, 14).frame(height: Theme.smallControlHeight)
             .background(Theme.card, in: Capsule())
         }.buttonStyle(.plain)
     }
@@ -128,7 +105,7 @@ struct DiscoverView: View {
                 Image(systemName: "chevron.right").foregroundStyle(Theme.text3)
             }
             .padding(16)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
         }.buttonStyle(.plain)
     }
 
@@ -136,7 +113,7 @@ struct DiscoverView: View {
         Label(text, systemImage: "exclamationmark.triangle.fill")
             .font(.footnote).foregroundStyle(Theme.danger)
             .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.danger.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(Theme.danger.opacity(0.12), in: RoundedRectangle(cornerRadius: Theme.tileRadius, style: .continuous))
     }
 
     // MARK: Shelves
