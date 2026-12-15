@@ -21,18 +21,29 @@ struct RootView: View {
     @State private var reader: ReaderRequest?
 
     var body: some View {
-        ZStack(alignment: .bottomTrailing) {
-            Theme.bg.ignoresSafeArea()
-            Group {
-                switch tab {
-                case .library: LibraryView(openBook: open, goDiscover: { withAnimation(.snappy) { tab = .discover } })
-                case .discover: DiscoverView(openBook: open)
-                case .settings: SettingsView()
+        GeometryReader { geo in
+            // On the folded iPhone Duo the system keeps a column on the trailing edge for the status bar and camera.
+            // Bars live in that column (the content keeps every other point); everywhere else it is a normal bottom bar.
+            let side = geo.safeAreaInsets.trailing > 30
+            ZStack(alignment: .bottomTrailing) {
+                Theme.bg.ignoresSafeArea()
+                Group {
+                    switch tab {
+                    case .library: LibraryView(openBook: open, goDiscover: { withAnimation(.snappy) { tab = .discover } })
+                    case .discover: DiscoverView(openBook: open)
+                    case .settings: SettingsView()
+                    }
+                }
+                .transition(.opacity)
+                .safeAreaInset(edge: .bottom, spacing: 0) { if !side { bottomBar } }
+
+                if side {
+                    sideBar
+                        .ignoresSafeArea(.container, edges: .trailing)
+                        .padding(.trailing, max(8, (geo.safeAreaInsets.trailing - 60) / 2))
+                        .padding(.bottom, 12)
                 }
             }
-            .padding(.trailing, 68)         // room for the side bar
-            .transition(.opacity)
-            tabBar
         }
         .fullScreenCover(item: $reader) { req in
             if req.book.isComic {
@@ -50,9 +61,9 @@ struct RootView: View {
         reader = ReaderRequest(book: b)
     }
 
-    /// A vertical Liquid Glass pill on the trailing edge, bottom-aligned, below the status bar and camera, which is where
-    /// iPhone Duo puts tab bars (Apple's HIG: bars move to the side of the display, tab bars stay bottom aligned).
-    private var tabBar: some View {
+    /// A vertical Liquid Glass pill in the trailing column, below the status bar and camera, bottom aligned
+    /// (Apple's HIG for iPhone Duo: bars move to the side, tab bars stay bottom aligned).
+    private var sideBar: some View {
         VStack(spacing: 6) {
             ForEach(AppTab.allCases) { t in
                 Button { withAnimation(.snappy) { tab = t } } label: {
@@ -70,6 +81,25 @@ struct RootView: View {
         }
         .padding(6)
         .glass(Capsule())
-        .padding(.trailing, 8).padding(.bottom, 12)
+    }
+
+    /// Full-width Liquid Glass bar for every other screen shape.
+    private var bottomBar: some View {
+        HStack(spacing: 0) {
+            ForEach(AppTab.allCases) { t in
+                Button { withAnimation(.snappy) { tab = t } } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: t.icon).font(.system(size: 20, weight: .semibold))
+                        Text(t.rawValue).font(.system(size: 11, weight: .semibold))
+                    }
+                    .foregroundStyle(tab == t ? Theme.accent : Color.white.opacity(0.6))
+                    .frame(maxWidth: .infinity, minHeight: Theme.controlHeight)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.top, 6)
+        .background { Color.clear.glass(Rectangle()).ignoresSafeArea() }
     }
 }
