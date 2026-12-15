@@ -53,11 +53,12 @@ jobs:
           xcrun simctl terminate "$UDID" com.jakebway.elibrary || true
           DATA=$(xcrun simctl get_app_container "$UDID" com.jakebway.elibrary data)
           mkdir -p "$DATA/Documents/Books"
-          for i in 1 2 3 4 5 6 7 8 9 10 11 12; do python3 Scripts/make-test-comic.py "$DATA/Documents/Books/UITest Comic 0$i.cbz" || true; done
+          for i in 1 2 3 4; do python3 Scripts/make-test-comic.py "$DATA/Documents/Books/UITest Comic 0$i.cbz" || true; done
           python3 Scripts/make-test-epub.py "$DATA/Documents/Books/UITest Book.epub" || true
           xcrun simctl launch "$UDID" com.jakebway.elibrary; sleep 8
-          xcrun simctl io "$UDID" screenshot report/duo/01-launch.png
-          { xcrun simctl help; echo ----; xcrun simctl ui "$UDID" 2>&1; echo ----; xcrun simctl io "$UDID" enumerate 2>&1 | head -40; } > report/duo/simctl-help.txt 2>&1 || true
+          xcrun simctl io "$UDID" screenshot --display=1 report/duo/cover.png || true
+          xcrun simctl io "$UDID" screenshot --display=3 report/duo/inner.png || true
+          { xcrun simctl help; echo ----; xcrun simctl ui "$UDID" 2>&1; echo ----; xcrun simctl io "$UDID" enumerate 2>&1 | head -60; } > report/duo/simctl-help.txt 2>&1 || true
           xcrun simctl list devices | grep -i duo >> report/duo/simctl-help.txt
           xcrun simctl status_bar "$UDID" list 2>&1 | head -5 >> report/duo/simctl-help.txt || true
       - name: Publish to ci-report
