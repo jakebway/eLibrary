@@ -39,7 +39,7 @@ struct DiscoverView: View {
         .refreshable { await store.refresh(signedIn: account.signedIn, force: true) }
         .onChange(of: account.signedIn) { _, v in Task { await store.refresh(signedIn: v, force: true) } }
         .sheet(item: $detail) { b in
-            BookDetailView(book: b, openBook: openBook, onNeedSignIn: { detail = nil; showSignIn = true })
+            BookDetailView(book: BookInfoCache.shared.best(b), openBook: openBook, onNeedSignIn: { detail = nil; showSignIn = true })
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Theme.bg)
@@ -144,9 +144,9 @@ struct DiscoverView: View {
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 14) {
                     ForEach(books) { b in
-                        Button { detail = b } label: {
+                        Button { detail = b; Task { _ = await BookInfoCache.shared.details(for: b) } } label: {
                             VStack(alignment: .leading, spacing: 8) {
-                                RemoteCover(book: b).frame(width: 118)
+                                RemoteCover(book: b).frame(width: 118).onAppear { BookInfoCache.shared.prefetch([b]) }
                                 Text(b.title).font(.footnote.weight(.semibold)).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.leading)
                                 Text(b.author).font(.caption).foregroundStyle(Theme.text3).lineLimit(1)
                             }
@@ -172,7 +172,7 @@ struct DiscoverView: View {
             HStack(alignment: .center, spacing: 14) {
                 Button { detail = b } label: {
                     HStack(spacing: 14) {
-                        RemoteCover(book: b).frame(width: 58)
+                        RemoteCover(book: b).frame(width: 58).onAppear { BookInfoCache.shared.prefetch([b]) }
                         VStack(alignment: .leading, spacing: 3) {
                             Text(b.title).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.leading)
                             Text(b.author).font(.footnote).foregroundStyle(Theme.text2).lineLimit(1)

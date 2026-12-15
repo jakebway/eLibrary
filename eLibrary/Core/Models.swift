@@ -42,7 +42,7 @@ struct ZBook: Identifiable, Hashable, Codable {
 
     var formatLabel: String { (format ?? "?").uppercased() }
     var subtitleLine: String {
-        [formatLabel, sizeText, year, language].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        [format?.uppercased(), sizeText, year, language].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 

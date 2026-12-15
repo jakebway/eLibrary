@@ -21,7 +21,7 @@ struct BookDetailView: View {
                 }
                 facts
                 GetButton(book: book, onRead: { local in dismiss(); openBook(local) }, onNeedSignIn: onNeedSignIn)
-                if !SearchFilters.readable.contains(book.format ?? "") {
+                if let f = book.format, !SearchFilters.readable.contains(f) {
                     Label("This is a \(book.formatLabel) file. eLibrary reads EPUB and PDF, so you can download it and share it to another app.", systemImage: "info.circle")
                         .font(.footnote).foregroundStyle(Theme.text2)
                         .padding(14).background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -34,17 +34,27 @@ struct BookDetailView: View {
         }
         .scrollIndicators(.hidden)
         .task {
-            if let full = try? await ZAPI.shared.details(book) { book = full }
-            similar = (try? await ZAPI.shared.similar(book)) ?? []
+            similar = BookInfoCache.shared.cachedSimilar(book)
+            async let sim = BookInfoCache.shared.similar(for: book)
+            book = await BookInfoCache.shared.details(for: book)
+            similar = await sim
         }
     }
 
     private var facts: some View {
         let items: [(String, String)] = [
-            ("Format", book.formatLabel), ("Size", book.sizeText ?? "—"), ("Year", book.year ?? "—"),
+            ("Format", book.format == nil ? "—" : book.formatLabel), ("Size", book.sizeText ?? "—"), ("Year", book.year ?? "—"),
             ("Language", book.language ?? "—"), ("Pages", book.pages ?? "—"),
         ].filter { $0.1 != "—" }
-        return ScrollView(.horizontal) {
+        // Nothing known yet: show quiet placeholders instead of a "?" while the details arrive.
+        if items.isEmpty {
+            return AnyView(HStack(spacing: 10) {
+                ForEach(0..<3, id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card).frame(width: 84, height: 54)
+                }
+            }.frame(maxWidth: .infinity, alignment: .center).redacted(reason: .placeholder))
+        }
+        return AnyView(ScrollView(.horizontal) {
             HStack(spacing: 10) {
                 ForEach(items, id: \.0) { k, v in
                     VStack(spacing: 3) {
@@ -56,7 +66,7 @@ struct BookDetailView: View {
                 }
             }
         }
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.hidden))
     }
 
     private func about(_ text: String) -> some View {
@@ -77,9 +87,9 @@ struct BookDetailView: View {
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 14) {
                     ForEach(similar) { b in
-                        Button { book = b; expanded = false; similar = [] ; Task { similar = (try? await ZAPI.shared.similar(b)) ?? [] } } label: {
+                        Button { book = BookInfoCache.shared.best(b); expanded = false; similar = BookInfoCache.shared.cachedSimilar(b); Task { async let sim = BookInfoCache.shared.similar(for: b); book = await BookInfoCache.shared.details(for: b); similar = await sim } } label: {
                             VStack(alignment: .leading, spacing: 6) {
-                                RemoteCover(book: b).frame(width: 100)
+                                RemoteCover(book: b).frame(width: 100).onAppear { BookInfoCache.shared.prefetch([b]) }
                                 Text(b.title).font(.caption.weight(.semibold)).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.leading)
                             }.frame(width: 100, alignment: .leading)
                         }.buttonStyle(.plain)
