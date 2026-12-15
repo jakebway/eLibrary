@@ -68,6 +68,7 @@ struct ReaderPrefs: Codable, Equatable {
     }
 
     static func load() -> ReaderPrefs {
+        if ProcessInfo.processInfo.arguments.contains("-freshReaderPrefs") { return ReaderPrefs() }   // UI tests start from defaults
         if let d = UserDefaults.standard.data(forKey: "readerPrefs2"), let p = try? JSONDecoder().decode(ReaderPrefs.self, from: d) { return p }
         // Carry over the theme and size from the first version of the settings.
         var p = ReaderPrefs()

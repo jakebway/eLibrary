@@ -34,7 +34,7 @@ struct ReaderScreen: View {
                 ProgressView().tint(Theme.accent).scaleEffect(1.3)
             }
 
-            if !model.chrome, !model.scrubbing, model.navigatorVC != nil { footer }
+            if !model.chrome, !model.scrubbing, model.navigatorVC != nil, !(model.isEPUB && model.prefs.pageTurn == .scroll) { footer }
             if let level = model.brightnessHUD { brightnessBar(level) }
 
             if (model.chrome || model.scrubbing), model.navigatorVC != nil {

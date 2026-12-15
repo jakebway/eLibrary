@@ -8,6 +8,7 @@ final class ReaderUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = true
         app = XCUIApplication()
+        app.launchArguments += ["-freshReaderPrefs"]
         app.launch()
     }
 
