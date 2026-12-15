@@ -38,7 +38,7 @@ final class EBSchemeHandler: NSObject, WKURLSchemeHandler {
         let forceHTML = url.query?.contains("html=1") == true
         for candidate in [encoded, decoded] {
             guard let any = AnyURL(string: candidate), let res = publication.get(any), let data = try? await res.read().get() else { continue }
-            var mime = publication.linkWithHREF(candidate)?.mediaType?.string ?? Self.mime(for: decoded)
+            var mime = publication.linkWithHREF(any)?.mediaType?.string ?? Self.mime(for: decoded)
             if forceHTML { mime = "text/html" }
             return (data, mime)
         }
