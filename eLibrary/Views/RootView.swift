@@ -21,7 +21,7 @@ struct RootView: View {
     @State private var reader: ReaderRequest?
 
     var body: some View {
-        ZStack(alignment: .leading) {
+        ZStack(alignment: .bottomTrailing) {
             Theme.bg.ignoresSafeArea()
             Group {
                 switch tab {
@@ -30,7 +30,7 @@ struct RootView: View {
                 case .settings: SettingsView()
                 }
             }
-            .padding(.leading, 68)          // room for the side bar
+            .padding(.trailing, 68)         // room for the side bar
             .transition(.opacity)
             tabBar
         }
@@ -50,8 +50,8 @@ struct RootView: View {
         reader = ReaderRequest(book: b)
     }
 
-    /// A vertical Liquid Glass pill on the leading side, like other iPhone Duo apps: it sits beside the content, never
-    /// over it, and nothing is under the camera in the top-right corner.
+    /// A vertical Liquid Glass pill on the trailing edge, bottom-aligned, below the status bar and camera, which is where
+    /// iPhone Duo puts tab bars (Apple's HIG: bars move to the side of the display, tab bars stay bottom aligned).
     private var tabBar: some View {
         VStack(spacing: 6) {
             ForEach(AppTab.allCases) { t in
@@ -70,6 +70,6 @@ struct RootView: View {
         }
         .padding(6)
         .glass(Capsule())
-        .padding(.leading, 8)
+        .padding(.trailing, 8).padding(.bottom, 12)
     }
 }
