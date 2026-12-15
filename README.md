@@ -3,42 +3,81 @@
 
 # eLibrary
 
-A sleek iPhone ebook reader with Z-Library built in. Search, download and read EPUB and PDF books in one place.
+### The KOReader Z-Library plugin, as a native iPhone app with its own reader.
+
+Search Z-Library, download in one tap, and read EPUB and PDF with page curl, Kindle-style text controls and a Liquid Glass interface. Everything the [zlibrary.koplugin](https://github.com/ZlibraryKO/zlibrary.koplugin) does inside KOReader, on iOS.
+
+[Install](#install-no-computer-needed) •
+[Features](#features) •
+[How it works](#how-it-works) •
+[Building](#building) •
+[Disclaimer](#disclaimer)
+
 </div>
 
-## What it does
+## About
 
-- **Discover**: search Z-Library by title, author or ISBN; browse popular and recommended books; filter by format, language and sort order.
-- **Download**: one tap puts the book on your shelf, with live progress and your daily quota in Settings.
-- **Read**: full-screen reader (Readium) for EPUB and PDF. Themes (OLED, Slate, Sepia, Paper), fonts, size, margins, pages or scroll, table of contents, and your place saved per book.
-- **Library**: continue-reading card, covers, progress, press and hold for options. Books live in the **eLibrary** folder in the Files app, so you can drop files in too.
-- **Add from Files**: uses the same UIKit document picker as the other apps (copies the file in).
-- Built for **iPhone Duo** (nothing tappable under the top-right camera, controls on the leading side, adaptive grid when unfolded) with iOS 27 Liquid Glass styling.
+[KOReader](https://github.com/koreader/koreader) has a popular plugin that lets you search Z-Library and send books straight to your e-reader. There is nothing like it on iPhone. eLibrary is that idea rebuilt as an iOS app: the same unofficial Z-Library API, plus a reader of its own, so finding a book and opening it is one flow.
 
-## Install (no computer)
+It is not KOReader and does not contain any KOReader code. It is built in SwiftUI and sideloaded as an unsigned IPA from GitHub Actions, so you do not need a Mac to build or install it.
 
-1. GitHub app or website → this repo → **Actions** → **Build IPA** → **Run workflow** (it also builds on every push).
-2. When it finishes (about 5-8 minutes) open **Releases** and download `eLibrary.ipa`.
-3. Open it with FlareStore (or any sideloader) to sign and install. Only the newest build is kept in Releases.
+## Features
 
-## How the Z-Library part works
+- **Z-Library search**: by title, author or ISBN, with filters for format, language and sort order. Browse popular and recommended books, and see a book's details before downloading.
+- **Server finder**: tests every known Z-Library mirror and picks the fastest, on launch or on demand. You can enter your own address too.
+- **One-tap download**: live progress, your daily download quota, and books land on your shelf ready to read.
+- **Readest cloud (optional)**: connect a [Readest](https://github.com/readest/readest) account as a second source and download the books in your cloud library.
+- **Reader built for iPhone**
+  - Page curl or slide page turns, or continuous scroll
+  - Tap the edges to turn, tap the middle for menus, pinch to change text size, swipe the left edge for brightness
+  - Kindle-style format sheet: fonts, size, spacing, margins, themes (OLED, Slate, Sepia, Paper)
+  - Scrubber with a page preview, and a "Back to page" button after following a footnote
+  - Tappable links, with your place saved per book
+- **Fonts**: search and install fonts from Google Fonts for use in the reader.
+- **Library**: continue-reading shelf, covers, progress, and your choice of storage: the default folder or any folder you pick in Files. New files in that folder are picked up automatically.
+- **Built for iPhone Duo**: nothing tappable under the camera cut-out, full-width controls, and an adaptive grid when unfolded.
 
-eLibrary talks to the same unofficial app API as the [zlibrary.koplugin](https://github.com/ZlibraryKO/zlibrary.koplugin) KOReader plugin: sign-in (`/rpc.php`, falling back to `/eapi/user/login`), `/eapi/book/search`, `/eapi/book/{id}/{hash}/file` for the download link, and so on. It finds a working mirror automatically (health-checking `/eapi/info/ok`), follows mirror moves, and skips bot-check pages. Z-Library can change or switch off any of this at any time.
+Formats: EPUB and PDF open in the reader, CBZ opens as a comic. Other formats (MOBI, FB2 and so on) can be downloaded and shared to another app.
 
-## Notes
+## Install (no computer needed)
 
-- EPUB and PDF open in the built-in reader. Other formats (MOBI, FB2, ...) can be downloaded and shared to another app; the search format filter defaults to EPUB.
-- Your Z-Library login is stored in the device Keychain and only sent to Z-Library.
-- For educational purposes. Please respect copyright and use it responsibly.
+1. On GitHub (website or app), open this repo, then **Actions**, then **Build IPA**, then **Run workflow**. It also runs on every push.
+2. When it finishes (about 5 to 8 minutes), open **Releases** and download `eLibrary.ipa`.
+3. Open the file in FlareStore or any sideloader to sign and install it. Only the newest build is kept in Releases.
 
-## Project layout
+Requires iOS 17 or later.
+
+## How it works
+
+**Z-Library.** eLibrary talks to the same app API as zlibrary.koplugin: sign-in, `/eapi/book/search`, `/eapi/book/{id}/{hash}/file` for the download link, and so on. It finds a working mirror automatically, follows mirror moves and skips bot-check pages. Your login is stored in the device Keychain and only sent to Z-Library.
+
+**Reader.** Books are opened with [Readium Swift Toolkit](https://github.com/readium/swift-toolkit). Pages are then laid out by our own engine and shown as page images, which is what makes a real page curl possible. See [ARCHITECTURE.md](ARCHITECTURE.md) for details.
+
+Because Z-Library does not document or support this API, it can change or stop working at any time.
+
+## Building
+
+The workflow in `.github/workflows` builds an unsigned IPA with XcodeGen and `xcodebuild` on a macOS runner (`Scripts/build-ipa.sh`). A separate manual workflow, **UI test (simulator)**, runs the app in an iOS simulator and publishes screenshots to the `ci-report` branch.
+
+On a Mac you can also run `xcodegen` and open the generated project in Xcode.
 
 ```
-eLibrary/App       app entry + theme (Liquid Glass helpers)
+eLibrary/App       app entry, theme and Liquid Glass helpers
 eLibrary/Core      Z-Library client, account, library store, downloads, file picker
-eLibrary/Views     Library, Discover, book detail, sign-in, settings
-eLibrary/Reader    Readium wrapper, reader screen, appearance sheet
-Scripts            build-ipa.sh (used by the workflow), make_icon.py
+eLibrary/Views     Library, Discover, book detail, settings
+eLibrary/Reader    reader screen and model, format sheet
+eLibrary/Reader/Engine   page layout, page curl, scroll mode, links
+Scripts            build-ipa.sh, icon and test-book generators
+Tests/UI           simulator UI tests
 ```
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for how the code is organised.
+## Credits
+
+- [zlibrary.koplugin](https://github.com/ZlibraryKO/zlibrary.koplugin) for the API groundwork and the idea
+- [KOReader](https://github.com/koreader/koreader), for the reading experience this aims to bring to iPhone
+- [Readium Swift Toolkit](https://github.com/readium/swift-toolkit) for opening books
+- [Readest](https://github.com/readest/readest) for the optional cloud library
+
+## Disclaimer
+
+This project is for educational purposes only and is not affiliated with Z-Library, KOReader or Readest. It hosts no content. Please respect copyright law and use it responsibly.

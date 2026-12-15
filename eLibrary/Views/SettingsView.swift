@@ -123,7 +123,7 @@ struct SettingsView: View {
                     Button { prefs.look = l; prefs.save() } label: {
                         VStack(spacing: 6) {
                             Text("Aa").font(.system(size: 18, weight: .semibold, design: .serif)).foregroundStyle(Color(l.fg))
-                                .frame(maxWidth: .infinity, minHeight: 50)
+                                .frame(maxWidth: .infinity, minHeight: Theme.controlHeight)
                                 .background(Color(l.bg), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(prefs.look == l ? Theme.accent : Theme.line, lineWidth: prefs.look == l ? 2.5 : 1))
                             Text(l.name).font(.caption2).foregroundStyle(Theme.text3)
@@ -233,7 +233,7 @@ struct SettingsView: View {
                     TextField("Your own address, e.g. z-lib.fo", text: $serverText)
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .submitLabel(.done).onSubmit { saveServer() }
-                        .padding(.horizontal, 16).frame(height: 50)
+                        .padding(.horizontal, 16).frame(height: Theme.controlHeight)
                         .background(Theme.cardHi, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     if serverError { Text("That doesn't look like a web address.").font(.caption).foregroundStyle(Theme.danger) }
                     HStack(spacing: 10) {

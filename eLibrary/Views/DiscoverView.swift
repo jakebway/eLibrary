@@ -89,19 +89,17 @@ struct DiscoverView: View {
         }
     }
 
+    /// An optional extra, so it is a small quiet row rather than a card.
     private var readestCard: some View {
         Button { showReadest = true } label: {
-            HStack(spacing: 14) {
-                Image(systemName: "arrow.down.circle.fill").font(.system(size: 28)).foregroundStyle(Theme.accent)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Download from Readest Library").font(.headline).foregroundStyle(.white)
-                    Text("Books in your Readest cloud.").font(.footnote).foregroundStyle(Theme.text2)
-                }
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.down").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.accent)
+                Text("Download from Readest Library").font(.footnote.weight(.semibold)).foregroundStyle(.white)
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").foregroundStyle(Theme.text3)
+                Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.text3)
             }
-            .padding(16)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .padding(.horizontal, 14).frame(height: 36)
+            .background(Theme.card, in: Capsule())
         }.buttonStyle(.plain)
     }
 

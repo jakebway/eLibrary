@@ -34,7 +34,7 @@ struct ReaderScreen: View {
                 ProgressView().tint(Theme.accent).scaleEffect(1.3)
             }
 
-            if !model.chrome, !model.scrubbing, model.navigatorVC != nil, !(model.isEPUB && model.prefs.pageTurn == .scroll) { footer }
+            if !model.chrome, !model.scrubbing, model.navigatorVC != nil { footer }
             if let level = model.brightnessHUD { brightnessBar(level) }
             if let size = model.sizeHUD { sizePill(size) }
 
@@ -63,16 +63,16 @@ struct ReaderScreen: View {
     /// Quiet page indicator while the menus are hidden, like Kindle and Kobo.
     private var footer: some View {
         VStack {
-            Spacer()
             Text(model.totalPages > 0 ? "\(model.chapter.isEmpty ? "" : model.chapter + "  ·  ")Page \(max(model.currentPage, 1)) of \(model.totalPages)" : "")
                 .font(.caption2.weight(.medium)).lineLimit(1)
                 .foregroundStyle(Color(model.prefs.look.fg).opacity(0.45))
-                .padding(.horizontal, 24).padding(.bottom, 12)
+                .padding(.horizontal, 60).padding(.top, 30)   // top centre: clear of the Duo's camera in the corner
+            Spacer()
         }
+        .ignoresSafeArea()
         .allowsHitTesting(false)
     }
 
-    /// Shown while swiping along the left edge.
     /// Shown while pinching, so you can see the size you'd land on before letting go.
     private func sizePill(_ size: Double) -> some View {
         VStack {
@@ -87,6 +87,7 @@ struct ReaderScreen: View {
         .transition(.opacity)
     }
 
+    /// Shown while swiping along the left edge.
     private func brightnessBar(_ level: CGFloat) -> some View {
         HStack {
             VStack(spacing: 8) {

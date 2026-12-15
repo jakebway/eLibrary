@@ -115,9 +115,9 @@ struct ReadestSignInView: View {
                     .font(.footnote).foregroundStyle(Theme.text2).frame(maxWidth: .infinity, alignment: .leading)
                 TextField("Email", text: $email).textContentType(.username).keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .padding(.horizontal, 16).frame(height: 52).background(Theme.cardHi, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .padding(.horizontal, 16).frame(height: Theme.controlHeight).background(Theme.cardHi, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 SecureField("Password", text: $password).textContentType(.password)
-                    .padding(.horizontal, 16).frame(height: 52).background(Theme.cardHi, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .padding(.horizontal, 16).frame(height: Theme.controlHeight).background(Theme.cardHi, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
                 Button { Task { await go() } } label: {
                     if readest.busy { ProgressView().tint(.black) } else { Text("Connect") }

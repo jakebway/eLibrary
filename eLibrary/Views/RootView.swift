@@ -56,7 +56,7 @@ struct RootView: View {
                         Text(t.rawValue).font(.system(size: 11, weight: .semibold))
                     }
                     .foregroundStyle(tab == t ? Theme.accent : Color.white.opacity(0.6))
-                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .frame(maxWidth: .infinity, minHeight: Theme.controlHeight)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

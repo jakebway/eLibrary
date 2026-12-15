@@ -23,12 +23,12 @@ struct SignInView: View {
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .focused($field, equals: .email).submitLabel(.next)
                         .onSubmit { field = .password }
-                        .padding(.horizontal, 16).frame(height: 52).background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .padding(.horizontal, 16).frame(height: Theme.controlHeight).background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     SecureField("Password", text: $password)
                         .textContentType(.password)
                         .focused($field, equals: .password).submitLabel(.go)
                         .onSubmit { Task { await submit() } }
-                        .padding(.horizontal, 16).frame(height: 52).background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .padding(.horizontal, 16).frame(height: Theme.controlHeight).background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
                 if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger).multilineTextAlignment(.center) }
 

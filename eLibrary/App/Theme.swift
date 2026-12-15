@@ -3,6 +3,8 @@ import SwiftUI
 /// One place for the app's look: OLED black, soft greys and a warm orange accent (the colour of the book icon).
 enum Theme {
     static let accent = Color(red: 1.0, green: 0.42, blue: 0.17)
+    /// Height of buttons and text fields. 44pt is Apple's minimum touch target (Human Interface Guidelines), so nothing needs to be bigger.
+    static let controlHeight: CGFloat = 44
     static let bg = Color.black
     static let card = Color(white: 0.09)
     static let cardHi = Color(white: 0.14)
@@ -29,20 +31,20 @@ enum Theme {
 struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.headline)
+            .font(.subheadline.weight(.semibold))
             .foregroundStyle(.black)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .background(Theme.accent.opacity(configuration.isPressed ? 0.75 : 1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .frame(maxWidth: .infinity, minHeight: Theme.controlHeight)
+            .background(Theme.accent.opacity(configuration.isPressed ? 0.75 : 1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 
 struct SecondaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.headline)
+            .font(.subheadline.weight(.semibold))
             .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .background(Theme.cardHi.opacity(configuration.isPressed ? 0.7 : 1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .frame(maxWidth: .infinity, minHeight: Theme.controlHeight)
+            .background(Theme.cardHi.opacity(configuration.isPressed ? 0.7 : 1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 

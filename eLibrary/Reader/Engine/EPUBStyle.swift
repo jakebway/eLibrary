@@ -14,8 +14,8 @@ struct FontFile {
 /// Builds the stylesheet that turns a chapter into fixed pages: CSS columns exactly one screen wide, so page N is just
 /// "scroll to N screens across". The reader's settings are layered on top of the book's own styles.
 enum EPUBStyle {
-    static let topInset: CGFloat = 48
-    static let bottomInset: CGFloat = 76
+    static let topInset: CGFloat = 84
+    static let bottomInset: CGFloat = 40
 
     static func columns(for p: ReaderPrefs, width: CGFloat) -> Int {
         switch p.columns {
@@ -37,7 +37,7 @@ enum EPUBStyle {
         if scrolling {
             s += """
             html{margin:0!important;padding:0!important;background:\(bg)!important;-webkit-text-size-adjust:100%!important;font-size:\(size100)%!important;}
-            body{margin:0!important;padding:56px \(Int(margin))px 110px \(Int(margin))px!important;max-width:none!important;\
+            body{margin:0!important;padding:\(Int(topInset))px \(Int(margin))px 90px \(Int(margin))px!important;max-width:none!important;\
             background:transparent!important;box-sizing:border-box!important;}
             img,svg,video,image{max-width:100%!important;height:auto;object-fit:contain;}\n
             """
