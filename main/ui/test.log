@@ -1,161 +1,244 @@
 Command line invocation:
-    /Applications/Xcode_27.1.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project eLibrary.xcodeproj -scheme eLibrary -destination id=6258D2C3-165A-44AB-BB24-00C7C434F5C8 -derivedDataPath build-ui "-only-testing:eLibraryUITests/ReaderUITests/testComic" -resultBundlePath ui.xcresult
+    /Applications/Xcode_27.1.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project eLibrary.xcodeproj -scheme eLibrary -destination id=6258D2C3-165A-44AB-BB24-00C7C434F5C8 -derivedDataPath build-ui "-only-testing:eLibraryUITests/ReaderUITests/testConvert" -resultBundlePath ui.xcresult
 
 Resolve Package Graph
 
 
 Resolved source packages:
-  CryptoSwift: https://github.com/krzyzanowskim/CryptoSwift.git @ 1.10.0
-  Readium: https://github.com/readium/swift-toolkit @ 3.11.1
   Zip: https://github.com/marmelroy/Zip.git @ 2.1.2
-  SwiftSoup: https://github.com/scinfu/SwiftSoup.git @ 2.15.0
-  SQLite.swift: https://github.com/stephencelis/SQLite.swift.git @ 0.17.0
   DifferenceKit: https://github.com/ra1028/DifferenceKit.git @ 1.3.0
   ReadiumFuzi: https://github.com/readium/Fuzi.git @ 4.0.1
+  SwiftSoup: https://github.com/scinfu/SwiftSoup.git @ 2.15.0
   GCDWebServer: https://github.com/readium/GCDWebServer.git @ 4.0.1
+  SQLite.swift: https://github.com/stephencelis/SQLite.swift.git @ 0.17.0
+  SevenZip: https://github.com/mtgto/SevenZip.swift @ 0.5.0
+  CryptoSwift: https://github.com/krzyzanowskim/CryptoSwift.git @ 1.10.0
   ReadiumZIPFoundation: https://github.com/readium/ZIPFoundation.git @ 3.0.2
   Unrar: https://github.com/mtgto/Unrar.swift @ 0.5.4
-  SevenZip: https://github.com/mtgto/SevenZip.swift @ 0.5.0
+  Readium: https://github.com/readium/swift-toolkit @ 3.11.1
 
 Writing result bundle at path:
-	/Users/runner/work/elibrary/elibrary/ui.xcresult
+	/Users/runner/work/eLibrary/eLibrary/ui.xcresult
 
-2026-12-15 16:51:22.729 xcodebuild[12120:43039] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
-2026-12-15 16:51:22.730 xcodebuild[12120:43039] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
-2026-12-15 16:51:30.046993+0000 eLibraryUITests-Runner[13189:46131] [Default] Running tests...
+2026-12-15 17:34:20.087 xcodebuild[20060:62332] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 17:34:20.088 xcodebuild[20060:62332] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 17:34:27.176167+0000 eLibraryUITests-Runner[21225:65478] [Default] Running tests...
     t =      nans Interface orientation changed to Portrait
-Test Suite 'Selected tests' started at 2026-12-15 16:51:40.141.
-Test Suite 'eLibraryUITests.xctest' started at 2026-12-15 16:51:40.142.
-Test Suite 'ReaderUITests' started at 2026-12-15 16:51:40.142.
-Test Case '-[eLibraryUITests.ReaderUITests testComic]' started.
-    t =     0.02s Start Test at 2026-12-15 16:51:40.160
-    t =     0.10s Set Up
-    t =     0.13s     Open com.jakebway.elibrary
-    t =     0.13s         Launch com.jakebway.elibrary
-2026-12-15 16:51:42.589 xcodebuild[12120:43039] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
-2026-12-15 16:51:42.589 xcodebuild[12120:43039] [MT] IDELaunchParametersSnapshot: no debugger version
-objc[13189]: Class UIAccessibilityLoaderWebShared is implemented in both /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.XOEH10/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x1065d8310) and /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.XOEH10/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x1066a0398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
-2026-12-15 16:51:42.868 xcodebuild[12120:43039] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
-2026-12-15 16:51:42.869 xcodebuild[12120:43039] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
-    t =     8.23s             Setting up automation session
-    t =    15.13s             Wait for com.jakebway.elibrary to idle
-    t =    21.92s Added attachment named 'c1-library'
-    t =    21.99s Waiting 15.0s for StaticText (First Match) to exist
-    t =    23.04s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
-    t =    23.04s         Checking existence of `StaticText (First Match)`
-    t =    23.27s Tap StaticText (First Match)
-    t =    23.27s     Wait for com.jakebway.elibrary to idle
-    t =    23.29s     Find the StaticText (First Match)
-    t =    23.42s     Check for interrupting elements affecting "UITest Comic #1" StaticText
-    t =    23.55s         Wait for com.apple.springboard to idle
-    t =    23.90s     Synthesize event
-    t =    23.98s         Scroll element to visible
-    t =    23.99s         Find the "UITest Comic #1" StaticText
-    t =    24.14s         Computed hit point {249.94178571428574, 516.16666666666674} after scrolling to visible
-    t =    24.60s     Wait for com.jakebway.elibrary to idle
-    t =    33.44s Added attachment named 'c2-open'
-    t =    33.44s Tap Window (First Match)[0.50, 0.50]
-    t =    33.44s     Wait for com.jakebway.elibrary to idle
-    t =    33.45s     Find the Window (First Match)
-    t =    33.53s     Check for interrupting elements affecting Window
-    t =    33.74s         Wait for com.apple.springboard to idle
-    t =    33.89s     Synthesize event
-    t =    33.89s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    33.95s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    33.98s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    34.31s     Wait for com.jakebway.elibrary to idle
-    t =    36.06s Added attachment named 'c3-first'
-    t =    36.07s Tap Window (First Match)[0.95, 0.50]
-    t =    36.07s     Wait for com.jakebway.elibrary to idle
-    t =    36.09s     Find the Window (First Match)
-    t =    36.17s     Check for interrupting elements affecting Window
-    t =    36.46s         Wait for com.apple.springboard to idle
-    t =    36.61s     Synthesize event
-    t =    36.62s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    36.68s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    36.80s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    37.15s     Wait for com.jakebway.elibrary to idle
-<unknown>:0: warning: -[eLibraryUITests.ReaderUITests testComic] : [Internal] Thread running at User-initiated quality-of-service class waiting on a lower QoS thread running at Utility quality-of-service class. Investigate ways to avoid priority inversions
-    t =    38.89s Added attachment named 'c4-next'
-    t =    38.90s Tap Window (First Match)[0.95, 0.50]
-    t =    38.90s     Wait for com.jakebway.elibrary to idle
-    t =    38.90s     Find the Window (First Match)
-    t =    38.98s     Check for interrupting elements affecting Window
-    t =    39.07s         Wait for com.apple.springboard to idle
-    t =    39.17s     Synthesize event
-    t =    39.17s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    39.20s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    39.24s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    39.56s     Wait for com.jakebway.elibrary to idle
-    t =    41.30s Added attachment named 'c5-next'
-    t =    41.30s Press Window (First Match)[0.50, 0.30] for 0.1 seconds, then drag to Window (First Match)[0.50, 0.75] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
-    t =    41.30s     Wait for com.jakebway.elibrary to idle
-    t =    41.31s     Find the Window (First Match)
-    t =    41.35s     Check for interrupting elements affecting Window
-    t =    41.44s         Wait for com.apple.springboard to idle
-    t =    41.53s     Synthesize event
-    t =    41.54s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    41.57s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    41.61s         Find the Window (First Match)
-    t =    41.64s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    41.70s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    42.65s     Wait for com.jakebway.elibrary to idle
-    t =    44.51s Added attachment named 'c6-controls'
-    t =    44.51s Waiting 3.0s for "Close" Button to exist
-    t =    45.57s     Checking `Expect predicate `existsNoRetry == 1` for object "Close" Button`
-    t =    45.58s         Checking existence of `"Close" Button`
-    t =    45.73s Tap "Close" Button
-    t =    45.73s     Wait for com.jakebway.elibrary to idle
-    t =    45.73s     Find the "Close" Button
-    t =    45.78s     Check for interrupting elements affecting "xmark" Button
-    t =    45.85s         Wait for com.apple.springboard to idle
-    t =    45.92s     Synthesize event
-    t =    46.24s     Wait for com.jakebway.elibrary to idle
-    t =    48.71s Tap "Discover" Button
-    t =    48.71s     Wait for com.jakebway.elibrary to idle
-    t =    48.73s     Find the "Discover" Button
-    t =    48.80s     Check for interrupting elements affecting "Discover" Button
-    t =    48.85s         Wait for com.apple.springboard to idle
-    t =    48.92s     Synthesize event
-    t =    49.24s     Wait for com.jakebway.elibrary to idle
-    t =    52.79s Added attachment named 'c7-discover'
-    t =    52.79s Waiting 5.0s for "Browser" Button to exist
-    t =    53.82s     Checking `Expect predicate `existsNoRetry == 1` for object "Browser" Button`
-    t =    53.83s         Checking existence of `"Browser" Button`
-    t =    54.06s Tap "Browser" Button
-    t =    54.06s     Wait for com.jakebway.elibrary to idle
-    t =    54.07s     Find the "Browser" Button
-    t =    54.12s     Check for interrupting elements affecting "safari" Button
-    t =    54.20s         Wait for com.apple.springboard to idle
-    t =    54.29s     Synthesize event
-    t =    54.64s     Wait for com.jakebway.elibrary to idle
-    t =    85.99s Added attachment named 'c8-browser'
-    t =    86.00s Tear Down
-Test Case '-[eLibraryUITests.ReaderUITests testComic]' passed (86.495 seconds).
-Test Suite 'ReaderUITests' passed at 2026-12-15 16:53:06.656.
-	 Executed 1 test, with 0 failures (0 unexpected) in 86.495 (86.514) seconds
-Test Suite 'eLibraryUITests.xctest' passed at 2026-12-15 16:53:06.658.
-	 Executed 1 test, with 0 failures (0 unexpected) in 86.495 (86.515) seconds
-Test Suite 'Selected tests' passed at 2026-12-15 16:53:06.658.
-	 Executed 1 test, with 0 failures (0 unexpected) in 86.495 (86.517) seconds
-2026-12-15 16:53:07.313 xcodebuild[12120:43039] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
-2026-12-15 16:53:07.314 xcodebuild[12120:43039] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
-2026-12-15 16:53:07.317 xcodebuild[12120:43039] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
-2026-12-15 16:53:07.318 xcodebuild[12120:43039] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
-2026-12-15 16:53:07.420 xcodebuild[12120:43039] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
-2026-12-15 16:53:07.428 xcodebuild[12120:43039] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
-2026-12-15 16:53:08.853 xcodebuild[12120:43039] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
-2026-12-15 16:53:08.853 xcodebuild[12120:43039] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
-2026-12-15 16:53:08.853 xcodebuild[12120:43039] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
-2026-12-15 16:53:08.853 xcodebuild[12120:43039] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
-2026-12-15 16:53:08.854 xcodebuild[12120:43039] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
-2026-12-15 16:53:08.854 xcodebuild[12120:43039] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
-2026-12-15 16:53:50.579 xcodebuild[12120:43039] [MT] IDETestOperationsObserverDebug: 150.573 elapsed -- Testing started completed.
-2026-12-15 16:53:50.579 xcodebuild[12120:43039] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
-2026-12-15 16:53:50.579 xcodebuild[12120:43039] [MT] IDETestOperationsObserverDebug: 150.573 sec, +150.573 sec -- end
+Test Suite 'Selected tests' started at 2026-12-15 17:34:47.223.
+Test Suite 'eLibraryUITests.xctest' started at 2026-12-15 17:34:47.231.
+Test Suite 'ReaderUITests' started at 2026-12-15 17:34:47.232.
+Test Case '-[eLibraryUITests.ReaderUITests testConvert]' started.
+    t =     0.03s Start Test at 2026-12-15 17:34:47.256
+    t =     0.16s Set Up
+    t =     0.17s     Open com.jakebway.elibrary
+    t =     0.18s         Launch com.jakebway.elibrary
+2026-12-15 17:34:48.728 xcodebuild[20060:62332] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-15 17:34:48.729 xcodebuild[20060:62332] [MT] IDELaunchParametersSnapshot: no debugger version
+2026-12-15 17:34:48.968 xcodebuild[20060:62332] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 17:34:48.968 xcodebuild[20060:62332] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+objc[21225]: Class UIAccessibilityLoaderWebShared is implemented in both /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.jTgwo0/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x1089fc310) and /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.jTgwo0/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x108aac398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =     7.14s             Setting up automation session
+    t =    15.90s             Wait for com.jakebway.elibrary to idle
+    t =    18.73s Terminate com.jakebway.elibrary:21938
+2026-12-15 17:35:05.996 xcodebuild[20060:62332] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 17:35:06.008 xcodebuild[20060:62332] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 17:35:06.009 xcodebuild[20060:62332] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 17:35:06.009 xcodebuild[20060:62332] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 17:35:06.012 xcodebuild[20060:62332] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 17:35:06.012 xcodebuild[20060:62332] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+    t =    19.79s Open com.jakebway.elibrary
+    t =    19.80s     Launch com.jakebway.elibrary
+2026-12-15 17:35:07.039 xcodebuild[20060:62332] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-15 17:35:07.040 xcodebuild[20060:62332] [MT] IDELaunchParametersSnapshot: no debugger version
+2026-12-15 17:35:07.117 xcodebuild[20060:62332] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 17:35:07.118 xcodebuild[20060:62332] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+    t =    21.69s         Setting up automation session
+    t =    28.88s         Wait for com.jakebway.elibrary to idle
+    t =    31.19s Waiting 180.0s for StaticText (First Match) to exist
+    t =    32.24s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    32.24s         Checking existence of `StaticText (First Match)`
+    t =    32.77s         Capturing element debug description
+    t =    33.20s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    33.20s         Checking existence of `StaticText (First Match)`
+    t =    35.54s         Capturing element debug description
+    t =    36.21s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    36.21s         Checking existence of `StaticText (First Match)`
+    t =    36.70s Ignoring failure to get hierarchy for remote element in process 22736 (Error getting main window kAXErrorServerNotFound)
+    t =    36.71s         Capturing element debug description
+    t =    37.21s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    37.21s         Checking existence of `StaticText (First Match)`
+    t =    37.86s Ignoring failure to get hierarchy for remote element in process 22736 (Error getting main window kAXErrorServerNotFound)
+    t =    37.86s         Capturing element debug description
+    t =    38.26s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    38.26s         Checking existence of `StaticText (First Match)`
+    t =    38.55s Ignoring failure to get hierarchy for remote element in process 22736 (Error getting main window kAXErrorServerNotFound)
+    t =    38.56s         Capturing element debug description
+    t =    39.20s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    39.20s         Checking existence of `StaticText (First Match)`
+    t =    39.55s Ignoring failure to get hierarchy for remote element in process 22736 (Error getting main window kAXErrorServerNotFound)
+    t =    39.55s         Capturing element debug description
+    t =    40.28s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    40.28s         Checking existence of `StaticText (First Match)`
+    t =    40.44s Ignoring failure to get hierarchy for remote element in process 22736 (Error getting main window kAXErrorServerNotFound)
+    t =    40.45s         Capturing element debug description
+    t =    41.27s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    41.27s         Checking existence of `StaticText (First Match)`
+    t =    41.41s Ignoring failure to get hierarchy for remote element in process 22736 (Error getting main window kAXErrorServerNotFound)
+    t =    41.41s         Capturing element debug description
+    t =    42.26s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    42.26s         Checking existence of `StaticText (First Match)`
+    t =    43.54s         Capturing element debug description
+    t =    44.28s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    44.28s         Checking existence of `StaticText (First Match)`
+    t =    45.75s         Capturing element debug description
+    t =    46.27s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    46.27s         Checking existence of `StaticText (First Match)`
+    t =    46.96s         Capturing element debug description
+    t =    47.27s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    47.27s         Checking existence of `StaticText (First Match)`
+    t =    48.38s         Capturing element debug description
+    t =    49.23s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    49.23s         Checking existence of `StaticText (First Match)`
+    t =    49.92s         Capturing element debug description
+    t =    50.23s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    50.23s         Checking existence of `StaticText (First Match)`
+    t =    50.54s         Capturing element debug description
+    t =    51.27s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    51.27s         Checking existence of `StaticText (First Match)`
+    t =    51.70s         Capturing element debug description
+    t =    52.20s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    52.21s         Checking existence of `StaticText (First Match)`
+    t =    52.47s Ignoring failure to get hierarchy for remote element in process 23306 (Error getting main window kAXErrorServerNotFound)
+    t =    52.48s         Capturing element debug description
+    t =    53.20s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    53.21s         Checking existence of `StaticText (First Match)`
+    t =    53.39s Ignoring failure to get hierarchy for remote element in process 23306 (Error getting main window kAXErrorServerNotFound)
+    t =    53.40s         Capturing element debug description
+    t =    54.22s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    54.22s         Checking existence of `StaticText (First Match)`
+    t =    54.45s Ignoring failure to get hierarchy for remote element in process 23306 (Error getting main window kAXErrorServerNotFound)
+    t =    54.46s         Capturing element debug description
+    t =    55.19s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    55.19s         Checking existence of `StaticText (First Match)`
+    t =    55.64s Ignoring failure to get hierarchy for remote element in process 23306 (Error getting main window kAXErrorServerNotFound)
+    t =    55.64s         Capturing element debug description
+    t =    56.25s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    56.25s         Checking existence of `StaticText (First Match)`
+    t =    56.57s Ignoring failure to get hierarchy for remote element in process 23306 (Error getting main window kAXErrorServerNotFound)
+    t =    56.57s         Capturing element debug description
+    t =    57.20s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    57.20s         Checking existence of `StaticText (First Match)`
+    t =    57.85s         Capturing element debug description
+    t =    58.28s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    58.29s         Checking existence of `StaticText (First Match)`
+    t =    58.84s         Capturing element debug description
+    t =    59.22s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    59.22s         Checking existence of `StaticText (First Match)`
+    t =    59.83s         Capturing element debug description
+    t =    60.26s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    60.26s         Checking existence of `StaticText (First Match)`
+    t =    60.75s         Capturing element debug description
+    t =    61.22s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    61.22s         Checking existence of `StaticText (First Match)`
+    t =    61.42s         Capturing element debug description
+    t =    62.25s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    62.26s         Checking existence of `StaticText (First Match)`
+    t =    62.43s Ignoring failure to get hierarchy for remote element in process 23784 (Error getting main window kAXErrorServerNotFound)
+    t =    62.44s         Capturing element debug description
+    t =    63.25s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    63.26s         Checking existence of `StaticText (First Match)`
+    t =    63.44s Ignoring failure to get hierarchy for remote element in process 23784 (Error getting main window kAXErrorServerNotFound)
+    t =    63.45s         Capturing element debug description
+    t =    64.28s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    64.28s         Checking existence of `StaticText (First Match)`
+    t =    64.42s Ignoring failure to get hierarchy for remote element in process 23784 (Error getting main window kAXErrorServerNotFound)
+    t =    64.43s         Capturing element debug description
+    t =    65.20s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    65.20s         Checking existence of `StaticText (First Match)`
+    t =    65.46s Ignoring failure to get hierarchy for remote element in process 23784 (Error getting main window kAXErrorServerNotFound)
+    t =    65.47s         Capturing element debug description
+    t =    66.21s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    66.21s         Checking existence of `StaticText (First Match)`
+    t =    66.46s Ignoring failure to get hierarchy for remote element in process 23784 (Error getting main window kAXErrorServerNotFound)
+    t =    66.46s         Capturing element debug description
+    t =    67.23s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    67.23s         Checking existence of `StaticText (First Match)`
+    t =    67.65s         Capturing element debug description
+    t =    68.19s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    68.19s         Checking existence of `StaticText (First Match)`
+    t =    68.40s         Capturing element debug description
+    t =    69.19s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    69.19s         Checking existence of `StaticText (First Match)`
+    t =    69.61s         Capturing element debug description
+    t =    70.20s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    70.21s         Checking existence of `StaticText (First Match)`
+    t =    70.35s         Capturing element debug description
+    t =    71.28s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    71.28s         Checking existence of `StaticText (First Match)`
+    t =    71.48s         Capturing element debug description
+    t =    72.22s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    72.22s         Checking existence of `StaticText (First Match)`
+    t =    72.42s         Capturing element debug description
+    t =    73.22s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    73.22s         Checking existence of `StaticText (First Match)`
+    t =    73.55s         Capturing element debug description
+    t =    74.25s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    74.25s         Checking existence of `StaticText (First Match)`
+    t =    74.41s         Capturing element debug description
+    t =    75.19s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    75.19s         Checking existence of `StaticText (First Match)`
+    t =    75.74s         Capturing element debug description
+    t =    76.26s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    76.26s         Checking existence of `StaticText (First Match)`
+    t =    76.51s Ignoring failure to get hierarchy for remote element in process 24174 (Error getting main window kAXErrorServerNotFound)
+    t =    76.51s         Capturing element debug description
+    t =    77.22s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    77.22s         Checking existence of `StaticText (First Match)`
+    t =    77.41s Ignoring failure to get hierarchy for remote element in process 24174 (Error getting main window kAXErrorServerNotFound)
+    t =    77.41s         Capturing element debug description
+    t =    78.25s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    78.26s         Checking existence of `StaticText (First Match)`
+    t =    78.48s Ignoring failure to get hierarchy for remote element in process 24174 (Error getting main window kAXErrorServerNotFound)
+    t =    78.49s         Capturing element debug description
+    t =    79.21s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    79.21s         Checking existence of `StaticText (First Match)`
+    t =    79.49s Ignoring failure to get hierarchy for remote element in process 24174 (Error getting main window kAXErrorServerNotFound)
+    t =    79.50s         Capturing element debug description
+    t =    80.21s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    80.21s         Checking existence of `StaticText (First Match)`
+    t =    81.86s         Capturing element debug description
+    t =    82.26s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    82.26s         Checking existence of `StaticText (First Match)`
+    t =    82.57s         Capturing element debug description
+    t =    83.20s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    83.20s         Checking existence of `StaticText (First Match)`
+    t =    83.62s Added attachment named 'v1-convert'
+    t =    83.72s Tear Down
+Test Case '-[eLibraryUITests.ReaderUITests testConvert]' passed (84.070 seconds).
+Test Suite 'ReaderUITests' passed at 2026-12-15 17:36:11.326.
+	 Executed 1 test, with 0 failures (0 unexpected) in 84.070 (84.094) seconds
+Test Suite 'eLibraryUITests.xctest' passed at 2026-12-15 17:36:11.332.
+	 Executed 1 test, with 0 failures (0 unexpected) in 84.070 (84.102) seconds
+Test Suite 'Selected tests' passed at 2026-12-15 17:36:11.333.
+	 Executed 1 test, with 0 failures (0 unexpected) in 84.070 (84.110) seconds
+2026-12-15 17:36:11.496 xcodebuild[20060:62332] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 17:36:11.497 xcodebuild[20060:62332] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 17:36:11.538 xcodebuild[20060:62332] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 17:36:11.538 xcodebuild[20060:62332] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 17:36:11.541 xcodebuild[20060:62332] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 17:36:11.542 xcodebuild[20060:62332] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 17:36:12.245 xcodebuild[20060:62332] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 17:36:12.246 xcodebuild[20060:62332] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 17:36:12.246 xcodebuild[20060:62332] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 17:36:12.246 xcodebuild[20060:62332] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 17:36:12.247 xcodebuild[20060:62332] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 17:36:12.247 xcodebuild[20060:62332] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 17:36:12.537 xcodebuild[20060:62332] [MT] IDETestOperationsObserverDebug: 115.906 elapsed -- Testing started completed.
+2026-12-15 17:36:12.537 xcodebuild[20060:62332] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-15 17:36:12.537 xcodebuild[20060:62332] [MT] IDETestOperationsObserverDebug: 115.906 sec, +115.906 sec -- end
 
 Test session results, code coverage, and logs:
-	/Users/runner/work/elibrary/elibrary/ui.xcresult
+	/Users/runner/work/eLibrary/eLibrary/ui.xcresult
 
 ** TEST EXECUTE SUCCEEDED **
 
