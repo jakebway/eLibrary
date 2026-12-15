@@ -1,143 +1,293 @@
-Command line invocation:
-    /Applications/Xcode_27.1.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project eLibrary.xcodeproj -scheme eLibrary -destination id=6258D2C3-165A-44AB-BB24-00C7C434F5C8 -derivedDataPath build-ui "-only-testing:eLibraryUITests/ReaderUITests/testLinks" -resultBundlePath ui.xcresult
-
-Resolve Package Graph
-
-
-Resolved source packages:
-  ReadiumFuzi: https://github.com/readium/Fuzi.git @ 4.0.1
-  CryptoSwift: https://github.com/krzyzanowskim/CryptoSwift.git @ 1.10.0
-  SwiftSoup: https://github.com/scinfu/SwiftSoup.git @ 2.15.0
-  GCDWebServer: https://github.com/readium/GCDWebServer.git @ 4.0.1
-  DifferenceKit: https://github.com/ra1028/DifferenceKit.git @ 1.3.0
-  Readium: https://github.com/readium/swift-toolkit @ 3.11.1
-  ReadiumZIPFoundation: https://github.com/readium/ZIPFoundation.git @ 3.0.2
-  SQLite.swift: https://github.com/stephencelis/SQLite.swift.git @ 0.17.0
-  Zip: https://github.com/marmelroy/Zip.git @ 2.1.2
-
-Writing result bundle at path:
-	/Users/runner/work/elibrary/elibrary/ui.xcresult
-
-2026-12-15 07:12:30.553 xcodebuild[12115:40132] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
-2026-12-15 07:12:30.553 xcodebuild[12115:40132] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
-2026-12-15 07:13:24.249449+0000 eLibraryUITests-Runner[14177:48446] [Default] Running tests...
-    t =      nans Interface orientation changed to Portrait
-Test Suite 'Selected tests' started at 2026-12-15 07:13:40.244.
-Test Suite 'eLibraryUITests.xctest' started at 2026-12-15 07:13:40.250.
-Test Suite 'ReaderUITests' started at 2026-12-15 07:13:40.250.
-Test Case '-[eLibraryUITests.ReaderUITests testLinks]' started.
-    t =     0.14s Start Test at 2026-12-15 07:13:40.394
-2026-12-15 07:13:42.066 xcodebuild[12115:40132] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
-2026-12-15 07:13:42.067 xcodebuild[12115:40132] [MT] IDELaunchParametersSnapshot: no debugger version
-    t =     0.41s Set Up
-    t =     0.41s     Open com.jakebway.elibrary
-    t =     0.42s         Launch com.jakebway.elibrary
-2026-12-15 07:13:42.405 xcodebuild[12115:40132] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
-2026-12-15 07:13:42.406 xcodebuild[12115:40132] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
-objc[14177]: Class UIAccessibilityLoaderWebShared is implemented in both /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.Lptwpj/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x10a298310) and /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.91016.19.Lptwpj/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x10a308398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
-    t =    12.48s             Setting up automation session
-    t =    15.06s             Wait for com.jakebway.elibrary to idle
-    t =    21.45s Added attachment named '01-library'
-    t =    21.67s Waiting 10.0s for StaticText (First Match) to exist
-    t =    22.70s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
-    t =    22.70s         Checking existence of `StaticText (First Match)`
-    t =    23.19s Tap StaticText (First Match)
-    t =    23.19s     Wait for com.jakebway.elibrary to idle
-    t =    23.20s     Find the StaticText (First Match)
-    t =    23.54s     Check for interrupting elements affecting "UITest Book" StaticText
-    t =    23.84s         Wait for com.apple.springboard to idle
-    t =    24.23s     Synthesize event
-    t =    24.77s     Wait for com.jakebway.elibrary to idle
-    t =    32.87s Tap Window (First Match)[0.50, 0.50]
-    t =    32.87s     Wait for com.jakebway.elibrary to idle
-    t =    32.88s     Find the Window (First Match)
-    t =    32.99s     Check for interrupting elements affecting Window
-    t =    33.27s Ignoring failure to get hierarchy for remote element in process 15890 (Error getting main window kAXErrorServerNotFound)
-    t =    33.27s         Wait for com.apple.springboard to idle
-    t =    33.38s     Synthesize event
-    t =    33.38s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    33.63s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    33.76s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    34.27s     Wait for com.jakebway.elibrary to idle
-    t =    35.65s Added attachment named '20-footnote-page'
-    t =    35.66s Tap Window (First Match)[0.77, 0.84]
-    t =    35.66s     Wait for com.jakebway.elibrary to idle
-    t =    35.69s     Find the Window (First Match)
-    t =    36.01s     Check for interrupting elements affecting Window
-    t =    36.68s         Wait for com.apple.springboard to idle
-    t =    36.76s     Synthesize event
-    t =    36.77s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    36.82s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    36.91s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    37.26s     Wait for com.jakebway.elibrary to idle
-    t =    40.46s Added attachment named '21-after-footnote-tap'
-    t =    40.59s Tap Window (First Match)[0.50, 0.50]
-    t =    40.59s     Wait for com.jakebway.elibrary to idle
-    t =    40.60s     Find the Window (First Match)
-    t =    40.68s     Check for interrupting elements affecting Window
-    t =    40.75s Ignoring failure to get hierarchy for remote element in process 15934 (Error getting main window kAXErrorServerNotFound)
-    t =    40.77s         Wait for com.apple.springboard to idle
-    t =    40.83s     Synthesize event
-    t =    40.84s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    40.95s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    41.08s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
-    t =    41.43s     Wait for com.jakebway.elibrary to idle
-    t =    42.71s Added attachment named '22-back-pill'
-    t =    42.72s Waiting 3.0s for Button (First Match) to exist
-    t =    43.77s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
-    t =    43.77s         Checking existence of `Button (First Match)`
-    t =    43.89s Tap Button (First Match)
-    t =    43.89s     Wait for com.jakebway.elibrary to idle
-    t =    43.89s     Find the Button (First Match)
-    t =    44.52s     Check for interrupting elements affecting "Back to page 1" Button
-    t =    49.19s         Wait for com.apple.springboard to idle
-    t =    49.36s     Synthesize event
-    t =    49.46s         Scroll element to visible
-    t =    49.96s         Find the "Back to page 1" Button
-    t =    54.26s             Find the "Back to page 1" Button (retry 1)
-    t =    57.51s             Find the "Back to page 1" Button (retry 2)
-    t =    58.68s             Collecting debug information to assist test failure triage
-    t =    58.68s                 Requesting snapshot of accessibility hierarchy for app with pid 15153
-    t =    59.09s             Requesting snapshot of accessibility hierarchy for app with pid 15153
-    t =    59.37s             Requesting snapshot of accessibility hierarchy for app with pid 15153
-/Users/runner/work/elibrary/elibrary/Tests/UI/ReaderUITests.swift:119: error: -[eLibraryUITests.ReaderUITests testLinks] : Failed to get matching snapshot: No matches found for first query match sequence: `Descendants matching type Button` -> `Elements matching predicate 'label CONTAINS[c] "Back to page"'`, given input App element pid: 15153
-Possibly caused by runtime issues:
-Automation type mismatch: computed Button from legacy attributes vs PopUpButton from modern attribute. Input attributes and values: {
-    "XC_kAXXCAttributeAutomationType" = 14;
-    "XC_kAXXCAttributeElementBaseType" = NSObject;
-    "XC_kAXXCAttributeElementType" = "SwiftUI.AccessibilityNode";
-    "XC_kAXXCAttributeTraits" = 1108101562369;
-}
-Automation type mismatch: computed Button from legacy attributes vs ProgressIndicator from modern attribute. Input attributes and values: {
-    "XC_kAXXCAttributeAutomationType" = 35;
-    "XC_kAXXCAttributeElementBaseType" = NSObject;
-    "XC_kAXXCAttributeElementType" = "SwiftUI.AccessibilityNode";
-    "XC_kAXXCAttributeTraits" = 8589935105;
-}
-See test report attachments for more detail.
-    t =    85.22s Tear Down
-Test Case '-[eLibraryUITests.ReaderUITests testLinks]' failed (87.810 seconds).
-Test Suite 'ReaderUITests' failed at 2026-12-15 07:15:08.204.
-	 Executed 1 test, with 1 failure (0 unexpected) in 87.810 (87.954) seconds
-Test Suite 'eLibraryUITests.xctest' failed at 2026-12-15 07:15:08.205.
-	 Executed 1 test, with 1 failure (0 unexpected) in 87.810 (87.955) seconds
-Test Suite 'Selected tests' failed at 2026-12-15 07:15:08.206.
-	 Executed 1 test, with 1 failure (0 unexpected) in 87.810 (87.961) seconds
-2026-12-15 07:15:09.541 xcodebuild[12115:40132] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
-2026-12-15 07:15:09.581 xcodebuild[12115:40132] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
-2026-12-15 07:15:09.593 xcodebuild[12115:40132] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
-2026-12-15 07:15:09.593 xcodebuild[12115:40132] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
-2026-12-15 07:15:09.703 xcodebuild[12115:40132] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
-2026-12-15 07:15:09.703 xcodebuild[12115:40132] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
-2026-12-15 07:15:10.008 xcodebuild[12115:40132] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
-2026-12-15 07:15:10.009 xcodebuild[12115:40132] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
-2026-12-15 07:15:10.013 xcodebuild[12115:40132] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
-2026-12-15 07:15:10.014 xcodebuild[12115:40132] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
-2026-12-15 07:15:10.018 xcodebuild[12115:40132] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
-2026-12-15 07:15:10.018 xcodebuild[12115:40132] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
-2026-12-15 07:15:52.756 xcodebuild[12115:40132] [MT] IDETestOperationsObserverDebug: 208.198 elapsed -- Testing started completed.
-2026-12-15 07:15:52.756 xcodebuild[12115:40132] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
-2026-12-15 07:15:52.756 xcodebuild[12115:40132] [MT] IDETestOperationsObserverDebug: 208.198 sec, +208.198 sec -- end
+)
+Object:   <DVTiPhoneSimulator: 0x74a819b400>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.036 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch Series 12 (46mm) (EC430E7F-98D4-4E9E-83E9-967EBD463A35) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-46mm: SimDeviceType : Apple Watch Series 12 (46mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-46mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819b200>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.036 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch Series 12 (46mm) (EC430E7F-98D4-4E9E-83E9-967EBD463A35) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-46mm: SimDeviceType : Apple Watch Series 12 (46mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-46mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819b200>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.040 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch Ultra 4 (49mm) (E67E53BC-9A06-4643-BD70-6A1ECAE16789) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Ultra-4-49mm: SimDeviceType : Apple Watch Ultra 4 (49mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Ultra-4-49mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819b600>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.040 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch Ultra 4 (49mm) (E67E53BC-9A06-4643-BD70-6A1ECAE16789) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Ultra-4-49mm: SimDeviceType : Apple Watch Ultra 4 (49mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Ultra-4-49mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819b600>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.238 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch Ultra 4 (49mm) (E67E53BC-9A06-4643-BD70-6A1ECAE16789) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Ultra-4-49mm: SimDeviceType : Apple Watch Ultra 4 (49mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Ultra-4-49mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819b600>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.238 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch SE 3 (40mm) (29AF471F-64DF-4513-81E4-00ACC8570EF2) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-SE-3-40mm: SimDeviceType : Apple Watch SE 3 (40mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-SE-3-40mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819ba00>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.239 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch Series 12 (42mm) (9D4D8D16-33D1-45E3-865D-C38C4FA63B8D) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-42mm: SimDeviceType : Apple Watch Series 12 (42mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-42mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819b400>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.239 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch SE 3 (44mm) (A0B9FB34-5993-450B-B226-8AD37DD5D584) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-SE-3-44mm: SimDeviceType : Apple Watch SE 3 (44mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-SE-3-44mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819b800>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.239 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch Series 12 (46mm) (EC430E7F-98D4-4E9E-83E9-967EBD463A35) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-46mm: SimDeviceType : Apple Watch Series 12 (46mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-46mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819b200>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.240 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch SE 3 (40mm) (29AF471F-64DF-4513-81E4-00ACC8570EF2) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-SE-3-40mm: SimDeviceType : Apple Watch SE 3 (40mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-SE-3-40mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819ba00>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.240 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch SE 3 (40mm) (29AF471F-64DF-4513-81E4-00ACC8570EF2) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-SE-3-40mm: SimDeviceType : Apple Watch SE 3 (40mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-SE-3-40mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819ba00>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.240 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch SE 3 (44mm) (A0B9FB34-5993-450B-B226-8AD37DD5D584) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-SE-3-44mm: SimDeviceType : Apple Watch SE 3 (44mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-SE-3-44mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819b800>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.241 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch SE 3 (44mm) (A0B9FB34-5993-450B-B226-8AD37DD5D584) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-SE-3-44mm: SimDeviceType : Apple Watch SE 3 (44mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-SE-3-44mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819b800>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.241 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch Series 12 (42mm) (9D4D8D16-33D1-45E3-865D-C38C4FA63B8D) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-42mm: SimDeviceType : Apple Watch Series 12 (42mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-42mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819b400>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.241 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch Series 12 (42mm) (9D4D8D16-33D1-45E3-865D-C38C4FA63B8D) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-42mm: SimDeviceType : Apple Watch Series 12 (42mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-42mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819b400>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.241 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch Series 12 (46mm) (EC430E7F-98D4-4E9E-83E9-967EBD463A35) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-46mm: SimDeviceType : Apple Watch Series 12 (46mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-46mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819b200>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.241 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch Series 12 (46mm) (EC430E7F-98D4-4E9E-83E9-967EBD463A35) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-46mm: SimDeviceType : Apple Watch Series 12 (46mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-46mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819b200>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.241 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch Ultra 4 (49mm) (E67E53BC-9A06-4643-BD70-6A1ECAE16789) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Ultra-4-49mm: SimDeviceType : Apple Watch Ultra 4 (49mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Ultra-4-49mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819b600>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.241 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch Ultra 4 (49mm) (E67E53BC-9A06-4643-BD70-6A1ECAE16789) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Ultra-4-49mm: SimDeviceType : Apple Watch Ultra 4 (49mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Ultra-4-49mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819b600>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.253 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch SE 3 (40mm) (29AF471F-64DF-4513-81E4-00ACC8570EF2) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-SE-3-40mm: SimDeviceType : Apple Watch SE 3 (40mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-SE-3-40mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819ba00>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.253 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch SE 3 (40mm) (29AF471F-64DF-4513-81E4-00ACC8570EF2) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-SE-3-40mm: SimDeviceType : Apple Watch SE 3 (40mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-SE-3-40mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819ba00>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.253 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch SE 3 (44mm) (A0B9FB34-5993-450B-B226-8AD37DD5D584) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-SE-3-44mm: SimDeviceType : Apple Watch SE 3 (44mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-SE-3-44mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819b800>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.253 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch SE 3 (44mm) (A0B9FB34-5993-450B-B226-8AD37DD5D584) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-SE-3-44mm: SimDeviceType : Apple Watch SE 3 (44mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-SE-3-44mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819b800>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.253 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch Series 12 (42mm) (9D4D8D16-33D1-45E3-865D-C38C4FA63B8D) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-42mm: SimDeviceType : Apple Watch Series 12 (42mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-42mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819b400>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.253 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch Series 12 (42mm) (9D4D8D16-33D1-45E3-865D-C38C4FA63B8D) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-42mm: SimDeviceType : Apple Watch Series 12 (42mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-42mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819b400>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.253 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch Series 12 (46mm) (EC430E7F-98D4-4E9E-83E9-967EBD463A35) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-46mm: SimDeviceType : Apple Watch Series 12 (46mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-46mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819b200>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.253 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch Series 12 (46mm) (EC430E7F-98D4-4E9E-83E9-967EBD463A35) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-46mm: SimDeviceType : Apple Watch Series 12 (46mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-46mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819b200>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.253 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch Ultra 4 (49mm) (E67E53BC-9A06-4643-BD70-6A1ECAE16789) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Ultra-4-49mm: SimDeviceType : Apple Watch Ultra 4 (49mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Ultra-4-49mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819b600>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+2026-12-15 07:32:06.254 xcodebuild[8620:33398] [MT] DVTAssertions: Warning in DVTiOSFrameworks/IDEiOSSupportCore/DVTiPhoneSimulator.m:661
+Details:  SimDevice native architecture is nil. Device: SimDevice : Apple Watch Ultra 4 (49mm) (E67E53BC-9A06-4643-BD70-6A1ECAE16789) : state={ Shutdown } deviceType={ com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Ultra-4-49mm: SimDeviceType : Apple Watch Ultra 4 (49mm) (com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Ultra-4-49mm) } runtime={ com.apple.CoreSimulator.SimRuntime.watchOS-27-0: (null) }, supportedArches: (
+)
+Object:   <DVTiPhoneSimulator: 0x74a819b600>
+Method:   -nativeArchitecture
+Thread:   <_NSMainThread: 0x104decd40>{number = 1, name = main}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+    t =    22.73s Added attachment named '01-library'
+    t =    22.78s Waiting 10.0s for StaticText (First Match) to exist
+    t =    23.88s     Checking `Expect predicate `existsNoRetry == 1` for object StaticText (First Match)`
+    t =    23.88s         Checking existence of `StaticText (First Match)`
+    t =    24.10s Tap StaticText (First Match)
+    t =    24.10s     Wait for com.jakebway.elibrary to idle
+    t =    24.10s     Find the StaticText (First Match)
+    t =    24.31s     Check for interrupting elements affecting "UITest Book" StaticText
+    t =    24.55s         Wait for com.apple.springboard to idle
+    t =    24.82s     Synthesize event
+    t =    25.32s     Wait for com.jakebway.elibrary to idle
+    t =    34.54s Tap Window (First Match)[0.50, 0.50]
+    t =    34.54s     Wait for com.jakebway.elibrary to idle
+    t =    34.54s     Find the Window (First Match)
+    t =    34.57s     Check for interrupting elements affecting Window
+    t =    34.80s         Wait for com.apple.springboard to idle
+    t =    34.90s     Synthesize event
+    t =    34.90s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    34.94s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    34.97s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    35.27s     Wait for com.jakebway.elibrary to idle
+    t =    36.43s Added attachment named '20-footnote-page'
+    t =    36.43s Tap Window (First Match)[0.77, 0.84]
+    t =    36.43s     Wait for com.jakebway.elibrary to idle
+    t =    36.44s     Find the Window (First Match)
+    t =    36.46s     Check for interrupting elements affecting Window
+    t =    36.52s         Wait for com.apple.springboard to idle
+    t =    36.57s     Synthesize event
+    t =    36.58s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    36.60s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    36.64s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    36.94s     Wait for com.jakebway.elibrary to idle
+    t =    47.10s Added attachment named '21-after-footnote-tap'
+    t =    47.19s Tap Window (First Match)[0.50, 0.50]
+    t =    47.19s     Wait for com.jakebway.elibrary to idle
+    t =    47.19s     Find the Window (First Match)
+    t =    47.21s     Check for interrupting elements affecting Window
+    t =    47.33s         Wait for com.apple.springboard to idle
+    t =    47.39s     Synthesize event
+    t =    47.39s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    47.41s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    47.43s         Find the Window at {{0.0, 0.0}, {466.0, 678.0}}
+    t =    47.75s     Wait for com.jakebway.elibrary to idle
+    t =    48.95s Added attachment named '22-back-pill'
+    t =    48.96s Waiting 3.0s for Button (First Match) to exist
+    t =    50.02s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    50.02s         Checking existence of `Button (First Match)`
+    t =    50.29s         Capturing element debug description
+    t =    51.01s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    51.01s         Checking existence of `Button (First Match)`
+    t =    51.22s         Capturing element debug description
+    t =    51.96s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    51.96s         Checking existence of `Button (First Match)`
+    t =    52.17s         Capturing element debug description
+    t =    52.17s     Checking existence of `Button (First Match)`
+    t =    52.39s Collecting debug information to assist test failure triage
+    t =    52.39s     Requesting snapshot of accessibility hierarchy for app with pid 10770
+/Users/runner/work/elibrary/elibrary/Tests/UI/ReaderUITests.swift:119: error: -[eLibraryUITests.ReaderUITests testLinks] : failed - no Back to page pill
+    t =    53.29s Added attachment named '23-after-back'
+    t =    53.29s Tear Down
+Test Case '-[eLibraryUITests.ReaderUITests testLinks]' failed (53.512 seconds).
+Test Suite 'ReaderUITests' failed at 2026-12-15 07:32:37.260.
+	 Executed 1 test, with 1 failure (0 unexpected) in 53.512 (53.635) seconds
+Test Suite 'eLibraryUITests.xctest' failed at 2026-12-15 07:32:37.261.
+	 Executed 1 test, with 1 failure (0 unexpected) in 53.512 (53.636) seconds
+Test Suite 'Selected tests' failed at 2026-12-15 07:32:37.261.
+	 Executed 1 test, with 1 failure (0 unexpected) in 53.512 (53.637) seconds
+2026-12-15 07:32:37.436 xcodebuild[8620:33398] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 07:32:37.436 xcodebuild[8620:33398] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 07:32:37.436 xcodebuild[8620:33398] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 07:32:37.437 xcodebuild[8620:33398] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 07:32:37.452 xcodebuild[8620:33398] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 07:32:37.452 xcodebuild[8620:33398] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 07:32:37.545 xcodebuild[8620:33398] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 07:32:37.545 xcodebuild[8620:33398] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 07:32:37.545 xcodebuild[8620:33398] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 07:32:37.545 xcodebuild[8620:33398] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 07:32:37.546 xcodebuild[8620:33398] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-15 07:32:37.546 xcodebuild[8620:33398] [MT] IDESchemeActionDeviceRecord: versionAndBuild = 27.2 (24B91016s), error = invalidDigitCount(91016).
+2026-12-15 07:33:17.765 xcodebuild[8620:33398] [MT] IDETestOperationsObserverDebug: 134.359 elapsed -- Testing started completed.
+2026-12-15 07:33:17.765 xcodebuild[8620:33398] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-15 07:33:17.765 xcodebuild[8620:33398] [MT] IDETestOperationsObserverDebug: 134.359 sec, +134.359 sec -- end
 
 Test session results, code coverage, and logs:
 	/Users/runner/work/elibrary/elibrary/ui.xcresult
