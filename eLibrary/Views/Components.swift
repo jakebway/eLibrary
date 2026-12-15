@@ -26,7 +26,7 @@ struct GeneratedCover: View {
     }
 }
 
-private struct CoverFrame: ViewModifier {
+struct CoverFrame: ViewModifier {
     func body(content: Content) -> some View {
         content
             .aspectRatio(2.0 / 3.0, contentMode: .fit)

@@ -13,6 +13,8 @@ protocol ReaderSurfaceDelegate: AnyObject {
     func surface(_ s: ReaderSurfaceViewController, didSettleOn locator: Locator)
     /// A tap that wasn't a link or a page turn: show or hide the menus.
     func surfaceDidTapCenter(_ s: ReaderSurfaceViewController)
+    /// The fingers are still down: the text size would become `scale` times the current one.
+    func surface(_ s: ReaderSurfaceViewController, isPinchingBy scale: CGFloat)
     /// Pinch finished: the text size should be multiplied by `scale`.
     func surface(_ s: ReaderSurfaceViewController, didPinchBy scale: CGFloat)
     /// Swiping up or down along the left edge changes brightness. `level` is 0...1.
@@ -52,8 +54,19 @@ class ReaderSurfaceViewController: UIViewController, UIGestureRecognizerDelegate
     }
 
     @objc private func pinched(_ g: UIPinchGestureRecognizer) {
-        guard g.state == .ended else { return }
-        delegate?.surface(self, didPinchBy: g.scale)
+        switch g.state {
+        case .changed:
+            // Live feedback: the page swells under the fingers and the size readout follows them.
+            view.transform = CGAffineTransform(scaleX: min(1.6, max(0.65, g.scale)), y: min(1.6, max(0.65, g.scale)))
+            delegate?.surface(self, isPinchingBy: g.scale)
+        case .ended:
+            UIView.animate(withDuration: 0.18) { self.view.transform = .identity }
+            delegate?.surface(self, didPinchBy: g.scale)
+        case .cancelled, .failed:
+            UIView.animate(withDuration: 0.18) { self.view.transform = .identity }
+            delegate?.surface(self, isPinchingBy: 1)
+        default: break
+        }
     }
 
     /// The brightness swipe only ever looks at touches that start on the left edge, so it never delays anything else.

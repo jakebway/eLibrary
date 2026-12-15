@@ -31,13 +31,12 @@ struct LibraryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 PageHeader(title: "Library") {
-                    Menu {
-                        Button { addFromFiles() } label: { Label("Add from Files", systemImage: "folder") }
-                        Button { goDiscover() } label: { Label("Find books online", systemImage: "magnifyingglass") }
-                    } label: {
-                        Image(systemName: "plus").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
+                    Button { addFromFiles() } label: {
+                        Image(systemName: "doc.badge.plus").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
                             .frame(width: 38, height: 38).glass(Circle(), interactive: true)
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Add from Files")
                     if library.importing > 0 { ProgressView().tint(Theme.accent) }
                 }
 

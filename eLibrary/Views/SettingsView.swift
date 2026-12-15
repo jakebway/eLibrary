@@ -13,7 +13,6 @@ struct SettingsView: View {
     @EnvironmentObject var fonts: FontStore
     @EnvironmentObject var readest: Readest
     @State private var showReadestSignIn = false
-    @State private var showReadestLibrary = false
     @State private var showSignIn = false
     @State private var showFonts = false
     @State private var prefs = ReaderPrefs.load()
@@ -30,7 +29,6 @@ struct SettingsView: View {
 
                 accountCard
                 searchFiltersCard
-                readestCard
                 readingCard
                 fontsCard
                 libraryCard
@@ -42,7 +40,6 @@ struct SettingsView: View {
         .scrollIndicators(.hidden)
         .sheet(isPresented: $showSignIn) { SignInView().presentationDetents([.medium, .large]).presentationBackground(Theme.bg) }
         .sheet(isPresented: $showReadestSignIn) { ReadestSignInView().presentationDetents([.medium, .large]).presentationBackground(Theme.bg) }
-        .sheet(isPresented: $showReadestLibrary) { ReadestView().presentationDetents([.large]).presentationBackground(Theme.bg) }
         .sheet(isPresented: $showFonts) { FontsView().presentationDetents([.large]).presentationBackground(Theme.bg) }
         .task { await account.refreshQuota(); serverText = account.customServer }
         .confirmationDialog(storageTitle, isPresented: Binding(get: { pendingStorage != nil }, set: { if !$0 { pendingStorage = nil } }), titleVisibility: .visible) {
@@ -56,20 +53,35 @@ struct SettingsView: View {
 
     // MARK: Account
 
+    /// Every sign-in lives here.
     private var accountCard: some View {
-        card("Z-Library account") {
-            if account.signedIn {
-                row("Signed in as", account.email.isEmpty ? "Your Z-Library account" : account.email)
-                if let q = account.quota {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack { Text("Downloads today").foregroundStyle(.white); Spacer(); Text("\(q.today) of \(q.limit)").foregroundStyle(Theme.text2) }
-                        ProgressView(value: Double(q.today), total: Double(max(q.limit, 1))).tint(Theme.accent)
+        card("Accounts") {
+            VStack(alignment: .leading, spacing: 12) {
+                Label("Z-Library", systemImage: "books.vertical").font(.headline).foregroundStyle(.white)
+                if account.signedIn {
+                    row("Signed in as", account.email.isEmpty ? "Your Z-Library account" : account.email)
+                    if let q = account.quota {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack { Text("Downloads today").foregroundStyle(.white); Spacer(); Text("\(q.today) of \(q.limit)").foregroundStyle(Theme.text2) }
+                            ProgressView(value: Double(q.today), total: Double(max(q.limit, 1))).tint(Theme.accent)
+                        }
                     }
+                    textButton("Sign out", destructive: true) { account.signOut() }
+                } else {
+                    Text("Sign in to search and download books.").font(.subheadline).foregroundStyle(Theme.text2)
+                    Button("Sign in") { showSignIn = true }.buttonStyle(PrimaryButtonStyle())
                 }
-                textButton("Sign out", destructive: true) { account.signOut() }
-            } else {
-                Text("Sign in to search and download books.").font(.subheadline).foregroundStyle(Theme.text2)
-                Button("Sign in") { showSignIn = true }.buttonStyle(PrimaryButtonStyle())
+            }
+            Divider().overlay(Theme.line)
+            VStack(alignment: .leading, spacing: 12) {
+                Label("Readest", systemImage: "icloud").font(.headline).foregroundStyle(.white)
+                if readest.signedIn {
+                    row("Connected as", readest.email.isEmpty ? "Your Readest account" : readest.email)
+                    textButton("Disconnect", destructive: true) { readest.signOut() }
+                } else {
+                    Text("A second place to get books: the ones you've uploaded to your Readest cloud.").font(.subheadline).foregroundStyle(Theme.text2)
+                    Button("Connect Readest") { showReadestSignIn = true }.buttonStyle(PrimaryButtonStyle())
+                }
             }
         }
     }
@@ -100,20 +112,6 @@ struct SettingsView: View {
 
     private var filterSummary: String {
         account.filters == SearchFilters() ? "Default" : "Customised"
-    }
-
-    private var readestCard: some View {
-        card("Readest") {
-            if readest.signedIn {
-                row("Connected as", readest.email.isEmpty ? "Your Readest account" : readest.email)
-                Button { showReadestLibrary = true } label: { Label("Download from Readest Library", systemImage: "arrow.down") }
-                    .buttonStyle(PrimaryButtonStyle())
-                textButton("Disconnect", destructive: true) { readest.signOut() }
-            } else {
-                Text("A second place to get books: the ones you've uploaded to your Readest cloud.").font(.subheadline).foregroundStyle(Theme.text2)
-                Button("Connect Readest") { showReadestSignIn = true }.buttonStyle(PrimaryButtonStyle())
-            }
-        }
     }
 
     // MARK: Reading and fonts

@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// One place for the app's look: OLED black, soft greys and a warm amber accent.
+/// One place for the app's look: OLED black, soft greys and a warm orange accent (the colour of the book icon).
 enum Theme {
-    static let accent = Color(red: 0.96, green: 0.72, blue: 0.29)
+    static let accent = Color(red: 1.0, green: 0.42, blue: 0.17)
     static let bg = Color.black
     static let card = Color(white: 0.09)
     static let cardHi = Color(white: 0.14)

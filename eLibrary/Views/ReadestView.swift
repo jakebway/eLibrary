@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Your Readest cloud library as a second place to get books from.
+/// Your Readest cloud library as a second place to get books from. Laid out like Discover's search results.
 struct ReadestView: View {
     @EnvironmentObject var readest: Readest
     @EnvironmentObject var library: LibraryStore
@@ -8,38 +8,39 @@ struct ReadestView: View {
     @State private var query = ""
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text("Readest").font(.title2.weight(.bold)).foregroundStyle(.white)
-                Spacer()
-                Button("Done") { dismiss() }.fontWeight(.bold).foregroundStyle(Theme.accent)
-            }
-            .padding(.horizontal, 24).padding(.top, 22).padding(.bottom, 10)
-
-            if !readest.signedIn {
-                EmptyState(icon: "person.crop.circle.badge.exclamationmark", title: "Not connected",
-                           message: "Connect your Readest account in Settings to download the books in your cloud library.")
-            } else {
-                TextField("Search your Readest books", text: $query)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .padding(.horizontal, 16).frame(height: 46)
-                    .background(Theme.cardHi, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .padding(.horizontal, 20).padding(.bottom, 8)
-                if let e = readest.loadError { Text(e).font(.footnote).foregroundStyle(Theme.danger).padding(.horizontal, 24) }
-                if readest.busy && readest.books.isEmpty { ProgressView().tint(Theme.accent).padding(40) }
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(filtered) { b in row(b); Divider().overlay(Theme.line) }
-                        if !readest.busy && filtered.isEmpty && readest.loadError == nil {
-                            Text(readest.books.isEmpty ? "Nothing in your Readest cloud yet. Upload books from the Readest app first." : "No matches.")
-                                .font(.subheadline).foregroundStyle(Theme.text2).padding(30)
-                        }
-                    }
-                    .padding(.horizontal, 24)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 16) {
+                HStack {
+                    Text("Readest").font(.system(size: 34, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                    Spacer()
+                    Button("Done") { dismiss() }.fontWeight(.bold).foregroundStyle(Theme.accent)
                 }
-                .refreshable { await readest.loadLibrary() }
+                if !readest.signedIn {
+                    EmptyState(icon: "person.crop.circle.badge.exclamationmark", title: "Not connected",
+                               message: "Connect your Readest account in Settings to download the books in your cloud library.")
+                } else {
+                    HStack(spacing: 10) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(Theme.text2)
+                        TextField("Search your Readest books", text: $query)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    }
+                    .padding(.horizontal, 16).frame(height: 48)
+                    .background(Theme.card, in: Capsule())
+
+                    if let e = readest.loadError { Text(e).font(.footnote).foregroundStyle(Theme.danger) }
+                    if readest.busy && readest.books.isEmpty { ProgressView().tint(Theme.accent).frame(maxWidth: .infinity).padding(40) }
+                    ForEach(filtered) { b in row(b); Divider().overlay(Theme.line) }
+                    if !readest.busy && filtered.isEmpty && readest.loadError == nil {
+                        Text(readest.books.isEmpty ? "Nothing in your Readest cloud yet. Upload books from the Readest app first." : "No matches.")
+                            .font(.subheadline).foregroundStyle(Theme.text2).frame(maxWidth: .infinity).padding(30)
+                    }
+                }
             }
+            .padding(.horizontal, 20).padding(.top, 22).padding(.bottom, 30)
         }
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.immediately)
+        .refreshable { await readest.loadLibrary() }
         .background(Theme.bg)
         .task { await readest.loadLibrary() }
     }
@@ -51,25 +52,49 @@ struct ReadestView: View {
 
     private func row(_ b: ReadestBook) -> some View {
         let have = library.books.contains { $0.title == b.title }
-        return HStack(spacing: 12) {
+        return HStack(spacing: 14) {
+            ReadestCover(book: b).frame(width: 58)
             VStack(alignment: .leading, spacing: 3) {
-                Text(b.title).font(.body.weight(.semibold)).foregroundStyle(.white).lineLimit(2)
-                Text([b.author, b.format.uppercased(), b.inCloud ? nil : "not uploaded"].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.caption).foregroundStyle(Theme.text2).lineLimit(1)
-                if case .failed(let m)? = readest.states[b.id] { Text(m).font(.caption).foregroundStyle(Theme.danger) }
+                Text(b.title).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(2)
+                if !b.author.isEmpty { Text(b.author).font(.footnote).foregroundStyle(Theme.text2).lineLimit(1) }
+                Text([b.format.uppercased(), b.inCloud ? nil : "not uploaded"].compactMap { $0 }.joined(separator: " · "))
+                    .font(.caption).foregroundStyle(Theme.text3).lineLimit(1)
+                if case .failed(let m)? = readest.states[b.id] { Text(m).font(.caption).foregroundStyle(Theme.danger).lineLimit(2) }
             }
             Spacer(minLength: 8)
             switch readest.states[b.id] {
-            case .preparing?, .downloading?: ProgressView().tint(Theme.accent)
+            case .preparing?, .downloading?:
+                ProgressView().tint(Theme.accent).frame(height: 34).padding(.horizontal, 14)
             default:
                 Button { readest.download(b, into: library) } label: {
-                    Image(systemName: have ? "checkmark.circle.fill" : "arrow.down.circle.fill").font(.system(size: 28))
+                    Label(have ? "Added" : "Get", systemImage: have ? "checkmark" : "arrow.down")
+                        .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(have ? Theme.text3 : Theme.accent)
+                        .padding(.horizontal, 14).frame(height: 34)
+                        .background((have ? Theme.cardHi : Theme.accent.opacity(0.16)), in: Capsule())
                 }
                 .buttonStyle(.plain).disabled(have || !b.inCloud)
             }
         }
-        .padding(.vertical, 12)
+        .padding(.vertical, 4)
+    }
+}
+
+/// A Readest cloud cover, with the generated cover as placeholder.
+struct ReadestCover: View {
+    @EnvironmentObject var readest: Readest
+    let book: ReadestBook
+    @State private var image: UIImage?
+    var body: some View {
+        Group {
+            if let image { Image(uiImage: image).resizable().scaledToFill() }
+            else { GeneratedCover(title: book.title, author: book.author) }
+        }
+        .modifier(CoverFrame())
+        .task(id: book.hash) {
+            if let c = readest.cachedCover(book) { image = c; return }
+            image = await readest.loadCover(book)
+        }
     }
 }
 

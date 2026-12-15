@@ -2,6 +2,7 @@ import SwiftUI
 
 struct DiscoverView: View {
     @EnvironmentObject var account: Account
+    @EnvironmentObject var readest: Readest
     let openBook: (LocalBook) -> Void
 
     @ObservedObject private var store = DiscoverStore.shared
@@ -10,12 +11,14 @@ struct DiscoverView: View {
     @State private var detail: ZBook?
     @State private var showFilters = false
     @State private var showSignIn = false
+    @State private var showReadest = false
     @FocusState private var focused: Bool
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 20) {
                 PageHeader(title: "Discover") { EmptyView() }
+                if readest.signedIn { readestCard }
                 searchBar
                 if !account.signedIn { signInCard }
                 if let error { errorBanner(error) }
@@ -40,6 +43,9 @@ struct DiscoverView: View {
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Theme.bg)
+        }
+        .sheet(isPresented: $showReadest) {
+            ReadestView().presentationDetents([.large]).presentationBackground(Theme.bg)
         }
         .sheet(isPresented: $showFilters) {
             FiltersView().presentationDetents([.large]).presentationBackground(Theme.bg)
@@ -81,6 +87,22 @@ struct DiscoverView: View {
             .buttonStyle(.plain)
             .background(Theme.card, in: Circle())
         }
+    }
+
+    private var readestCard: some View {
+        Button { showReadest = true } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "arrow.down.circle.fill").font(.system(size: 28)).foregroundStyle(Theme.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Download from Readest Library").font(.headline).foregroundStyle(.white)
+                    Text("Books in your Readest cloud.").font(.footnote).foregroundStyle(Theme.text2)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").foregroundStyle(Theme.text3)
+            }
+            .padding(16)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }.buttonStyle(.plain)
     }
 
     private var signInCard: some View {

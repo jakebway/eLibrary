@@ -23,6 +23,9 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
     @Published var prefs = ReaderPrefs.load()
     @Published var isEPUB = false
     @Published var brightnessHUD: CGFloat?
+    /// Text size (1.0 = 100%) shown while pinching.
+    @Published var sizeHUD: Double?
+    private var sizeHUDTask: Task<Void, Never>?
 
     // Pages and the scrubber
     @Published private(set) var totalPages = 0
@@ -276,10 +279,25 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
     }
 
     /// Pinch to resize the text, like Kindle. Only EPUBs have adjustable text.
+    private func pinchedSize(_ scale: CGFloat) -> Double {
+        min(3.0, max(0.5, (prefs.fontSize * Double(scale) / 0.05).rounded() * 0.05))
+    }
+
+    func surface(_ s: ReaderSurfaceViewController, isPinchingBy scale: CGFloat) {
+        guard isEPUB else { return }
+        sizeHUDTask?.cancel()
+        sizeHUD = pinchedSize(scale)
+    }
+
     func surface(_ s: ReaderSurfaceViewController, didPinchBy scale: CGFloat) {
         guard isEPUB else { return }
-        let size = (prefs.fontSize * Double(scale) / 0.05).rounded() * 0.05
-        prefs.fontSize = min(3.0, max(0.5, size))
+        prefs.fontSize = pinchedSize(scale)
+        sizeHUD = prefs.fontSize
+        sizeHUDTask?.cancel()
+        sizeHUDTask = Task {
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            if !Task.isCancelled { withAnimation { sizeHUD = nil } }
+        }
         applyPrefs()
     }
 

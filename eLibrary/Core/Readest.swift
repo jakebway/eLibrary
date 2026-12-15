@@ -120,6 +120,43 @@ final class Readest: ObservableObject {
         } catch { loadError = error.localizedDescription }
     }
 
+    // MARK: Covers
+
+    private let coverMem = NSCache<NSString, UIImage>()
+    private var coverDir: URL {
+        let d = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("readest-covers")
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        return d
+    }
+
+    /// A cover already on hand (memory or disk), so rows never flash.
+    func cachedCover(_ b: ReadestBook) -> UIImage? {
+        if let i = coverMem.object(forKey: b.hash as NSString) { return i }
+        if let d = try? Data(contentsOf: coverDir.appendingPathComponent(b.hash + ".img")), let i = UIImage(data: d) {
+            coverMem.setObject(i, forKey: b.hash as NSString); return i
+        }
+        return nil
+    }
+
+    /// Readest keeps each book's cover next to its file in the same cloud storage.
+    func loadCover(_ b: ReadestBook) async -> UIImage? {
+        if let i = cachedCover(b) { return i }
+        guard b.inCloud, !userID.isEmpty else { return nil }
+        do {
+            var comps = URLComponents(string: api + "/storage/download")!
+            comps.queryItems = [URLQueryItem(name: "fileKey", value: "\(userID)/Readest/Books/\(b.hash)/cover.png")]
+            let (data, resp) = try await URLSession.shared.data(for: try await authed(comps.url!))
+            guard (resp as? HTTPURLResponse)?.statusCode == 200,
+                  let link = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["downloadUrl"] as? String,
+                  let url = URL(string: link) else { return nil }
+            let (img, r2) = try await URLSession.shared.data(from: url)
+            guard (r2 as? HTTPURLResponse)?.statusCode == 200, let image = UIImage(data: img) else { return nil }
+            coverMem.setObject(image, forKey: b.hash as NSString)
+            try? img.write(to: coverDir.appendingPathComponent(b.hash + ".img"), options: .atomic)
+            return image
+        } catch { return nil }
+    }
+
     // MARK: Download
 
     func download(_ b: ReadestBook, into library: LibraryStore) {

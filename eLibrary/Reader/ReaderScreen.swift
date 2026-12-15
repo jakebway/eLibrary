@@ -36,6 +36,7 @@ struct ReaderScreen: View {
 
             if !model.chrome, !model.scrubbing, model.navigatorVC != nil, !(model.isEPUB && model.prefs.pageTurn == .scroll) { footer }
             if let level = model.brightnessHUD { brightnessBar(level) }
+            if let size = model.sizeHUD { sizePill(size) }
 
             if (model.chrome || model.scrubbing), model.navigatorVC != nil {
                 // The Duo's side bar shrinks the safe area, but the page already runs edge to edge, so the controls do too.
@@ -72,6 +73,20 @@ struct ReaderScreen: View {
     }
 
     /// Shown while swiping along the left edge.
+    /// Shown while pinching, so you can see the size you'd land on before letting go.
+    private func sizePill(_ size: Double) -> some View {
+        VStack {
+            Label("Text size \(Int((size * 100).rounded()))%", systemImage: "textformat.size")
+                .font(.system(size: 17, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                .padding(.horizontal, 18).frame(height: 44)
+                .glass(Capsule())
+                .padding(.top, 70)
+            Spacer()
+        }
+        .allowsHitTesting(false)
+        .transition(.opacity)
+    }
+
     private func brightnessBar(_ level: CGFloat) -> some View {
         HStack {
             VStack(spacing: 8) {
