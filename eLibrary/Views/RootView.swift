@@ -72,8 +72,8 @@ struct RootView: View {
             }
             .animation(ChromeState.animation, value: chrome.menuHidden)
             .onChange(of: tab) { _, _ in withAnimation(ChromeState.animation) { chrome.hidden = false } }
-            // Folding or unfolding re-lays everything out: start again with the menu and status bar showing.
-            .onChange(of: geo.size) { _, _ in chrome.keyboard = false; chrome.hidden = false }
+            // Folding, unfolding or rotating re-lays everything out: start again with the menu and status bar showing.
+            .onChange(of: geo.size.width) { _, _ in chrome.keyboard = false; chrome.hidden = false }   // width only: hiding the status bar changes the height, which must not reset anything
             .onChange(of: seen) { _, v in if v > 30 { duoStrip = v } }
             .onAppear { if seen > 30 { duoStrip = seen } }
         }
