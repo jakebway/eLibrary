@@ -16,6 +16,8 @@ struct DiscoverView: View {
     @State private var showBrowser = false
     @FocusState private var focused: Bool
     @State private var refilter: Task<Void, Never>?
+    @State private var suggestions: [ZBook] = []
+    @State private var suggestTask: Task<Void, Never>?
     @Environment(\.stripInset) private var strip
 
     var body: some View {
@@ -37,7 +39,9 @@ struct DiscoverView: View {
                 }
                 .padding(.trailing, strip)
 
-                if store.searched {
+                if showSuggestions {
+                    suggestionList
+                } else if store.searched {
                     resultsList
                 } else {
                     shelves
@@ -50,6 +54,8 @@ struct DiscoverView: View {
         .scrollIndicators(.hidden)
         .hidesChromeOnScroll()
         .scrollDismissesKeyboard(.immediately)
+        .onChange(of: store.query) { _, _ in updateSuggestions() }
+        .onChange(of: focused) { _, on in if on { updateSuggestions() } }
         // Changing a filter while a search is showing runs it again, so the results reorder or narrow on the spot.
         .onChange(of: account.filters) { _, _ in
             guard store.searched, !store.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
@@ -85,6 +91,60 @@ struct DiscoverView: View {
             SignInView().presentationDetents([.medium, .large]).presentationBackground(Theme.bg)
         }
         }
+    }
+
+    // MARK: Suggestions
+
+    private var trimmedQuery: String { store.query.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var showSuggestions: Bool { focused && trimmedQuery.count >= 2 && account.signedIn }
+
+    /// While you type: look the text up (after a short pause) and keep the books whose title or author starts with it.
+    private func updateSuggestions() {
+        suggestTask?.cancel()
+        let q = trimmedQuery
+        guard focused, q.count >= 2, account.signedIn else { suggestions = []; return }
+        suggestTask = Task {
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            guard !Task.isCancelled else { return }
+            guard let page = try? await ZAPI.shared.search(q, page: 1, filters: account.filters), !Task.isCancelled else { return }
+            let low = q.lowercased()
+            func starts(_ b: ZBook) -> Bool {
+                b.title.lowercased().hasPrefix(low) || b.author.lowercased().hasPrefix(low)
+                    || b.title.lowercased().split(separator: " ").contains { $0.hasPrefix(low) }
+            }
+            var seen = Set<String>()
+            let unique = page.items.filter { seen.insert($0.title.lowercased() + $0.author.lowercased()).inserted }
+            let best = unique.filter(starts) + unique.filter { !starts($0) }
+            suggestions = Array(best.prefix(7))
+        }
+    }
+
+    private var suggestionList: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button { Task { await runSearch(reset: true) } } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Theme.accent).frame(width: 40)
+                    Text("Search for “\(trimmedQuery)”").font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Image(systemName: "arrow.up.left").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.text3)
+                }
+                .padding(.vertical, 8).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            ForEach(suggestions) { b in
+                Button { focused = false; detail = b } label: {
+                    HStack(spacing: 12) {
+                        RemoteCover(book: b).frame(width: 40)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(b.title).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.leading)
+                            Text(b.author).font(.caption).foregroundStyle(Theme.text3).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.vertical, 4).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+            }
+        }
+        .padding(.trailing, strip)
     }
 
     // MARK: Search
