@@ -77,8 +77,8 @@ struct DiscoverView: View {
         .fullScreenCover(isPresented: $showBrowser) {
             BrowserView { showBrowser = false }.environmentObject(library)
         }
-        .sheet(isPresented: $showReadest) {
-            ReadestView().presentationDetents([.large]).presentationBackground(Theme.bg)
+        .fullScreenCover(isPresented: $showReadest) {
+            ReadestView().background(Theme.bg.ignoresSafeArea())
         }
         .sheet(isPresented: $showFilters) {
             FiltersView().presentationDetents([.large]).presentationBackground(Theme.bg)

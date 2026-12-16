@@ -28,8 +28,11 @@ struct GeneratedCover: View {
 
 struct CoverFrame: ViewModifier {
     func body(content: Content) -> some View {
-        content
+        // An exact 2:3 box that the artwork fills and is cropped to. (Sizing the artwork itself made wide covers
+        // push their own width out, so some covers came out wider than others.)
+        Color.clear
             .aspectRatio(2.0 / 3.0, contentMode: .fit)
+            .overlay { content }
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Color.white.opacity(0.10), lineWidth: 0.5))
             .shadow(color: .black.opacity(0.6), radius: 10, y: 6)
