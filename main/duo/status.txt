@@ -1,16 +1,16 @@
 Test Case '-[eLibraryUITests.TabUITests testProbe]' started.
-TABTEST probe-100-300: probe=none tab=Library taps=0 id=92A6 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
-TABTEST probe-300-548: probe=none tab=Library taps=0 id=92A6 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
-TABTEST probe-380-548: probe=none tab=Library taps=0 id=92A6 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
-TABTEST probe-424-548: probe=none tab=Library taps=0 id=92A6 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
-TABTEST probe-424-300: probe=none tab=Library taps=0 id=92A6 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
-TABTEST probe-424-100: probe=none tab=Library taps=0 id=92A6 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
-TABTEST probe-450-548: probe=none tab=Library taps=0 id=92A6 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
-TABTEST probe-300-660: probe=none tab=Library taps=0 id=92A6 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
-TABTEST probe-424-660: probe=none tab=Library taps=0 id=92A6 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
-TABTEST left-button: true (272.0, 524.0, 48.0, 48.0)
-TABTEST left-after-tap: Library | probe=none tab=Library taps=0 id=5EED hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
-Test Case '-[eLibraryUITests.TabUITests testProbe]' passed (71.594 seconds).
-	 Executed 1 test, with 0 failures (0 unexpected) in 71.594 (71.598) seconds
-	 Executed 1 test, with 0 failures (0 unexpected) in 71.594 (71.603) seconds
-	 Executed 1 test, with 0 failures (0 unexpected) in 71.594 (71.605) seconds
+TABTEST probe-100-300: no readout
+TABTEST probe-300-548: no readout
+TABTEST probe-380-548: no readout
+TABTEST probe-424-548: no readout
+TABTEST probe-424-300: no readout
+TABTEST probe-424-100: no readout
+TABTEST probe-450-548: no readout
+TABTEST probe-300-660: no readout
+TABTEST probe-424-660: no readout
+TABTEST left-button: true (400.0, 524.0, 48.0, 48.0)
+TABTEST left-after-tap: Discover | no readout
+Test Case '-[eLibraryUITests.TabUITests testProbe]' passed (76.090 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 76.090 (76.099) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 76.090 (76.110) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 76.090 (76.118) seconds
