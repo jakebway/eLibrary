@@ -8,6 +8,12 @@ struct LibraryView: View {
 
     enum Filter: String, CaseIterable { case all = "All", reading = "Reading", finished = "Finished", books = "Books", comics = "Comics" }
     @State private var filter: Filter = .all
+    /// The collection being shown, if any (picking one replaces the filter above).
+    @State private var collectionID: String?
+    @State private var showNameAlert = false
+    @State private var nameText = ""
+    @State private var nameTarget: NameTarget = .new(nil)
+    enum NameTarget { case new(String?), rename(String) }
     @State private var query = ""
     @Environment(\.stripInset) private var strip
 
@@ -42,6 +48,19 @@ struct LibraryView: View {
     @State private var shareItem: URL?
     @State private var notReadable: LocalBook?
 
+    private var alertTitle: String {
+        if case .rename = nameTarget { return "Rename collection" }
+        return "New collection"
+    }
+
+    private func saveName() {
+        switch nameTarget {
+        case .new(let bookID):
+            if let id = library.createCollection(nameText, with: bookID), bookID == nil { withAnimation(.snappy) { collectionID = id; filter = .all } }
+        case .rename(let id): library.renameCollection(id, to: nameText)
+        }
+    }
+
     private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
 
     private var shown: [LocalBook] {
@@ -51,7 +70,13 @@ struct LibraryView: View {
         return base.filter { $0.title.localizedCaseInsensitiveContains(q) || $0.author.localizedCaseInsensitiveContains(q) }
     }
 
+    private var currentCollection: BookCollection? { collectionID.flatMap { id in library.collections.first { $0.id == id } } }
+
     private var filtered: [LocalBook] {
+        if let c = currentCollection {
+            let ids = Set(c.bookIDs)
+            return library.books.filter { ids.contains($0.id) }
+        }
         switch filter {
         case .all: return library.books
         case .books: return library.books.filter { !$0.isComic }
@@ -81,12 +106,13 @@ struct LibraryView: View {
                     emptyState
                 } else {
                     searchField.padding(.trailing, strip)       // clear of the status widget; everything below runs full width
-                    if !recent.isEmpty, filter == .all, !searching { continueShelf }
+                    if !recent.isEmpty, filter == .all, collectionID == nil, !searching { continueShelf }
                     chips
                     if shown.isEmpty {
                         EmptyState(icon: searching ? "text.magnifyingglass" : "books.vertical",
                                    title: searching ? "No matches" : "Nothing here yet",
-                                   message: searching ? "Nothing on your shelf matches \u{201C}\(query)\u{201D}." : "Books you add will show up here.")
+                                   message: searching ? "Nothing on your shelf matches \u{201C}\(query)\u{201D}."
+                                       : (currentCollection != nil ? "Press and hold a book and choose Collections, or drag a book onto this collection\u{2019}s tab." : "Books you add will show up here."))
                             .frame(maxWidth: .infinity).padding(.top, 30)
                     } else {
                         grid
@@ -98,6 +124,11 @@ struct LibraryView: View {
             .padding(.bottom, 30)
         }
         .scrollIndicators(.hidden)
+        .alert(alertTitle, isPresented: $showNameAlert) {
+            TextField("Name", text: $nameText)
+            Button("Save") { saveName() }
+            Button("Cancel", role: .cancel) {}
+        }
         .hidesChromeOnScroll()
         .confirmationDialog("Delete this book?", isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }), titleVisibility: .visible) {
             Button("Delete from device", role: .destructive) { if let b = toDelete { library.delete(b) }; toDelete = nil }
@@ -193,8 +224,33 @@ struct LibraryView: View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 ForEach(Filter.allCases.filter { ($0 != .comics && $0 != .books) || library.books.contains(where: \.isComic) }, id: \.self) { f in
-                    Button { withAnimation(.snappy) { filter = f } } label: { Chip(text: f.rawValue, selected: filter == f) }.buttonStyle(.plain)
+                    Button { withAnimation(.snappy) { filter = f; collectionID = nil } } label: { Chip(text: f.rawValue, selected: collectionID == nil && filter == f) }.buttonStyle(.plain)
                 }
+                ForEach(library.collections) { c in
+                    Button { withAnimation(.snappy) { collectionID = c.id; filter = .all } } label: {
+                        Chip(text: c.name, selected: collectionID == c.id, icon: "folder")
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu {
+                        Button { nameTarget = .rename(c.id); nameText = c.name; showNameAlert = true } label: { Label("Rename", systemImage: "pencil") }
+                        Button(role: .destructive) {
+                            if collectionID == c.id { collectionID = nil }
+                            library.deleteCollection(c.id)
+                        } label: { Label("Delete collection", systemImage: "trash") }
+                    }
+                    // Drop a book you are dragging onto a collection to put it in.
+                    .onDrop(of: [.text], isTargeted: nil) { providers, _ in
+                        guard let p = providers.first else { return false }
+                        _ = p.loadObject(ofClass: NSString.self) { obj, _ in
+                            guard let ns = obj as? NSString else { return }
+                            let id = ns as String
+                            DispatchQueue.main.async { library.addToCollection(id, c.id); dragging = nil }
+                        }
+                        return true
+                    }
+                }
+                Button { nameTarget = .new(nil); nameText = ""; showNameAlert = true } label: { Chip(text: "New", icon: "plus") }
+                    .buttonStyle(.plain).accessibilityLabel("New collection")
             }
         }
         .scrollIndicators(.hidden)
@@ -255,6 +311,17 @@ struct LibraryView: View {
                                 Button(f.uppercased()) { library.convert(b, to: f) }
                             }
                         } label: { Label("Convert", systemImage: "arrow.triangle.2.circlepath") }
+                    }
+                    Menu {
+                        ForEach(library.collections) { c in
+                            Button { library.toggleInCollection(b.id, c.id) } label: {
+                                Label(c.name, systemImage: c.bookIDs.contains(b.id) ? "checkmark" : "folder")
+                            }
+                        }
+                        Button { nameTarget = .new(b.id); nameText = ""; showNameAlert = true } label: { Label("New collection\u{2026}", systemImage: "plus") }
+                    } label: { Label("Collections", systemImage: "folder.badge.plus") }
+                    if let c = currentCollection {
+                        Button { library.removeFromCollection(b.id, c.id) } label: { Label("Remove from \(c.name)", systemImage: "folder.badge.minus") }
                     }
                     Button { shareItem = library.fileURL(for: b) } label: { Label("Share file", systemImage: "square.and.arrow.up") }
                     Divider()

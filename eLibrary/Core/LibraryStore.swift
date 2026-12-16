@@ -64,6 +64,11 @@ final class LibraryStore: ObservableObject {
     @Published private(set) var books: [LocalBook] = []
     /// The shelf order (set by dragging covers or by the "arrange by" menu): book ids, first to last.
     @Published private(set) var manualOrder: [String] = UserDefaults.standard.stringArray(forKey: "libraryManualOrder") ?? []
+    /// Your own groups of books (like Apple Books collections): a book can be in several, and nothing moves on disk.
+    @Published private(set) var collections: [BookCollection] = {
+        guard let d = UserDefaults.standard.data(forKey: "libraryCollections") else { return [] }
+        return (try? JSONDecoder().decode([BookCollection].self, from: d)) ?? []
+    }()
     @Published var importing = 0
     /// Books being converted right now (book id → target format), and the last conversion that failed.
     @Published private(set) var converting: [String: String] = [:]
@@ -438,7 +443,58 @@ final class LibraryStore: ObservableObject {
         try? fm.removeItem(at: coverURL(b.id))
         coverCache.removeObject(forKey: b.id as NSString)
         books.removeAll { $0.id == b.id }
+        for i in collections.indices { collections[i].bookIDs.removeAll { $0 == b.id } }
+        saveCollections()
         persist()
+    }
+
+    // MARK: Collections
+
+    private func saveCollections() {
+        UserDefaults.standard.set(try? JSONEncoder().encode(collections), forKey: "libraryCollections")
+    }
+
+    @discardableResult
+    func createCollection(_ name: String, with bookID: String? = nil) -> String? {
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !n.isEmpty else { return nil }
+        if let existing = collections.first(where: { $0.name.caseInsensitiveCompare(n) == .orderedSame }) {
+            if let bookID { addToCollection(bookID, existing.id) }
+            return existing.id
+        }
+        let c = BookCollection(name: n, bookIDs: bookID.map { [$0] } ?? [])
+        collections.append(c)
+        saveCollections()
+        return c.id
+    }
+
+    func renameCollection(_ id: String, to name: String) {
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !n.isEmpty, let i = collections.firstIndex(where: { $0.id == id }) else { return }
+        collections[i].name = n
+        saveCollections()
+    }
+
+    func deleteCollection(_ id: String) {
+        collections.removeAll { $0.id == id }
+        saveCollections()
+    }
+
+    func addToCollection(_ bookID: String, _ id: String) {
+        guard let i = collections.firstIndex(where: { $0.id == id }), !collections[i].bookIDs.contains(bookID) else { return }
+        collections[i].bookIDs.append(bookID)
+        saveCollections()
+    }
+
+    func removeFromCollection(_ bookID: String, _ id: String) {
+        guard let i = collections.firstIndex(where: { $0.id == id }) else { return }
+        collections[i].bookIDs.removeAll { $0 == bookID }
+        saveCollections()
+    }
+
+    func toggleInCollection(_ bookID: String, _ id: String) {
+        if collections.first(where: { $0.id == id })?.bookIDs.contains(bookID) == true { removeFromCollection(bookID, id) }
+        else { addToCollection(bookID, id) }
     }
 
     func move(from: IndexSet, to: Int) { books.move(fromOffsets: from, toOffset: to); persist() }
@@ -490,4 +546,12 @@ final class LibraryStore: ObservableObject {
         if t.count > 90 { t = String(t.prefix(90)).trimmingCharacters(in: .whitespaces) }
         return t.isEmpty ? "Book" : t
     }
+}
+
+
+/// A named group of books you made yourself.
+struct BookCollection: Codable, Identifiable, Hashable {
+    var id = UUID().uuidString
+    var name: String
+    var bookIDs: [String] = []
 }

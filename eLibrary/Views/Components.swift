@@ -80,8 +80,12 @@ struct SectionTitle: View {
 struct Chip: View {
     let text: String
     var selected = false
+    var icon: String? = nil
     var body: some View {
-        Text(text)
+        HStack(spacing: 6) {
+            if let icon { Image(systemName: icon).font(.system(size: 12, weight: .bold)) }
+            Text(text)
+        }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(selected ? Color.black : Color.white)
             .padding(.horizontal, 14).padding(.vertical, 8)
