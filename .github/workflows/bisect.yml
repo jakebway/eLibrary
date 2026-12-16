@@ -1,0 +1,66 @@
+name: Bisect tab taps on the Duo simulator
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        commit: [4039007, 3c570d4, f9d3dba, 09ac83f, e5e208e, 0abc8c8, 2888c80]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Old commit plus the bisect test
+        run: |
+          cp Tests/Bisect/BisectUITests.swift /tmp/
+          git checkout -q ${{ matrix.commit }}
+          rm -rf Tests/UI && mkdir -p Tests/UI && cp /tmp/BisectUITests.swift Tests/UI/
+          cat > project.uitest.yml <<'Y'
+          include:
+            - project.yml
+          targets:
+            eLibraryUITests:
+              type: bundle.ui-testing
+              platform: iOS
+              sources:
+                - path: Tests/UI
+              dependencies:
+                - target: eLibrary
+              settings:
+                base:
+                  PRODUCT_BUNDLE_IDENTIFIER: com.jakebway.elibrary.uitests
+                  TEST_TARGET_NAME: eLibrary
+                  SWIFT_VERSION: '5.0'
+                  CODE_SIGNING_ALLOWED: 'NO'
+                  CODE_SIGNING_REQUIRED: 'NO'
+                  CODE_SIGN_IDENTITY: ''
+          schemes:
+            eLibrary:
+              build:
+                targets:
+                  eLibrary: all
+                  eLibraryUITests: [test]
+              test:
+                targets:
+                  - eLibraryUITests
+          Y
+          brew install xcodegen >/dev/null
+          xcodegen generate --spec project.uitest.yml
+      - name: Duo
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=[(r,x) for r,v in d.items() for x in v if 'Duo' in x['name']]
+          c.sort(key=lambda t:t[0]); print(c[-1][1]['udid'])")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+      - name: Test
+        run: |
+          xcodebuild test -project eLibrary.xcodeproj -scheme eLibrary -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath dd CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" 2>&1 | grep -E "BISECT|error:|Executed|TEST (SUCCEEDED|FAILED)" | head -20
