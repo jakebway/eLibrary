@@ -24,11 +24,10 @@ jobs:
           path: build-duo
           key: duo-build-${{ github.sha }}
           restore-keys: duo-build-
-      - run: xcodegen generate --spec project.yml
+      - run: xcodegen generate --spec project.uitest.yml
       - name: Pick the Duo
         id: sim
         run: |
-          xcrun simctl list devices available | grep -i duo || true
           UDID=$(xcrun simctl list devices available -j | python3 -c "
           import json,sys
           d=json.load(sys.stdin)['devices']
@@ -37,15 +36,14 @@ jobs:
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
-      - name: Build
+      - name: Build for testing
         run: |
           set -o pipefail
-          xcodebuild build -project eLibrary.xcodeproj -scheme eLibrary -sdk iphonesimulator \
+          xcodebuild build-for-testing -project eLibrary.xcodeproj -scheme eLibrary \
             -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build-duo \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" 2>&1 > build-duo.log || { grep -E "error:" build-duo.log | sort -u | head -20; exit 65; }
-      - name: Run and look
+      - name: Put books in the app
         run: |
-          mkdir -p report/duo
           UDID=${{ steps.sim.outputs.udid }}
           APP=$(find build-duo/Build/Products -name eLibrary.app -maxdepth 3 | head -1)
           xcrun simctl install "$UDID" "$APP"
@@ -53,14 +51,34 @@ jobs:
           xcrun simctl terminate "$UDID" com.jakebway.elibrary || true
           DATA=$(xcrun simctl get_app_container "$UDID" com.jakebway.elibrary data)
           mkdir -p "$DATA/Documents/Books"
-          for i in 1 2 3 4; do python3 Scripts/make-test-comic.py "$DATA/Documents/Books/UITest Comic 0$i.cbz" || true; done
-          python3 Scripts/make-test-epub.py "$DATA/Documents/Books/UITest Book.epub" || true
-          xcrun simctl launch "$UDID" com.jakebway.elibrary; sleep 8
-          xcrun simctl io "$UDID" screenshot --display=1 report/duo/cover.png || true
-          xcrun simctl io "$UDID" screenshot --display=3 report/duo/inner.png || true
-          { xcrun simctl help; echo ----; xcrun simctl ui "$UDID" 2>&1; echo ----; xcrun simctl io "$UDID" enumerate 2>&1 | head -60; } > report/duo/simctl-help.txt 2>&1 || true
-          xcrun simctl list devices | grep -i duo >> report/duo/simctl-help.txt
-          xcrun simctl status_bar "$UDID" list 2>&1 | head -5 >> report/duo/simctl-help.txt || true
+          for i in 1 2 3 4 5 6 7 8; do python3 Scripts/make-test-comic.py "$DATA/Documents/Books/UITest Comic 0$i.cbz" >/dev/null || true; done
+          python3 Scripts/make-test-epub.py "$DATA/Documents/Books/UITest Book.epub" >/dev/null || true
+      - name: Run the tab test
+        id: test
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project eLibrary.xcodeproj -scheme eLibrary \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build-duo \
+            -only-testing:eLibraryUITests/TabUITests -resultBundlePath duo.xcresult 2>&1 | tee test-duo.log | tail -n 60
+      - name: Collect results
+        if: always()
+        run: |
+          mkdir -p report/duo
+          grep -E "TABTEST|error:|Test Case|XCTAssert|Executed" test-duo.log | sed 's#^.*/Tests/#Tests/#' > report/duo/status.txt || true
+          xcrun xcresulttool export attachments --path duo.xcresult --output-path /tmp/att || true
+          python3 - <<'PY'
+          import json, os, shutil
+          src = "/tmp/att"
+          try: m = json.load(open(os.path.join(src, "manifest.json")))
+          except Exception as e: m = []; print("no manifest", e)
+          for t in m:
+              for a in t.get("attachments", []):
+                  name = a.get("suggestedHumanReadableName", a["exportedFileName"]).split("_")[0]
+                  ext = os.path.splitext(a["exportedFileName"])[1] or ".png"
+                  shutil.copy(os.path.join(src, a["exportedFileName"]), f"report/duo/{name}{ext}")
+          PY
+          ls report/duo
       - name: Publish to ci-report
         if: always()
         env:
