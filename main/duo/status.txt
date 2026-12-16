@@ -1,35 +1,10 @@
-Test Case '-[eLibraryUITests.TabUITests testTabs]' started.
-TABTEST portrait-window: (0.0, 0.0, 466.0, 678.0)
-TABTEST portrait-Discover-button: exists=true hittable=true frame=(400.0, 524.0, 48.0, 48.0)
-TABTEST portrait-Discover-page: Library | tab=Library taps=0 id=5E9A hidden=false kb=false
-Tests/UI/TabUITests.swift:60: error: -[eLibraryUITests.TabUITests testTabs] : XCTAssertEqual failed: ("Library") is not equal to ("Discover") - portrait: tapping Discover left the page on Library
-TABTEST portrait-Discover-tree: Optional(Attributes: Application, 0x10a05f480, pid: 15862, label: 'eLibrary'
-TABTEST portrait-Discover-page-after-coordinate-tap: Library | tab=Library taps=0 id=5E9A hidden=false kb=false
-TABTEST portrait-Settings-button: exists=true hittable=true frame=(400.0, 578.0, 48.0, 48.0)
-TABTEST portrait-Settings-page: Library | tab=Library taps=0 id=5E9A hidden=false kb=false
-Tests/UI/TabUITests.swift:60: error: -[eLibraryUITests.TabUITests testTabs] : XCTAssertEqual failed: ("Library") is not equal to ("Settings") - portrait: tapping Settings left the page on Library
-TABTEST portrait-Settings-tree: Optional(Attributes: Application, 0x10a8eb480, pid: 15862, label: 'eLibrary'
-TABTEST portrait-Settings-page-after-coordinate-tap: Library | tab=Library taps=0 id=5E9A hidden=false kb=false
-TABTEST portrait-Library-button: exists=true hittable=true frame=(400.0, 470.0, 48.0, 48.0)
-TABTEST portrait-Library-page: Library | tab=Library taps=0 id=5E9A hidden=false kb=false
-TABTEST portrait-after-scroll-page: Library
-Tests/UI/TabUITests.swift:80: error: -[eLibraryUITests.TabUITests testTabs] : XCTAssertEqual failed: ("Library") is not equal to ("Discover") - portrait: tabs stopped working after scrolling
-TABTEST landscape-window: (0.0, 0.0, 466.0, 678.0)
-TABTEST landscape-Discover-button: exists=true hittable=true frame=(400.0, 524.0, 48.0, 48.0)
-TABTEST landscape-Discover-page: Library | tab=Library taps=0 id=5E9A hidden=false kb=false
-Tests/UI/TabUITests.swift:60: error: -[eLibraryUITests.TabUITests testTabs] : XCTAssertEqual failed: ("Library") is not equal to ("Discover") - landscape: tapping Discover left the page on Library
-TABTEST landscape-Discover-tree: Optional(Attributes: Application, 0x10a05e1c0, pid: 15862, label: 'eLibrary'
-TABTEST landscape-Discover-page-after-coordinate-tap: Library | tab=Library taps=0 id=5E9A hidden=false kb=false
-TABTEST landscape-Settings-button: exists=true hittable=true frame=(400.0, 578.0, 48.0, 48.0)
-TABTEST landscape-Settings-page: Library | tab=Library taps=0 id=5E9A hidden=false kb=false
-Tests/UI/TabUITests.swift:60: error: -[eLibraryUITests.TabUITests testTabs] : XCTAssertEqual failed: ("Library") is not equal to ("Settings") - landscape: tapping Settings left the page on Library
-TABTEST landscape-Settings-tree: Optional(Attributes: Application, 0x113f47700, pid: 15862, label: 'eLibrary'
-TABTEST landscape-Settings-page-after-coordinate-tap: Library | tab=Library taps=0 id=5E9A hidden=false kb=false
-TABTEST landscape-Library-button: exists=true hittable=true frame=(400.0, 470.0, 48.0, 48.0)
-TABTEST landscape-Library-page: Library | tab=Library taps=0 id=5E9A hidden=false kb=false
-TABTEST landscape-after-scroll-page: Library
-Tests/UI/TabUITests.swift:80: error: -[eLibraryUITests.TabUITests testTabs] : XCTAssertEqual failed: ("Library") is not equal to ("Discover") - landscape: tabs stopped working after scrolling
-Test Case '-[eLibraryUITests.TabUITests testTabs]' failed (96.667 seconds).
-	 Executed 1 test, with 6 failures (0 unexpected) in 96.667 (96.694) seconds
-	 Executed 1 test, with 6 failures (0 unexpected) in 96.667 (96.695) seconds
-	 Executed 1 test, with 6 failures (0 unexpected) in 96.667 (96.700) seconds
+Test Case '-[eLibraryUITests.TabUITests testSuspects]' started.
+TABTEST suspect-none: Library | tab=Library taps=0 id=692A hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
+TABTEST suspect-glass: Library | tab=Library taps=0 id=2503 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
+TABTEST suspect-hidemods: Library | tab=Library taps=0 id=8FF0 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
+TABTEST suspect-safe: Library | tab=Library taps=0 id=50A0 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
+TABTEST suspect-glasshidemodssafe: Library | tab=Library taps=0 id=EC1E hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
+Test Case '-[eLibraryUITests.TabUITests testSuspects]' passed (122.541 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 122.541 (122.545) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 122.541 (122.550) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 122.541 (122.552) seconds
