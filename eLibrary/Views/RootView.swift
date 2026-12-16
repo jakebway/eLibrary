@@ -71,16 +71,13 @@ struct RootView: View {
                     }
                     .padding(.trailing, cover ? max(8, (strip - 60) / 2) : 12)   // folded: centred in the strip
                     .padding(.bottom, 12 + win.bottom)
-                    .opacity(chrome.menuHidden ? 0 : 1)
-                    .offset(y: chrome.menuHidden ? 160 : 0)
-                    .allowsHitTesting(!chrome.menuHidden)
-                    .animation(ChromeState.animation, value: chrome.menuHidden)   // only the pill animates, never the page
+                    .modifier(PillHide(hidden: chrome.menuHidden, enabled: !Self.off("hidemods")))
                     .animation(.snappy, value: tab)
                 }
             }
             .overlay(alignment: .topLeading) {
                 if Self.uiTest {
-                    Text("tab=\(tab.rawValue) taps=\(taps) id=\(instance) hidden=\(chrome.hidden) kb=\(chrome.keyboard)")
+                    Text("tab=\(tab.rawValue) taps=\(taps) id=\(instance) hidden=\(chrome.hidden) kb=\(chrome.keyboard) \(Self.windowStack())")
                         .font(.system(size: 8)).foregroundStyle(.white.opacity(0.5))
                         .accessibilityIdentifier("debug.root")
                         .allowsHitTesting(false)
@@ -102,7 +99,7 @@ struct RootView: View {
                 topSeen = w.top
             }
         }
-        .ignoresSafeArea(.all, edges: .all)
+        .modifier(IgnoreAll(enabled: !Self.off("safe")))
         .background(Theme.bg.ignoresSafeArea())
         .environmentObject(chrome)
         // Only a keyboard that is really on screen hides the menu (folding and unfolding can post stray notifications).
@@ -129,6 +126,18 @@ struct RootView: View {
     /// The window's own safe-area insets (status bar, home indicator, the Duo's strip). Unlike the view's, they are
     /// there even though the root draws under all of them.
     private static let uiTest = ProcessInfo.processInfo.arguments.contains("-uitestDebug")
+    /// UI test experiments: each turns one suspect off, to find what swallows taps on the pill.
+    private static func off(_ name: String) -> Bool { ProcessInfo.processInfo.arguments.contains("-v_" + name) }
+
+    /// What UIKit has stacked in the key window (UI test readout).
+    private static func windowStack() -> String {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let wins: [UIWindow] = scenes.flatMap { $0.windows }
+        return wins.map { w in
+            "W(\(Int(w.windowLevel.rawValue)) key=\(w.isKeyWindow) hidden=\(w.isHidden) \(Int(w.bounds.width))x\(Int(w.bounds.height)) subs=" +
+            w.subviews.map { v in "\(type(of: v))[\(Int(v.frame.minX)),\(Int(v.frame.minY)) \(Int(v.frame.width))x\(Int(v.frame.height)) a=\(v.alpha) h=\(v.isHidden) ui=\(v.isUserInteractionEnabled)]" }.joined(separator: ",") + ")"
+        }.joined(separator: " ")
+    }
 
     private static func windowInsets() -> UIEdgeInsets {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
@@ -162,7 +171,7 @@ struct RootView: View {
         }
         .padding(6)
         .background(Color(white: 0.1).opacity(0.9), in: Capsule())     // mostly opaque, so covers never show through
-        .glass(Capsule())
+        .modifier(PillGlass(enabled: !Self.off("glass")))
     }
 
     /// Library numbers as little circles above the pill (Settings, folded Duo only), instead of rows in a card.
@@ -207,5 +216,35 @@ struct RootView: View {
         }
         .padding(.top, 6)
         .background { Color.clear.glass(Rectangle()).ignoresSafeArea() }
+    }
+}
+
+private struct PillHide: ViewModifier {
+    let hidden: Bool
+    let enabled: Bool
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .opacity(hidden ? 0 : 1)
+                .offset(y: hidden ? 160 : 0)
+                .allowsHitTesting(!hidden)
+                .animation(ChromeState.animation, value: hidden)   // only the pill animates, never the page
+        } else {
+            content
+        }
+    }
+}
+
+private struct PillGlass: ViewModifier {
+    let enabled: Bool
+    func body(content: Content) -> some View {
+        if enabled { content.glass(Capsule()) } else { content }
+    }
+}
+
+private struct IgnoreAll: ViewModifier {
+    let enabled: Bool
+    func body(content: Content) -> some View {
+        if enabled { content.ignoresSafeArea(.all, edges: .all) } else { content }
     }
 }

@@ -82,6 +82,22 @@ final class TabUITests: XCTestCase {
         if l.exists { l.tap(); settle() }
     }
 
+    /// Launch once per suspect turned off and tap Discover: whichever makes the tap land is the culprit.
+    func testSuspects() {
+        for v in ["none", "glass", "hidemods", "safe", "glass hidemods safe"] {
+            app.terminate()
+            app = XCUIApplication()
+            app.launchArguments = ["-uitestDebug"] + (v == "none" ? [] : v.split(separator: " ").map { "-v_" + $0 })
+            app.launch()
+            settle(3)
+            let b = app.buttons.matching(NSPredicate(format: "label == %@", "Discover")).firstMatch
+            if b.waitForExistence(timeout: 5) { b.tap() }
+            settle()
+            note("suspect-\(v.replacingOccurrences(of: " ", with: ""))", currentPage() + " | " + debug())
+            shot("suspect-\(v.replacingOccurrences(of: " ", with: ""))")
+        }
+    }
+
     func testTabs() {
         XCUIDevice.shared.orientation = .portrait
         runTabs("portrait")
