@@ -1,10 +1,10 @@
-Test Case '-[eLibraryUITests.TabUITests testSuspects]' started.
-TABTEST suspect-none: Library | tab=Library taps=0 id=692A hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
-TABTEST suspect-glass: Library | tab=Library taps=0 id=2503 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
-TABTEST suspect-hidemods: Library | tab=Library taps=0 id=8FF0 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
-TABTEST suspect-safe: Library | tab=Library taps=0 id=50A0 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
-TABTEST suspect-glasshidemodssafe: Library | tab=Library taps=0 id=EC1E hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
-Test Case '-[eLibraryUITests.TabUITests testSuspects]' passed (122.541 seconds).
-	 Executed 1 test, with 0 failures (0 unexpected) in 122.541 (122.545) seconds
-	 Executed 1 test, with 0 failures (0 unexpected) in 122.541 (122.550) seconds
-	 Executed 1 test, with 0 failures (0 unexpected) in 122.541 (122.552) seconds
+Test Case '-[eLibraryUITests.TabUITests testAnyTap]' started.
+TABTEST screens: 2 screens; main=XCUIScreen (displayID: 1, main: YES, integrated)
+TABTEST field: exists=true frame=(66.33333333333333, 85.0, 225.66666666666669, 22.0)
+TABTEST after-field-tap: tab=Library taps=0 id=1D64 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true]) keyboards=1
+TABTEST after-coord-tap: tab=Library taps=0 id=1D64 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true]) keyboards=1
+TABTEST after-press-discover: Library | tab=Library taps=0 id=1D64 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
+Test Case '-[eLibraryUITests.TabUITests testAnyTap]' passed (48.910 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 48.910 (48.921) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 48.910 (48.922) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 48.910 (48.937) seconds
