@@ -33,7 +33,7 @@ jobs:
 
       - name: Number the build
         run: |
-          sed -i "s/CURRENT_PROJECT_VERSION: '1'/CURRENT_PROJECT_VERSION: '${{ github.run_number }}'/" project.yml
+          sed -i '' "s/CURRENT_PROJECT_VERSION: '1'/CURRENT_PROJECT_VERSION: '${{ github.run_number }}'/" project.yml
           grep CURRENT_PROJECT_VERSION project.yml
 
       - name: Build the app
