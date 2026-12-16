@@ -62,6 +62,8 @@ enum ReadTime {
 @MainActor
 final class LibraryStore: ObservableObject {
     @Published private(set) var books: [LocalBook] = []
+    /// The shelf order set by dragging covers around ("My Order" sort): book ids, first to last.
+    @Published private(set) var manualOrder: [String] = UserDefaults.standard.stringArray(forKey: "libraryManualOrder") ?? []
     @Published var importing = 0
     /// Books being converted right now (book id → target format), and the last conversion that failed.
     @Published private(set) var converting: [String: String] = [:]
@@ -354,6 +356,21 @@ final class LibraryStore: ObservableObject {
             b.readSeconds = (b.readSeconds ?? 0) + seconds
             if let left { b.secondsLeft = left }
         }
+    }
+
+    /// Start a custom order from what is on screen now (books not in it yet keep their place at the end).
+    func seedManualOrder(_ ids: [String]) {
+        guard manualOrder.isEmpty || Set(ids).subtracting(manualOrder).count > 0 else { return }
+        let known = Set(ids)
+        manualOrder = ids + manualOrder.filter { !known.contains($0) }
+        UserDefaults.standard.set(manualOrder, forKey: "libraryManualOrder")
+    }
+
+    /// Put `id` where `target` is; the books in between slide over.
+    func moveInOrder(_ id: String, to target: String) {
+        guard id != target, let from = manualOrder.firstIndex(of: id), let to = manualOrder.firstIndex(of: target) else { return }
+        manualOrder.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
+        UserDefaults.standard.set(manualOrder, forKey: "libraryManualOrder")
     }
 
     func saveProgress(_ id: String, progress: Double, locator: String?) {
