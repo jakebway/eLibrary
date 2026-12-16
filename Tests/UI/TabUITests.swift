@@ -82,6 +82,23 @@ final class TabUITests: XCTestCase {
         if l.exists { l.tap(); settle() }
     }
 
+    /// Do taps reach the app at all on this simulator? Tapping the search field should bring up the keyboard.
+    func testAnyTap() {
+        settle(3)
+        note("screens", "\(XCUIScreen.screens.count) screens; main=\(XCUIScreen.main)")
+        let f = app.textFields.firstMatch
+        note("field", "exists=\(f.waitForExistence(timeout: 5)) frame=\(f.frame)")
+        f.tap(); settle(2)
+        note("after-field-tap", debug() + " keyboards=\(app.keyboards.count)")
+        shot("after-field-tap")
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.12)).tap(); settle(2)
+        note("after-coord-tap", debug() + " keyboards=\(app.keyboards.count)")
+        let b = app.buttons.matching(NSPredicate(format: "label == %@", "Discover")).firstMatch
+        b.press(forDuration: 0.15); settle()
+        note("after-press-discover", currentPage() + " | " + debug())
+        shot("after-press")
+    }
+
     /// Launch once per suspect turned off and tap Discover: whichever makes the tap land is the culprit.
     func testSuspects() {
         for v in ["none", "glass", "hidemods", "safe", "glass hidemods safe"] {
