@@ -1,35 +1,35 @@
 Test Case '-[eLibraryUITests.TabUITests testTabs]' started.
 TABTEST portrait-window: (0.0, 0.0, 466.0, 678.0)
 TABTEST portrait-Discover-button: exists=true hittable=true frame=(400.0, 524.0, 48.0, 48.0)
-TABTEST portrait-Discover-page: Library
-Tests/UI/TabUITests.swift:54: error: -[eLibraryUITests.TabUITests testTabs] : XCTAssertEqual failed: ("Library") is not equal to ("Discover") - portrait: tapping Discover left the page on Library
-TABTEST portrait-Discover-tree: Optional(Attributes: Application, 0x10739ebc0, pid: 18140, label: 'eLibrary'
-TABTEST portrait-Discover-page-after-coordinate-tap: Library
+TABTEST portrait-Discover-page: Library | tab=Library taps=0 id=5E9A hidden=false kb=false
+Tests/UI/TabUITests.swift:60: error: -[eLibraryUITests.TabUITests testTabs] : XCTAssertEqual failed: ("Library") is not equal to ("Discover") - portrait: tapping Discover left the page on Library
+TABTEST portrait-Discover-tree: Optional(Attributes: Application, 0x10a05f480, pid: 15862, label: 'eLibrary'
+TABTEST portrait-Discover-page-after-coordinate-tap: Library | tab=Library taps=0 id=5E9A hidden=false kb=false
 TABTEST portrait-Settings-button: exists=true hittable=true frame=(400.0, 578.0, 48.0, 48.0)
-TABTEST portrait-Settings-page: Library
-Tests/UI/TabUITests.swift:54: error: -[eLibraryUITests.TabUITests testTabs] : XCTAssertEqual failed: ("Library") is not equal to ("Settings") - portrait: tapping Settings left the page on Library
-TABTEST portrait-Settings-tree: Optional(Attributes: Application, 0x10a8f7ac0, pid: 18140, label: 'eLibrary'
-TABTEST portrait-Settings-page-after-coordinate-tap: Library
+TABTEST portrait-Settings-page: Library | tab=Library taps=0 id=5E9A hidden=false kb=false
+Tests/UI/TabUITests.swift:60: error: -[eLibraryUITests.TabUITests testTabs] : XCTAssertEqual failed: ("Library") is not equal to ("Settings") - portrait: tapping Settings left the page on Library
+TABTEST portrait-Settings-tree: Optional(Attributes: Application, 0x10a8eb480, pid: 15862, label: 'eLibrary'
+TABTEST portrait-Settings-page-after-coordinate-tap: Library | tab=Library taps=0 id=5E9A hidden=false kb=false
 TABTEST portrait-Library-button: exists=true hittable=true frame=(400.0, 470.0, 48.0, 48.0)
-TABTEST portrait-Library-page: Library
+TABTEST portrait-Library-page: Library | tab=Library taps=0 id=5E9A hidden=false kb=false
 TABTEST portrait-after-scroll-page: Library
-Tests/UI/TabUITests.swift:74: error: -[eLibraryUITests.TabUITests testTabs] : XCTAssertEqual failed: ("Library") is not equal to ("Discover") - portrait: tabs stopped working after scrolling
+Tests/UI/TabUITests.swift:80: error: -[eLibraryUITests.TabUITests testTabs] : XCTAssertEqual failed: ("Library") is not equal to ("Discover") - portrait: tabs stopped working after scrolling
 TABTEST landscape-window: (0.0, 0.0, 466.0, 678.0)
 TABTEST landscape-Discover-button: exists=true hittable=true frame=(400.0, 524.0, 48.0, 48.0)
-TABTEST landscape-Discover-page: Library
-Tests/UI/TabUITests.swift:54: error: -[eLibraryUITests.TabUITests testTabs] : XCTAssertEqual failed: ("Library") is not equal to ("Discover") - landscape: tapping Discover left the page on Library
-TABTEST landscape-Discover-tree: Optional(Attributes: Application, 0x10739d540, pid: 18140, label: 'eLibrary'
-TABTEST landscape-Discover-page-after-coordinate-tap: Library
+TABTEST landscape-Discover-page: Library | tab=Library taps=0 id=5E9A hidden=false kb=false
+Tests/UI/TabUITests.swift:60: error: -[eLibraryUITests.TabUITests testTabs] : XCTAssertEqual failed: ("Library") is not equal to ("Discover") - landscape: tapping Discover left the page on Library
+TABTEST landscape-Discover-tree: Optional(Attributes: Application, 0x10a05e1c0, pid: 15862, label: 'eLibrary'
+TABTEST landscape-Discover-page-after-coordinate-tap: Library | tab=Library taps=0 id=5E9A hidden=false kb=false
 TABTEST landscape-Settings-button: exists=true hittable=true frame=(400.0, 578.0, 48.0, 48.0)
-TABTEST landscape-Settings-page: Library
-Tests/UI/TabUITests.swift:54: error: -[eLibraryUITests.TabUITests testTabs] : XCTAssertEqual failed: ("Library") is not equal to ("Settings") - landscape: tapping Settings left the page on Library
-TABTEST landscape-Settings-tree: Optional(Attributes: Application, 0x114003e80, pid: 18140, label: 'eLibrary'
-TABTEST landscape-Settings-page-after-coordinate-tap: Library
+TABTEST landscape-Settings-page: Library | tab=Library taps=0 id=5E9A hidden=false kb=false
+Tests/UI/TabUITests.swift:60: error: -[eLibraryUITests.TabUITests testTabs] : XCTAssertEqual failed: ("Library") is not equal to ("Settings") - landscape: tapping Settings left the page on Library
+TABTEST landscape-Settings-tree: Optional(Attributes: Application, 0x113f47700, pid: 15862, label: 'eLibrary'
+TABTEST landscape-Settings-page-after-coordinate-tap: Library | tab=Library taps=0 id=5E9A hidden=false kb=false
 TABTEST landscape-Library-button: exists=true hittable=true frame=(400.0, 470.0, 48.0, 48.0)
-TABTEST landscape-Library-page: Library
+TABTEST landscape-Library-page: Library | tab=Library taps=0 id=5E9A hidden=false kb=false
 TABTEST landscape-after-scroll-page: Library
-Tests/UI/TabUITests.swift:74: error: -[eLibraryUITests.TabUITests testTabs] : XCTAssertEqual failed: ("Library") is not equal to ("Discover") - landscape: tabs stopped working after scrolling
-Test Case '-[eLibraryUITests.TabUITests testTabs]' failed (189.843 seconds).
-	 Executed 1 test, with 6 failures (0 unexpected) in 189.843 (190.051) seconds
-	 Executed 1 test, with 6 failures (0 unexpected) in 189.843 (190.146) seconds
-	 Executed 1 test, with 6 failures (0 unexpected) in 189.843 (190.151) seconds
+Tests/UI/TabUITests.swift:80: error: -[eLibraryUITests.TabUITests testTabs] : XCTAssertEqual failed: ("Library") is not equal to ("Discover") - landscape: tabs stopped working after scrolling
+Test Case '-[eLibraryUITests.TabUITests testTabs]' failed (96.667 seconds).
+	 Executed 1 test, with 6 failures (0 unexpected) in 96.667 (96.694) seconds
+	 Executed 1 test, with 6 failures (0 unexpected) in 96.667 (96.695) seconds
+	 Executed 1 test, with 6 failures (0 unexpected) in 96.667 (96.700) seconds

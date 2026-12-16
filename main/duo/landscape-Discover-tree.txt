@@ -1,135 +1,136 @@
-Optional(Attributes: Application, 0x10739d540, pid: 18140, label: 'eLibrary'
+Optional(Attributes: Application, 0x10a05e1c0, pid: 15862, label: 'eLibrary'
 Element subtree:
- →Application, 0x10739d540, pid: 18140, label: 'eLibrary'
-    Window (Main), 0x10739e300, {{0.0, 0.0}, {466.0, 678.0}}
-      Other, 0x10739d2c0, {{0.0, 0.0}, {466.0, 678.0}}
-        Other, 0x10739d180, {{0.0, 0.0}, {466.0, 678.0}}
-          Other, 0x10739e580, {{0.0, 0.0}, {466.0, 678.0}}
-            Other, 0x10739fe80, {{0.0, 0.0}, {466.0, 678.0}}
-              ScrollView, 0x10739fac0, {{0.0, 0.0}, {466.0, 678.0}}
-                Other, 0x10739e800, {{0.0, 0.0}, {466.0, 1802.0}}
-                  StaticText, 0x10739df40, {{20.0, 9.7}, {111.0, 40.7}}, label: 'Library'
-                  Button, 0x10739f700, {{143.0, 8.0}, {44.0, 44.0}}, identifier: 'doc.badge.plus', label: 'Add from Files'
-                  Image, 0x10739fd40, {{38.0, 87.7}, {16.3, 16.7}}, identifier: 'magnifyingglass', label: 'Search'
-                  TextField, 0x10739c500, {{66.3, 85.0}, {225.7, 22.0}}, placeholderValue: 'Search your library'
-                  Button, 0x10739f200, {{318.0, 74.0}, {44.0, 44.0}}, label: 'Sort, Recently Read'
-                    Button, 0x10739c8c0, {{318.0, 74.0}, {44.0, 44.0}}
-                      Image, 0x10739f840, {{318.0, 74.0}, {44.0, 44.0}}, identifier: 'arrow.up.arrow.down', label: 'Sort'
-                  ScrollView, 0x10739f480, {{20.0, 140.0}, {426.0, 34.0}}
-                    Other, 0x10739e6c0, {{20.0, 140.0}, {407.0, 34.0}}
-                      Button, 0x10739cf00, {{20.0, 140.0}, {46.7, 34.0}}, label: 'All'
-                      Button, 0x10739f5c0, {{74.7, 140.0}, {86.3, 34.0}}, label: 'Reading'
-                      Button, 0x10739f340, {{169.0, 140.0}, {88.3, 34.0}}, label: 'Finished'
-                      Button, 0x10739e440, {{265.3, 140.0}, {72.0, 34.0}}, label: 'Books'
-                      Button, 0x10739f980, {{345.3, 140.0}, {81.7, 34.0}}, label: 'Comics'
-                  Other, 0x10739ee40, {{19.8, 195.8}, {426.5, 1348.2}}
-                    Button, 0x10739f0c0, {{19.8, 195.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10739ef80, {{20.0, 196.0}, {96.0, 144.0}}
-                      StaticText, 0x10739e940, {{20.0, 348.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10739ebc0, {{20.0, 389.7}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10722b340, {{129.8, 195.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x107228f00, {{130.0, 196.0}, {96.0, 144.0}}
-                      StaticText, 0x10722b840, {{130.0, 348.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10722b5c0, {{130.0, 389.7}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10722b980, {{239.8, 195.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10722bac0, {{240.0, 196.0}, {96.0, 144.0}}
-                      StaticText, 0x10722b700, {{240.0, 348.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x107229040, {{240.0, 389.7}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10a8f7ac0, {{349.8, 195.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10a8f7d40, {{350.0, 196.0}, {96.0, 144.0}}
-                      StaticText, 0x10a8f7c00, {{350.0, 348.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10a8f7840, {{350.0, 389.7}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10a8f7700, {{19.8, 423.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10a8f7e80, {{20.0, 424.0}, {96.0, 144.0}}
-                      StaticText, 0x10a8f7480, {{20.0, 576.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10a8f7200, {{20.0, 617.7}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10a8f7340, {{129.8, 423.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10a8f7980, {{130.0, 424.0}, {96.0, 144.0}}
-                      StaticText, 0x10a8f75c0, {{130.0, 576.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10a8f4280, {{130.0, 617.7}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10a8f4140, {{239.8, 423.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10a8f4780, {{240.0, 424.0}, {96.0, 144.0}}
-                      StaticText, 0x10a8f43c0, {{240.0, 576.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10a8f4000, {{240.0, 617.7}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10a8f4640, {{349.8, 423.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10a8f4c80, {{350.0, 424.0}, {96.0, 144.0}}
-                      StaticText, 0x10a8f48c0, {{350.0, 576.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10a8f4500, {{350.0, 617.7}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10a8f4b40, {{19.8, 651.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10a8f5180, {{20.0, 652.0}, {96.0, 144.0}}
-                      StaticText, 0x10a8f4dc0, {{20.0, 804.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10a8f4a00, {{20.0, 845.7}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10a8f5040, {{129.8, 651.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10a8f5680, {{130.0, 652.0}, {96.0, 144.0}}
-                      StaticText, 0x10a8f52c0, {{130.0, 804.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10a8f4f00, {{130.0, 845.7}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10a8f5540, {{239.8, 651.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10a8f5b80, {{240.0, 652.0}, {96.0, 144.0}}
-                      StaticText, 0x10a8f57c0, {{240.0, 804.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10a8f5400, {{240.0, 845.7}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10a8f5a40, {{349.8, 651.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10a8f6080, {{350.0, 652.0}, {96.0, 144.0}}
-                      StaticText, 0x10a8f5cc0, {{350.0, 804.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10a8f5e00, {{350.0, 845.7}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10a8f5900, {{19.8, 879.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10a8f5f40, {{20.0, 880.0}, {96.0, 144.0}}
-                      StaticText, 0x10a8f61c0, {{20.0, 1032.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10a8f6300, {{20.0, 1073.7}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10a8f6440, {{129.8, 879.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10a8f6a80, {{130.0, 880.0}, {96.0, 144.0}}
-                      StaticText, 0x10a8f66c0, {{130.0, 1032.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10a8f6800, {{130.0, 1073.7}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10a8f6940, {{239.8, 879.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10a8f6e40, {{240.0, 880.0}, {96.0, 144.0}}
-                      StaticText, 0x10a8f6580, {{240.0, 1032.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10a8f6bc0, {{240.0, 1073.7}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10a8f6d00, {{349.8, 879.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x114000000, {{350.0, 880.0}, {96.0, 144.0}}
-                      StaticText, 0x114000140, {{350.0, 1032.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x114000280, {{350.0, 1073.7}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x1140003c0, {{19.8, 1107.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x114000500, {{20.0, 1108.0}, {96.0, 144.0}}
-                      StaticText, 0x114000640, {{20.0, 1260.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x114000780, {{20.0, 1301.7}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x1140008c0, {{129.8, 1107.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x114000a00, {{130.0, 1108.0}, {96.0, 144.0}}
-                      StaticText, 0x114000b40, {{130.0, 1260.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x114000c80, {{130.0, 1301.7}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x114000dc0, {{239.8, 1107.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x114000f00, {{240.0, 1108.0}, {96.0, 144.0}}
-                      StaticText, 0x114001040, {{240.0, 1260.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x114001180, {{240.0, 1301.7}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x1140012c0, {{349.8, 1107.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x114001400, {{350.0, 1108.0}, {96.0, 144.0}}
-                      StaticText, 0x114001540, {{350.0, 1260.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x114001680, {{350.0, 1301.7}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x1140017c0, {{19.8, 1335.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x114001900, {{20.0, 1336.0}, {96.0, 144.0}}
-                      StaticText, 0x114001a40, {{20.0, 1488.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x114001b80, {{20.0, 1529.7}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x114001cc0, {{129.8, 1335.8}, {96.5, 190.2}}, label: 'UITest Book, Test Author, UITest Book, Test Author'
-                      StaticText, 0x114001e00, {{139.6, 1345.6}, {69.3, 13.3}}, label: 'UITest Book'
-                      StaticText, 0x114001f40, {{139.6, 1459.4}, {52.3, 11.0}}, label: 'Test Author'
-                      StaticText, 0x114002080, {{130.0, 1488.0}, {75.7, 15.7}}, label: 'UITest Book'
-                      StaticText, 0x1140021c0, {{130.0, 1511.7}, {65.3, 14.3}}, label: 'Test Author'
-                    Button, 0x114002300, {{239.8, 1335.8}, {96.5, 190.2}}, label: 'UITest Book, Test Author, UITest Book, Test Author'
-                      StaticText, 0x114002440, {{249.6, 1345.6}, {69.3, 13.3}}, label: 'UITest Book'
-                      StaticText, 0x114002580, {{249.6, 1459.4}, {52.3, 11.0}}, label: 'Test Author'
-                      StaticText, 0x1140026c0, {{240.0, 1488.0}, {75.7, 15.7}}, label: 'UITest Book'
-                      StaticText, 0x114002800, {{240.0, 1511.7}, {65.3, 14.3}}, label: 'Test Author'
-                    Button, 0x114002940, {{349.8, 1335.8}, {96.5, 190.2}}, label: 'UITest Book, Test Author, UITest Book, Test Author'
-                      StaticText, 0x114002a80, {{359.6, 1345.6}, {69.3, 13.3}}, label: 'UITest Book'
-                      StaticText, 0x114002bc0, {{359.6, 1459.4}, {52.3, 11.0}}, label: 'Test Author'
-                      StaticText, 0x114002d00, {{350.0, 1488.0}, {75.7, 15.7}}, label: 'UITest Book'
-                      StaticText, 0x114002e40, {{350.0, 1511.7}, {65.3, 14.3}}, label: 'Test Author'
-              Button, 0x114002f80, {{400.0, 470.0}, {48.0, 48.0}}, identifier: 'books.vertical.fill', label: 'Library', Selected
-              Button, 0x1140030c0, {{400.0, 524.0}, {48.0, 48.0}}, identifier: 'magnifyingglass', label: 'Discover'
-              Button, 0x114003200, {{400.0, 578.0}, {48.0, 48.0}}, identifier: 'slider.horizontal.3', label: 'Settings'
+ →Application, 0x10a05e1c0, pid: 15862, label: 'eLibrary'
+    Window (Main), 0x10a05e300, {{0.0, 0.0}, {466.0, 678.0}}
+      Other, 0x10a05f700, {{0.0, 0.0}, {466.0, 678.0}}
+        Other, 0x10a05f980, {{0.0, 0.0}, {466.0, 678.0}}
+          Other, 0x10a05f0c0, {{0.0, 0.0}, {466.0, 678.0}}
+            Other, 0x10a05ea80, {{0.0, 0.0}, {466.0, 678.0}}
+              StaticText, 0x10a05ee40, {{0.0, 0.0}, {202.0, 9.7}}, identifier: 'debug.root', label: 'tab=Library taps=0 id=5E9A hidden=false kb=false'
+              ScrollView, 0x10a05d2c0, {{0.0, 0.0}, {466.0, 678.0}}
+                Other, 0x10a05df40, {{0.0, 0.0}, {466.0, 1802.0}}
+                  StaticText, 0x10a05da40, {{20.0, 9.7}, {111.0, 40.7}}, label: 'Library'
+                  Button, 0x10a05e940, {{143.0, 8.0}, {44.0, 44.0}}, identifier: 'doc.badge.plus', label: 'Add from Files'
+                  Image, 0x10a05e440, {{38.0, 87.7}, {16.3, 16.7}}, identifier: 'magnifyingglass', label: 'Search'
+                  TextField, 0x10a05fe80, {{66.3, 85.0}, {225.7, 22.0}}, placeholderValue: 'Search your library'
+                  Button, 0x10a05ef80, {{318.0, 74.0}, {44.0, 44.0}}, label: 'Sort, Recently Read'
+                    Button, 0x10a05fd40, {{318.0, 74.0}, {44.0, 44.0}}
+                      Image, 0x10a05f340, {{318.0, 74.0}, {44.0, 44.0}}, identifier: 'arrow.up.arrow.down', label: 'Sort'
+                  ScrollView, 0x10a05d400, {{20.0, 140.0}, {426.0, 34.0}}
+                    Other, 0x10a05e6c0, {{20.0, 140.0}, {407.0, 34.0}}
+                      Button, 0x10a05fac0, {{20.0, 140.0}, {46.7, 34.0}}, label: 'All'
+                      Button, 0x10a05f840, {{74.7, 140.0}, {86.3, 34.0}}, label: 'Reading'
+                      Button, 0x10a05f5c0, {{169.0, 140.0}, {88.3, 34.0}}, label: 'Finished'
+                      Button, 0x10a05ebc0, {{265.3, 140.0}, {72.0, 34.0}}, label: 'Books'
+                      Button, 0x10a05de00, {{345.3, 140.0}, {81.7, 34.0}}, label: 'Comics'
+                  Other, 0x10a05f480, {{19.8, 195.8}, {426.5, 1348.2}}
+                    Button, 0x10a05d7c0, {{19.8, 195.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x10a05d900, {{20.0, 196.0}, {96.0, 144.0}}
+                      StaticText, 0x10a05e080, {{20.0, 348.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x107255400, {{20.0, 389.7}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x107257840, {{129.8, 195.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x107257980, {{130.0, 196.0}, {96.0, 144.0}}
+                      StaticText, 0x107257ac0, {{130.0, 348.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x107257d40, {{130.0, 389.7}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x107257e80, {{239.8, 195.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x107257c00, {{240.0, 196.0}, {96.0, 144.0}}
+                      StaticText, 0x107255540, {{240.0, 348.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x10a8eb480, {{240.0, 389.7}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x10a8eb5c0, {{349.8, 195.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x10a8ebe80, {{350.0, 196.0}, {96.0, 144.0}}
+                      StaticText, 0x10a8eb980, {{350.0, 348.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x10a8ebac0, {{350.0, 389.7}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x10a8eb700, {{19.8, 423.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x10a8eb840, {{20.0, 424.0}, {96.0, 144.0}}
+                      StaticText, 0x10a8eb340, {{20.0, 576.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x10a8ebd40, {{20.0, 617.7}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x10a8ebc00, {{129.8, 423.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x10a8e8500, {{130.0, 424.0}, {96.0, 144.0}}
+                      StaticText, 0x10a8e8000, {{130.0, 576.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x10a8e8280, {{130.0, 617.7}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x10a8e83c0, {{239.8, 423.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x10a8e8a00, {{240.0, 424.0}, {96.0, 144.0}}
+                      StaticText, 0x10a8e8140, {{240.0, 576.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x10a8e8780, {{240.0, 617.7}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x10a8e88c0, {{349.8, 423.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x10a8e8f00, {{350.0, 424.0}, {96.0, 144.0}}
+                      StaticText, 0x10a8e8640, {{350.0, 576.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x10a8e8c80, {{350.0, 617.7}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x10a8e8dc0, {{19.8, 651.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x10a8e9400, {{20.0, 652.0}, {96.0, 144.0}}
+                      StaticText, 0x10a8e8b40, {{20.0, 804.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x10a8e9180, {{20.0, 845.7}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x10a8e92c0, {{129.8, 651.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x10a8e9900, {{130.0, 652.0}, {96.0, 144.0}}
+                      StaticText, 0x10a8e9040, {{130.0, 804.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x10a8e9680, {{130.0, 845.7}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x10a8e97c0, {{239.8, 651.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x10a8e9e00, {{240.0, 652.0}, {96.0, 144.0}}
+                      StaticText, 0x10a8e9540, {{240.0, 804.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x10a8e9b80, {{240.0, 845.7}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x10a8e9cc0, {{349.8, 651.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x10a8ea300, {{350.0, 652.0}, {96.0, 144.0}}
+                      StaticText, 0x10a8e9f40, {{350.0, 804.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x10a8e9a40, {{350.0, 845.7}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x10a8ea1c0, {{19.8, 879.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x10a8ea800, {{20.0, 880.0}, {96.0, 144.0}}
+                      StaticText, 0x10a8ea440, {{20.0, 1032.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x10a8ea580, {{20.0, 1073.7}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x10a8ea080, {{129.8, 879.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x10a8ea6c0, {{130.0, 880.0}, {96.0, 144.0}}
+                      StaticText, 0x10a8ea940, {{130.0, 1032.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x10a8eaa80, {{130.0, 1073.7}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x10a8eabc0, {{239.8, 879.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x10a8ead00, {{240.0, 880.0}, {96.0, 144.0}}
+                      StaticText, 0x10a8eae40, {{240.0, 1032.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x10a8eaf80, {{240.0, 1073.7}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x113f44000, {{349.8, 879.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x113f44140, {{350.0, 880.0}, {96.0, 144.0}}
+                      StaticText, 0x113f44280, {{350.0, 1032.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x113f443c0, {{350.0, 1073.7}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x113f44500, {{19.8, 1107.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x113f44640, {{20.0, 1108.0}, {96.0, 144.0}}
+                      StaticText, 0x113f44780, {{20.0, 1260.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x113f448c0, {{20.0, 1301.7}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x113f44a00, {{129.8, 1107.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x113f44b40, {{130.0, 1108.0}, {96.0, 144.0}}
+                      StaticText, 0x113f44c80, {{130.0, 1260.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x113f44dc0, {{130.0, 1301.7}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x113f44f00, {{239.8, 1107.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x113f45040, {{240.0, 1108.0}, {96.0, 144.0}}
+                      StaticText, 0x113f45180, {{240.0, 1260.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x113f452c0, {{240.0, 1301.7}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x113f45400, {{349.8, 1107.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x113f45540, {{350.0, 1108.0}, {96.0, 144.0}}
+                      StaticText, 0x113f45680, {{350.0, 1260.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x113f457c0, {{350.0, 1301.7}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x113f45900, {{19.8, 1335.8}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x113f45a40, {{20.0, 1336.0}, {96.0, 144.0}}
+                      StaticText, 0x113f45b80, {{20.0, 1488.0}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x113f45cc0, {{20.0, 1529.7}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x113f45e00, {{129.8, 1335.8}, {96.5, 190.2}}, label: 'UITest Book, Test Author, UITest Book, Test Author'
+                      StaticText, 0x113f45f40, {{139.6, 1345.6}, {69.3, 13.3}}, label: 'UITest Book'
+                      StaticText, 0x113f46080, {{139.6, 1459.4}, {52.3, 11.0}}, label: 'Test Author'
+                      StaticText, 0x113f461c0, {{130.0, 1488.0}, {75.7, 15.7}}, label: 'UITest Book'
+                      StaticText, 0x113f46300, {{130.0, 1511.7}, {65.3, 14.3}}, label: 'Test Author'
+                    Button, 0x113f46440, {{239.8, 1335.8}, {96.5, 190.2}}, label: 'UITest Book, Test Author, UITest Book, Test Author'
+                      StaticText, 0x113f46580, {{249.6, 1345.6}, {69.3, 13.3}}, label: 'UITest Book'
+                      StaticText, 0x113f466c0, {{249.6, 1459.4}, {52.3, 11.0}}, label: 'Test Author'
+                      StaticText, 0x113f46800, {{240.0, 1488.0}, {75.7, 15.7}}, label: 'UITest Book'
+                      StaticText, 0x113f46940, {{240.0, 1511.7}, {65.3, 14.3}}, label: 'Test Author'
+                    Button, 0x113f46a80, {{349.8, 1335.8}, {96.5, 190.2}}, label: 'UITest Book, Test Author, UITest Book, Test Author'
+                      StaticText, 0x113f46bc0, {{359.6, 1345.6}, {69.3, 13.3}}, label: 'UITest Book'
+                      StaticText, 0x113f46d00, {{359.6, 1459.4}, {52.3, 11.0}}, label: 'Test Author'
+                      StaticText, 0x113f46e40, {{350.0, 1488.0}, {75.7, 15.7}}, label: 'UITest Book'
+                      StaticText, 0x113f46f80, {{350.0, 1511.7}, {65.3, 14.3}}, label: 'Test Author'
+              Button, 0x113f470c0, {{400.0, 470.0}, {48.0, 48.0}}, identifier: 'books.vertical.fill', label: 'Library', Selected
+              Button, 0x113f47200, {{400.0, 524.0}, {48.0, 48.0}}, identifier: 'magnifyingglass', label: 'Discover'
+              Button, 0x113f47340, {{400.0, 578.0}, {48.0, 48.0}}, identifier: 'slider.horizontal.3', label: 'Settings'
 Path to element:
- →Application, 0x10739d540, pid: 18140, label: 'eLibrary'
+ →Application, 0x10a05e1c0, pid: 15862, label: 'eLibrary'
 Query chain:
  →Find: Target Application 'com.jakebway.elibrary'
   Output: {
-    Application, 0x114003340, pid: 18140, label: 'eLibrary'
+    Application, 0x113f47480, pid: 15862, label: 'eLibrary'
   }
 )
