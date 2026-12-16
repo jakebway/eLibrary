@@ -24,24 +24,26 @@ struct RootView: View {
     @State private var duoStrip: CGFloat = 0     // remembered while folded, so hiding the status bar can't flip the layout to a bottom bar
 
     var body: some View {
+        // Everything here is laid out against the WHOLE screen (the root ignores every safe area) and the system insets
+        // are added back by hand, read from the window. Hiding the status bar or the strip beside it therefore never
+        // changes the layout width or height, so scrolling can't jump or loop while it comes and goes.
         GeometryReader { geo in
-            // On the folded iPhone Duo the system keeps a strip on the trailing edge for the status widget and camera.
-            // The layout itself stays left of it (so taps behave like everywhere else); the pages are widened by the
-            // strip so they draw under it (no black bar), and the pill is shifted into it, centred under the widget.
-            // On every other screen shape it is a normal bottom bar.
-            let seen = geo.safeAreaInsets.trailing
-            // The inner (unfolded) screen is wider than 500 pt and has no strip, so never reuse the folded width there.
-            let folded = geo.size.width + (seen > 30 ? seen : 0) <= 500
-            let strip = seen > 30 ? seen : (folded ? duoStrip : 0)
-            let cover = strip > 30                // folded: the pill lives in the system strip
+            let win = Self.windowInsets()
+            let screenW = geo.size.width
+            // Folded, the iPhone Duo keeps a strip on the trailing edge for the status widget and camera. Pages draw under
+            // it (no black bar); the pill sits in it, centred under the widget.
+            let folded = screenW <= 500
+            let seenStrip = win.right
+            let strip = seenStrip > 30 ? seenStrip : (folded ? duoStrip : 0)     // remembered while the status bar is away
+            let cover = folded && strip > 30
             // Both unfolded Duo screens (portrait and landscape) have no strip but are nearly square, unlike any other
             // iPhone, so they get the same floating side pill, 12 pt in from the edge.
-            let ratio = geo.size.width / max(geo.size.height, 1)
+            let ratio = screenW / max(geo.size.height, 1)
             let inner = !cover && UIDevice.current.userInterfaceIdiom == .phone && ratio > 0.6 && ratio < 1.6
             let side = cover || inner
-            let wide = !cover && geo.size.width > 500
+            let wide = !cover && screenW > 500
             ZStack(alignment: .bottomTrailing) {
-                Theme.bg.ignoresSafeArea()
+                Theme.bg
                 Group {
                     switch tab {
                     case .library: LibraryView(openBook: open, goDiscover: { withAnimation(.snappy) { tab = .discover } })
@@ -50,14 +52,14 @@ struct RootView: View {
                     }
                 }
                 .environment(\.stripInset, cover ? strip : 0)
-                .safeAreaInset(edge: .bottom, spacing: 0) { if !side && !chrome.menuHidden { bottomBar.transition(.move(edge: .bottom)) } }
-                // The pages draw under every system area and add the status bar's height back themselves. Hiding the
-                // status bar then changes nothing the scroll view can see, so it can't jump or loop (FlashDown does the same).
-                // On the unfolded screen only the top-right corner holds the status widget, so pages start at the top.
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if !side && !chrome.menuHidden { bottomBar.padding(.bottom, win.bottom).transition(.move(edge: .bottom)) }
+                }
+                // The status bar's height, added by hand while it shows. On the unfolded screen only the top-right corner
+                // holds the status widget, so pages start at the very top there.
                 .padding(.top, wide || chrome.hidden ? 0 : topSeen)
-                .ignoresSafeArea(.container, edges: [.trailing, .top])
-                .frame(width: geo.size.width + (cover && seen > 30 ? strip : 0), height: geo.size.height)
-                .frame(width: geo.size.width, height: geo.size.height, alignment: .leading)
+                .padding(.leading, cover || wide ? 0 : win.left)
+                .frame(width: screenW, height: geo.size.height, alignment: .topLeading)
                 .transition(.opacity)
 
                 if side {
@@ -65,23 +67,33 @@ struct RootView: View {
                         if tab == .settings { statCircles.transition(.opacity) }
                         sideBar
                     }
-                    .offset(x: cover ? (strip + 60) / 2 : 0)   // folded: the 60 pt column moves from the content's edge to the strip's middle
-                    .padding(.trailing, cover ? 0 : 12)
-                    .padding(.bottom, 12)
+                    .padding(.trailing, cover ? max(8, (strip - 60) / 2) : 12)   // folded: centred in the strip
+                    .padding(.bottom, 12 + win.bottom)
                     .opacity(chrome.menuHidden ? 0 : 1)
                     .offset(y: chrome.menuHidden ? 160 : 0)
                     .allowsHitTesting(!chrome.menuHidden)
                     .animation(.snappy, value: tab)
                 }
             }
+            .frame(width: screenW, height: geo.size.height)
             .animation(ChromeState.animation, value: chrome.menuHidden)
             .onChange(of: tab) { _, _ in withAnimation(ChromeState.animation) { chrome.hidden = false } }
-            // Folding, unfolding or rotating re-lays everything out: start again with the menu and status bar showing.
-            .onChange(of: Int(geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing)) { _, _ in chrome.keyboard = false; chrome.hidden = false }   // the whole screen's width: unlike the layout width it doesn't move when the status bar hides
-            .onChange(of: seen) { _, v in if v > 30 { duoStrip = v } }
-            .onAppear { if seen > 30 { duoStrip = seen }; topSeen = geo.safeAreaInsets.top }
-            .onChange(of: geo.safeAreaInsets.top) { _, v in if !chrome.hidden { topSeen = v } }
+            // Folding, unfolding or rotating changes the screen's width: start again with the menu and status bar showing.
+            .onChange(of: Int(screenW)) { _, _ in
+                chrome.keyboard = false; chrome.hidden = false
+                let w = Self.windowInsets()
+                if w.right > 30 { duoStrip = w.right }
+                if !chrome.hidden { topSeen = w.top }
+            }
+            .onChange(of: chrome.hidden) { _, hidden in if !hidden { topSeen = Self.windowInsets().top } }
+            .onAppear {
+                let w = Self.windowInsets()
+                if w.right > 30 { duoStrip = w.right }
+                topSeen = w.top
+            }
         }
+        .ignoresSafeArea(.all, edges: .all)
+        .background(Theme.bg.ignoresSafeArea())
         .environmentObject(chrome)
         // Only a keyboard that is really on screen hides the menu (folding and unfolding can post stray notifications).
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
@@ -93,7 +105,6 @@ struct RootView: View {
             withAnimation(ChromeState.animation) { chrome.keyboard = false }
         }
         .statusBarHidden(chrome.hidden)
-        .animation(ChromeState.animation, value: chrome.hidden)
         .fullScreenCover(item: $reader) { req in
             if req.book.isComic {
                 ComicReaderScreen(book: req.book, library: library) { reader = nil }
@@ -106,11 +117,12 @@ struct RootView: View {
         }
     }
 
-    /// The window's own trailing inset: the Duo's status strip. Unlike the view's, it stays put when pages draw under the strip.
-    private static func windowTrailing() -> CGFloat {
+    /// The window's own safe-area insets (status bar, home indicator, the Duo's strip). Unlike the view's, they are
+    /// there even though the root draws under all of them.
+    private static func windowInsets() -> UIEdgeInsets {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let windows: [UIWindow] = scenes.flatMap { $0.windows }
-        return windows.first(where: { $0.isKeyWindow })?.safeAreaInsets.right ?? 0
+        return (windows.first(where: { $0.isKeyWindow }) ?? windows.first)?.safeAreaInsets ?? .zero
     }
 
     private func open(_ b: LocalBook) {
