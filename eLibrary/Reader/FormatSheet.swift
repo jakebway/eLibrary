@@ -130,7 +130,7 @@ struct FormatSheet: View {
             optionalSlider("Word spacing", $model.prefs.wordSpacing, 0...1.0, step: 0.05, fallback: 0) { String(format: "%.2f", $0) }
             optionalSlider("Letter spacing", $model.prefs.letterSpacing, 0...1.0, step: 0.02, fallback: 0) { String(format: "%.2f", $0) }
             labeled("Page margins", value: String(format: "%.1f×", model.prefs.margins)) {
-                Slider(value: $model.prefs.margins, in: 0...4, step: 0.1)
+                fineSlider($model.prefs.margins, 0...4, step: 0.1)
             }
             VStack(alignment: .leading, spacing: 8) {
                 Text("Alignment").font(.subheadline.weight(.semibold)).foregroundStyle(.white)
@@ -169,8 +169,25 @@ struct FormatSheet: View {
                     Button { value.wrappedValue = nil } label: { Image(systemName: "arrow.uturn.backward.circle.fill").foregroundStyle(Theme.text2) }.buttonStyle(.plain)
                 }
             }
-            Slider(value: Binding(get: { value.wrappedValue ?? fallback }, set: { value.wrappedValue = $0 }), in: range, step: step)
+            fineSlider(Binding(get: { value.wrappedValue ?? fallback }, set: { value.wrappedValue = $0 }), range, step: step)
                 .opacity(value.wrappedValue == nil ? 0.55 : 1)
+        }
+    }
+
+    /// A slider with a minus and a plus at its ends for fine tuning, one step at a time.
+    private func fineSlider(_ value: Binding<Double>, _ range: ClosedRange<Double>, step: Double) -> some View {
+        func nudge(_ d: Double) {
+            let v = (value.wrappedValue + d).rounded(toPlaces: 3)
+            value.wrappedValue = min(range.upperBound, max(range.lowerBound, v))
+        }
+        return HStack(spacing: 12) {
+            Button { nudge(-step) } label: {
+                Image(systemName: "minus").font(.system(size: 14, weight: .bold)).frame(width: 40, height: 36).background(Theme.cardHi, in: Capsule())
+            }.buttonStyle(.plain).accessibilityLabel("Decrease")
+            Slider(value: value, in: range, step: step)
+            Button { nudge(step) } label: {
+                Image(systemName: "plus").font(.system(size: 14, weight: .bold)).frame(width: 40, height: 36).background(Theme.cardHi, in: Capsule())
+            }.buttonStyle(.plain).accessibilityLabel("Increase")
         }
     }
 

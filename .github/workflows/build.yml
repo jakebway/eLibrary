@@ -31,6 +31,9 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      - name: Number the build
+        run: sed -i "s/CURRENT_PROJECT_VERSION: '1'/CURRENT_PROJECT_VERSION: '${{ github.run_number }}'/" project.yml
+
       - name: Build the app
         run: bash Scripts/build-ipa.sh
 

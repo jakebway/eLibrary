@@ -3,9 +3,9 @@
 
 # eLibrary
 
-### The KOReader Z-Library plugin, as a native iPhone app with its own reader.
+### The KOReader Z-Library plugin experience, as a native iPhone app with its own reader and comic support.
 
-Search Z-Library, download in one tap, and read EPUB and PDF with page curl, Kindle-style text controls and a Liquid Glass interface, with a trailing side tab bar on the iPhone Duo. Everything the [zlibrary.koplugin](https://github.com/ZlibraryKO/zlibrary.koplugin) does inside KOReader, on iOS.
+Search Z-Library, download in one tap, and read EPUB and PDF with page curl, Kindle-style text controls and a Liquid Glass interface, with a trailing side tab bar on the iPhone Duo. Everything the [zlibrary.koplugin](https://github.com/ZlibraryKO/zlibrary.koplugin) does inside KOReader, on iOS, plus comics, which KOReader has never really done well.
 
 [Install](#install-no-computer-needed) •
 [Features](#features) •
@@ -18,6 +18,8 @@ Search Z-Library, download in one tap, and read EPUB and PDF with page curl, Kin
 ## About
 
 [KOReader](https://github.com/koreader/koreader) has a popular plugin that lets you search Z-Library and send books straight to your e-reader. There is nothing like it on iPhone. eLibrary is that idea rebuilt as an iOS app: the same unofficial Z-Library API, plus a reader of its own, so finding a book and opening it is one flow.
+
+KOReader is great for books but weak for comics. eLibrary keeps the KOReader-and-Z-Library way of working and adds a proper comic reader (CBZ, CBR, CB7 and PDF comics, with panel-by-panel reading) on the same shelf.
 
 It is not KOReader and does not contain any KOReader code. It is built in SwiftUI and sideloaded as an unsigned IPA from GitHub Actions, so you do not need a Mac to build or install it.
 

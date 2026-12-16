@@ -37,8 +37,8 @@ struct SettingsView: View {
                 comicsCard
                 fontsCard
                 libraryCard
-                aboutCard
                 serverCard
+                aboutCard
             }
             .padding(.leading, 20).padding(.trailing, 20 + strip + sideInset).padding(.top, 8).padding(.bottom, 30)
         }
@@ -223,7 +223,7 @@ struct SettingsView: View {
 
     private var aboutCard: some View {
         card("About") {
-            row("Version", Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")
+            row("Version", "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"))")
             Link(destination: URL(string: "https://github.com/jakebway/elibrary")!) {
                 HStack { Text("github.com/jakebway/elibrary"); Spacer(); Image(systemName: "arrow.up.right") }
                     .foregroundStyle(Theme.accent)

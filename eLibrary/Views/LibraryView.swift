@@ -174,17 +174,30 @@ struct LibraryView: View {
         }
     }
 
-    /// "42% · 35 min left" once there's a reading speed to go on, like Kindle's time left.
+    /// "42% · 35 min read" once you have some reading time on it.
     private func cardStatus(_ b: LocalBook) -> String {
         var parts = ["\(Int(b.progress * 100))%"]
-        if let left = b.secondsLeft, !b.isComic { parts.append(ReadTime.text(left) + " left") }
-        else if let read = b.readSeconds, read >= 60 { parts.append(ReadTime.text(read) + " read") }
+        if let read = b.readSeconds, read >= 60 { parts.append(ReadTime.text(read) + " read") }
         return parts.joined(separator: " · ")
     }
 
     private var searchField: some View {
         HStack(spacing: 10) {
             SearchField(prompt: "Search your library", text: $query)
+        }
+    }
+
+    /// "Books" and "Comics" only show up once there are comics on the shelf.
+    private var chips: some View {
+        HStack(spacing: 10) {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(Filter.allCases.filter { ($0 != .comics && $0 != .books) || library.books.contains(where: \.isComic) }, id: \.self) { f in
+                    Button { withAnimation(.snappy) { filter = f } } label: { Chip(text: f.rawValue, selected: filter == f) }.buttonStyle(.plain)
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
             Menu {
                 Section("Arrange the shelf by") {
                     ForEach(Sort.allCases, id: \.self) { opt in
@@ -196,18 +209,6 @@ struct LibraryView: View {
             }
             .accessibilityLabel("Arrange the shelf")
         }
-    }
-
-    /// "Books" and "Comics" only show up once there are comics on the shelf.
-    private var chips: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                ForEach(Filter.allCases.filter { ($0 != .comics && $0 != .books) || library.books.contains(where: \.isComic) }, id: \.self) { f in
-                    Button { withAnimation(.snappy) { filter = f } } label: { Chip(text: f.rawValue, selected: filter == f) }.buttonStyle(.plain)
-                }
-            }
-        }
-        .scrollIndicators(.hidden)
     }
 
     private var grid: some View {
