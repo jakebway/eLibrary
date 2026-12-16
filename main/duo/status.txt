@@ -1,0 +1,21 @@
+Test Case '-[eLibraryUITests.TabUITests testTabs]' started.
+TABTEST portrait-window: (0.0, 0.0, 466.0, 678.0)
+TABTEST portrait-Discover-button: exists=true hittable=true frame=(400.0, 524.0, 48.0, 48.0)
+TABTEST portrait-Discover-page: Discover | no readout
+TABTEST portrait-Settings-button: exists=true hittable=true frame=(400.0, 578.0, 48.0, 48.0)
+TABTEST portrait-Settings-page: Settings | no readout
+TABTEST portrait-Library-button: exists=true hittable=true frame=(400.0, 470.0, 48.0, 48.0)
+TABTEST portrait-Library-page: Library | no readout
+TABTEST portrait-after-scroll-page: Discover
+TABTEST landscape-window: (0.0, 0.0, 466.0, 678.0)
+TABTEST landscape-Discover-button: exists=true hittable=true frame=(400.0, 524.0, 48.0, 48.0)
+TABTEST landscape-Discover-page: Discover | no readout
+TABTEST landscape-Settings-button: exists=true hittable=true frame=(400.0, 578.0, 48.0, 48.0)
+TABTEST landscape-Settings-page: Settings | no readout
+TABTEST landscape-Library-button: exists=true hittable=true frame=(400.0, 470.0, 48.0, 48.0)
+TABTEST landscape-Library-page: Library | no readout
+TABTEST landscape-after-scroll-page: Discover
+Test Case '-[eLibraryUITests.TabUITests testTabs]' passed (90.470 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 90.470 (90.482) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 90.470 (90.494) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 90.470 (90.497) seconds
