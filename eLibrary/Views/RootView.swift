@@ -22,6 +22,7 @@ struct RootView: View {
     @StateObject private var chrome = ChromeState()
     @State private var instance = String(UUID().uuidString.prefix(4))   // UI test readout: changes if this view's state is rebuilt
     @State private var taps = 0
+    @State private var probe = "none"
     @State private var topSeen: CGFloat = 0      // the status bar's height while it shows; the pages then add it back by hand
     @State private var duoStrip: CGFloat = 0     // remembered while folded, so hiding the status bar can't flip the layout to a bottom bar
 
@@ -69,15 +70,22 @@ struct RootView: View {
                         if tab == .settings { statCircles.transition(.opacity) }
                         sideBar
                     }
-                    .padding(.trailing, cover ? max(8, (strip - 60) / 2) : 12)   // folded: centred in the strip
+                    .padding(.trailing, Self.off("left") ? 140 : (cover ? max(8, (strip - 60) / 2) : 12))   // folded: centred in the strip
                     .padding(.bottom, 12 + win.bottom)
                     .modifier(PillHide(hidden: chrome.menuHidden, enabled: !Self.off("hidemods")))
                     .animation(.snappy, value: tab)
                 }
             }
+            .overlay {
+                if Self.off("probe") {
+                    // UI test: a see-through layer over everything that records where touches land.
+                    Color.white.opacity(0.001)
+                        .onTapGesture(coordinateSpace: .global) { p in probe = "\(Int(p.x)),\(Int(p.y))" }
+                }
+            }
             .overlay(alignment: .topLeading) {
                 if Self.uiTest {
-                    Text("tab=\(tab.rawValue) taps=\(taps) id=\(instance) hidden=\(chrome.hidden) kb=\(chrome.keyboard) \(Self.windowStack())")
+                    Text("probe=\(probe) tab=\(tab.rawValue) taps=\(taps) id=\(instance) hidden=\(chrome.hidden) kb=\(chrome.keyboard) \(Self.windowStack())")
                         .font(.system(size: 8)).foregroundStyle(.white.opacity(0.5))
                         .accessibilityIdentifier("debug.root")
                         .allowsHitTesting(false)

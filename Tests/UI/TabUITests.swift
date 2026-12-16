@@ -82,6 +82,22 @@ final class TabUITests: XCTestCase {
         if l.exists { l.tap(); settle() }
     }
 
+    /// Where on the screen do touches reach the app? And does the pill work when it sits further left?
+    func testProbe() {
+        app.terminate(); app = XCUIApplication(); app.launchArguments = ["-uitestDebug", "-v_probe"]; app.launch(); settle(3)
+        let w = app.windows.firstMatch
+        for (x, y) in [(100, 300), (300, 548), (380, 548), (424, 548), (424, 300), (424, 100), (450, 548), (300, 660), (424, 660)] {
+            w.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)).tap(); settle(0.8)
+            note("probe-\(x)-\(y)", debug())
+        }
+        app.terminate(); app = XCUIApplication(); app.launchArguments = ["-uitestDebug", "-v_left"]; app.launch(); settle(3)
+        let b = app.buttons.matching(NSPredicate(format: "label == %@", "Discover")).firstMatch
+        note("left-button", "\(b.waitForExistence(timeout: 5)) \(b.frame)")
+        b.tap(); settle()
+        note("left-after-tap", currentPage() + " | " + debug())
+        shot("left-after-tap")
+    }
+
     /// Do taps reach the app at all on this simulator? Tapping the search field should bring up the keyboard.
     func testAnyTap() {
         settle(3)
