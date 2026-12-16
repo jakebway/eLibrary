@@ -26,11 +26,11 @@ struct DiscoverView: View {
                     // Next to the title, never in the top-right corner (the Duo's camera).
                     GlassIconButton(icon: "safari") { showBrowser = true }
                         .accessibilityLabel("Browser")
+                    if readest.signedIn { readestCard }
                 }
                 .id("top")
                 // The top rows stay clear of the status widget; shelves and results below run the full width.
                 Group {
-                    if readest.signedIn { readestCard }
                     searchBar
                     if !account.signedIn { signInCard }
                     if let error { errorBanner(error) }
@@ -105,15 +105,15 @@ struct DiscoverView: View {
     /// An optional extra, so it is a small quiet row rather than a card.
     private var readestCard: some View {
         Button { showReadest = true } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 Image(systemName: "arrow.down").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.accent)
-                Text("Download from Readest Library").font(.footnote.weight(.semibold)).foregroundStyle(.white)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.text3)
+                Text("Readest").font(.footnote.weight(.semibold)).foregroundStyle(.white)
             }
-            .padding(.horizontal, 14).frame(height: Theme.smallControlHeight)
+            .padding(.horizontal, 14).frame(height: Theme.controlHeight)
             .background(Theme.card, in: Capsule())
-        }.buttonStyle(.plain)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Download from Readest Library")
     }
 
     private var signInCard: some View {
