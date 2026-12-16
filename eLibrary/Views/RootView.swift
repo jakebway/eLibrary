@@ -72,11 +72,11 @@ struct RootView: View {
                     .opacity(chrome.menuHidden ? 0 : 1)
                     .offset(y: chrome.menuHidden ? 160 : 0)
                     .allowsHitTesting(!chrome.menuHidden)
+                    .animation(ChromeState.animation, value: chrome.menuHidden)   // only the pill animates, never the page
                     .animation(.snappy, value: tab)
                 }
             }
             .frame(width: screenW, height: geo.size.height)
-            .animation(ChromeState.animation, value: chrome.menuHidden)
             .onChange(of: tab) { _, _ in withAnimation(ChromeState.animation) { chrome.hidden = false } }
             // Folding, unfolding or rotating changes the screen's width: start again with the menu and status bar showing.
             .onChange(of: Int(screenW)) { _, _ in
@@ -104,7 +104,6 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             withAnimation(ChromeState.animation) { chrome.keyboard = false }
         }
-        .statusBarHidden(chrome.hidden)
         .fullScreenCover(item: $reader) { req in
             if req.book.isComic {
                 ComicReaderScreen(book: req.book, library: library) { reader = nil }
