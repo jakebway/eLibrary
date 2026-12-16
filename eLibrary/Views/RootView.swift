@@ -51,6 +51,7 @@ struct RootView: View {
                     case .settings: SettingsView()
                     }
                 }
+                .transition(.opacity)     // must sit on the page itself, not on a wrapper, or the pages stop swapping
                 .environment(\.stripInset, cover ? strip : 0)
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     if !side && !chrome.menuHidden { bottomBar.padding(.bottom, win.bottom).transition(.move(edge: .bottom)) }
@@ -60,7 +61,6 @@ struct RootView: View {
                 .padding(.top, wide || chrome.hidden ? 0 : topSeen)
                 .padding(.leading, cover || wide ? 0 : win.left)
                 .frame(width: screenW, height: geo.size.height, alignment: .topLeading)
-                .transition(.opacity)
 
                 if side {
                     VStack(spacing: 12) {
