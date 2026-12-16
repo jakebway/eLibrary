@@ -10,17 +10,31 @@ struct LibraryView: View {
     @State private var filter: Filter = .all
     @State private var query = ""
     @Environment(\.stripInset) private var strip
-    @AppStorage("librarySort") private var sort: Sort = .recent
 
+    /// Ways to re-arrange the whole shelf in one go. Picking one rewrites the library's order once; after that the
+    /// shelf stays as it is (new downloads on top) until you drag covers or pick another.
     enum Sort: String, CaseIterable { case recent = "Recently Read", added = "Recently Added", title = "Title", author = "Author", progress = "Progress" }
 
-    private func sorted(_ list: [LocalBook]) -> [LocalBook] {
+    private func arranged(_ list: [LocalBook], by sort: Sort) -> [LocalBook] {
         switch sort {
         case .recent: return list.sorted { ($0.lastOpened ?? $0.addedAt) > ($1.lastOpened ?? $1.addedAt) }
         case .added: return list.sorted { $0.addedAt > $1.addedAt }
         case .title: return list.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         case .author: return list.sorted { $0.author == $1.author ? $0.title.localizedStandardCompare($1.title) == .orderedAscending : $0.author.localizedStandardCompare($1.author) == .orderedAscending }
         case .progress: return list.sorted { $0.progress > $1.progress }
+        }
+    }
+
+    /// The shelf's order: the saved one, with anything not in it yet (new downloads) on top, newest first.
+    private func sorted(_ list: [LocalBook]) -> [LocalBook] {
+        let pos = Dictionary(uniqueKeysWithValues: library.manualOrder.enumerated().map { ($1, $0) })
+        return list.sorted {
+            switch (pos[$0.id], pos[$1.id]) {
+            case let (a?, b?): return a < b
+            case (nil, _?): return true
+            case (_?, nil): return false
+            default: return $0.addedAt > $1.addedAt
+            }
         }
     }
     @State private var toDelete: LocalBook?
@@ -171,11 +185,15 @@ struct LibraryView: View {
         HStack(spacing: 10) {
             SearchField(prompt: "Search your library", text: $query)
             Menu {
-                Picker("Sort by", selection: $sort) { ForEach(Sort.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                Section("Arrange the shelf by") {
+                    ForEach(Sort.allCases, id: \.self) { opt in
+                        Button(opt.rawValue) { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { library.setOrder(arranged(library.books, by: opt).map(\.id)) } }
+                    }
+                }
             } label: {
-                FieldIconButton(active: sort != .recent) { Image(systemName: "arrow.up.arrow.down") }
+                FieldIconButton(active: false) { Image(systemName: "arrow.up.arrow.down") }
             }
-            .accessibilityLabel("Sort, \(sort.rawValue)")
+            .accessibilityLabel("Arrange the shelf")
         }
     }
 

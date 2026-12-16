@@ -62,7 +62,7 @@ enum ReadTime {
 @MainActor
 final class LibraryStore: ObservableObject {
     @Published private(set) var books: [LocalBook] = []
-    /// The shelf order set by dragging covers around ("My Order" sort): book ids, first to last.
+    /// The shelf order (set by dragging covers or by the "arrange by" menu): book ids, first to last.
     @Published private(set) var manualOrder: [String] = UserDefaults.standard.stringArray(forKey: "libraryManualOrder") ?? []
     @Published var importing = 0
     /// Books being converted right now (book id → target format), and the last conversion that failed.
@@ -363,6 +363,12 @@ final class LibraryStore: ObservableObject {
         guard manualOrder.isEmpty || Set(ids).subtracting(manualOrder).count > 0 else { return }
         let known = Set(ids)
         manualOrder = ids + manualOrder.filter { !known.contains($0) }
+        UserDefaults.standard.set(manualOrder, forKey: "libraryManualOrder")
+    }
+
+    /// Replace the shelf's order (used by the "arrange by" menu).
+    func setOrder(_ ids: [String]) {
+        manualOrder = ids
         UserDefaults.standard.set(manualOrder, forKey: "libraryManualOrder")
     }
 
