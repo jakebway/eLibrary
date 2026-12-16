@@ -13,7 +13,11 @@ struct LibraryView: View {
     @State private var showNameAlert = false
     @State private var nameText = ""
     @State private var nameTarget: NameTarget = .new(nil)
-    enum NameTarget { case new(String?), rename(String) }
+    enum NameTarget { case new(String?), rename(String), newForSelection }
+    @State private var selecting = false
+    @State private var selected = Set<String>()
+    @State private var confirmDeleteSelected = false
+    @Environment(\.sideInset) private var side
     @State private var query = ""
     @Environment(\.stripInset) private var strip
 
@@ -58,6 +62,9 @@ struct LibraryView: View {
         case .new(let bookID):
             if let id = library.createCollection(nameText, with: bookID), bookID == nil { withAnimation(.snappy) { collectionID = id; filter = .all } }
         case .rename(let id): library.renameCollection(id, to: nameText)
+        case .newForSelection:
+            if let id = library.createCollection(nameText) { for b in selected { library.addToCollection(b, id) } }
+            toggleSelecting()
         }
     }
 
@@ -98,6 +105,10 @@ struct LibraryView: View {
             VStack(alignment: .leading, spacing: 22) {
                 PageHeader(title: "Library") {
                     GlassIconButton(icon: "doc.badge.plus") { addFromFiles() }
+                    if !library.books.isEmpty {
+                        GlassIconButton(icon: selecting ? "xmark" : "checkmark.circle", tint: selecting ? Theme.accent : nil) { toggleSelecting() }
+                            .accessibilityLabel(selecting ? "Done selecting" : "Select books")
+                    }
                         .accessibilityLabel("Add from Files")
                     if library.importing > 0 { ProgressView().tint(Theme.accent) }
                 }
@@ -124,6 +135,13 @@ struct LibraryView: View {
             .padding(.bottom, 30)
         }
         .scrollIndicators(.hidden)
+        .safeAreaInset(edge: .bottom) { if selecting { selectionBar.transition(.move(edge: .bottom).combined(with: .opacity)) } }
+        .confirmationDialog("Delete \(selected.count) book\(selected.count == 1 ? "" : "s")?", isPresented: $confirmDeleteSelected, titleVisibility: .visible) {
+            Button("Delete from device", role: .destructive) {
+                for b in library.books where selected.contains(b.id) { library.delete(b) }
+                toggleSelecting()
+            }
+        }
         .alert(alertTitle, isPresented: $showNameAlert) {
             TextField("Name", text: $nameText)
             Button("Save") { saveName() }
@@ -220,15 +238,38 @@ struct LibraryView: View {
 
     /// "Books" and "Comics" only show up once there are comics on the shelf.
     private var chips: some View {
-        HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 10) {
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    Menu {
+                        Section("Arrange the shelf by") {
+                            ForEach(Sort.allCases, id: \.self) { opt in
+                                Button(opt.rawValue) { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { library.setOrder(arranged(library.books, by: opt).map(\.id)) } }
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "arrow.up.arrow.down").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+                            .padding(.horizontal, 14).padding(.vertical, 9).background(Theme.cardHi, in: Capsule())
+                    }
+                    .accessibilityLabel("Arrange the shelf")
+                    ForEach(Filter.allCases.filter { ($0 != .comics && $0 != .books) || library.books.contains(where: \.isComic) }, id: \.self) { f in
+                        Button { withAnimation(.snappy) { filter = f; collectionID = nil } } label: { Chip(text: f.rawValue, selected: collectionID == nil && filter == f) }.buttonStyle(.plain)
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+            collectionsRow
+        }
+    }
+
+    /// Your collections get a row of their own so they are always one tap away.
+    private var collectionsRow: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                ForEach(Filter.allCases.filter { ($0 != .comics && $0 != .books) || library.books.contains(where: \.isComic) }, id: \.self) { f in
-                    Button { withAnimation(.snappy) { filter = f; collectionID = nil } } label: { Chip(text: f.rawValue, selected: collectionID == nil && filter == f) }.buttonStyle(.plain)
-                }
+                Image(systemName: "folder").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text3)
                 ForEach(library.collections) { c in
-                    Button { withAnimation(.snappy) { collectionID = c.id; filter = .all } } label: {
-                        Chip(text: c.name, selected: collectionID == c.id, icon: "folder")
+                    Button { withAnimation(.snappy) { collectionID = collectionID == c.id ? nil : c.id; filter = .all } } label: {
+                        Chip(text: "\(c.name) \(c.bookIDs.count)", selected: collectionID == c.id)
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
@@ -249,28 +290,59 @@ struct LibraryView: View {
                         return true
                     }
                 }
-                Button { nameTarget = .new(nil); nameText = ""; showNameAlert = true } label: { Chip(text: "New", icon: "plus") }
+                Button { nameTarget = .new(nil); nameText = ""; showNameAlert = true } label: { Chip(text: library.collections.isEmpty ? "New collection" : "New", icon: "plus") }
                     .buttonStyle(.plain).accessibilityLabel("New collection")
             }
         }
         .scrollIndicators(.hidden)
+    }
+
+    // MARK: Selecting
+
+    private func toggleSelecting() {
+        withAnimation(.snappy) { selecting.toggle(); selected = [] }
+    }
+
+    private func toggleSelect(_ b: LocalBook) {
+        if selected.contains(b.id) { selected.remove(b.id) } else { selected.insert(b.id) }
+    }
+
+    private var selectionBar: some View {
+        let ids = selected
+        return HStack(spacing: 8) {
+            Text(ids.isEmpty ? "Select books" : "\(ids.count) selected").font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
+            Spacer(minLength: 4)
+            Button { selected = Set(shown.map(\.id)) } label: { barLabel("checkmark.circle") }.accessibilityLabel("Select all")
             Menu {
-                Section("Arrange the shelf by") {
-                    ForEach(Sort.allCases, id: \.self) { opt in
-                        Button(opt.rawValue) { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { library.setOrder(arranged(library.books, by: opt).map(\.id)) } }
-                    }
+                ForEach(library.collections) { c in
+                    let all = !ids.isEmpty && ids.allSatisfy { c.bookIDs.contains($0) }
+                    Button {
+                        for id in ids { all ? library.removeFromCollection(id, c.id) : library.addToCollection(id, c.id) }
+                    } label: { Label(c.name, systemImage: all ? "checkmark" : "folder") }
                 }
-            } label: {
-                FieldIconButton(active: false) { Image(systemName: "arrow.up.arrow.down") }
-            }
-            .accessibilityLabel("Arrange the shelf")
+                Button { nameTarget = .newForSelection; nameText = ""; showNameAlert = true } label: { Label("New collection\u{2026}", systemImage: "plus") }
+            } label: { barLabel("folder.badge.plus") }
+                .disabled(ids.isEmpty).accessibilityLabel("Add to collection")
+            Button { for id in ids { library.setFinished(id, true) } ; toggleSelecting() } label: { barLabel("checkmark.seal") }
+                .disabled(ids.isEmpty).accessibilityLabel("Mark finished")
+            Button { confirmDeleteSelected = true } label: { barLabel("trash", tint: Theme.danger) }
+                .disabled(ids.isEmpty).accessibilityLabel("Delete")
+            Button { toggleSelecting() } label: { Text("Done").font(.subheadline.weight(.bold)).foregroundStyle(.black).padding(.horizontal, 14).frame(height: 36).background(Theme.accent, in: Capsule()) }
         }
+        .padding(.horizontal, 14).padding(.vertical, 8)
+        .background(Color(white: 0.12).opacity(0.96), in: Capsule())
+        .glass(Capsule())
+        .padding(.leading, 12).padding(.trailing, 12 + strip + side).padding(.bottom, 8)
+    }
+
+    private func barLabel(_ icon: String, tint: Color = .white) -> some View {
+        Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(tint).frame(width: 36, height: 36).background(Theme.cardHi, in: Circle())
     }
 
     private var grid: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 88, maximum: 150), spacing: 14, alignment: .top)], spacing: 20) {
             ForEach(shown) { b in
-                Button { tap(b) } label: {
+                Button { selecting ? toggleSelect(b) : tap(b) } label: {
                     VStack(alignment: .leading, spacing: 8) {
                         LocalCover(book: b)
                             .overlay(alignment: .bottom) {
@@ -285,6 +357,14 @@ struct LibraryView: View {
                                     .padding(10).glass(RoundedRectangle(cornerRadius: Theme.tileRadius, style: .continuous))
                                 }
                             }
+                            .overlay(alignment: .topLeading) {
+                                if selecting {
+                                    Image(systemName: selected.contains(b.id) ? "checkmark.circle.fill" : "circle")
+                                        .font(.system(size: 22)).foregroundStyle(selected.contains(b.id) ? Theme.accent : .white)
+                                        .background(Circle().fill(.black.opacity(0.35))).padding(6)
+                                }
+                            }
+                            .overlay { if selecting && selected.contains(b.id) { RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Theme.accent, lineWidth: 3) } }
                             .overlay(alignment: .topTrailing) {
                                 if b.finished { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent).padding(6).shadow(radius: 3) }
                                 else if !b.readable { Text(b.format.uppercased()).font(.system(size: 9, weight: .heavy)).padding(.horizontal, 5).padding(.vertical, 2).background(.black.opacity(0.7), in: Capsule()).padding(6) }
