@@ -1,10 +1,16 @@
-Test Case '-[eLibraryUITests.TabUITests testAnyTap]' started.
-TABTEST screens: 2 screens; main=XCUIScreen (displayID: 1, main: YES, integrated)
-TABTEST field: exists=true frame=(66.33333333333333, 85.0, 225.66666666666669, 22.0)
-TABTEST after-field-tap: tab=Library taps=0 id=1D64 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true]) keyboards=1
-TABTEST after-coord-tap: tab=Library taps=0 id=1D64 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true]) keyboards=1
-TABTEST after-press-discover: Library | tab=Library taps=0 id=1D64 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
-Test Case '-[eLibraryUITests.TabUITests testAnyTap]' passed (48.910 seconds).
-	 Executed 1 test, with 0 failures (0 unexpected) in 48.910 (48.921) seconds
-	 Executed 1 test, with 0 failures (0 unexpected) in 48.910 (48.922) seconds
-	 Executed 1 test, with 0 failures (0 unexpected) in 48.910 (48.937) seconds
+Test Case '-[eLibraryUITests.TabUITests testProbe]' started.
+TABTEST probe-100-300: probe=none tab=Library taps=0 id=92A6 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
+TABTEST probe-300-548: probe=none tab=Library taps=0 id=92A6 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
+TABTEST probe-380-548: probe=none tab=Library taps=0 id=92A6 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
+TABTEST probe-424-548: probe=none tab=Library taps=0 id=92A6 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
+TABTEST probe-424-300: probe=none tab=Library taps=0 id=92A6 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
+TABTEST probe-424-100: probe=none tab=Library taps=0 id=92A6 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
+TABTEST probe-450-548: probe=none tab=Library taps=0 id=92A6 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
+TABTEST probe-300-660: probe=none tab=Library taps=0 id=92A6 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
+TABTEST probe-424-660: probe=none tab=Library taps=0 id=92A6 hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
+TABTEST left-button: true (272.0, 524.0, 48.0, 48.0)
+TABTEST left-after-tap: Library | probe=none tab=Library taps=0 id=5EED hidden=false kb=false W(0 key=true hidden=false 466x678 subs=UITransitionView[0,0 466x678 a=1.0 h=false ui=true])
+Test Case '-[eLibraryUITests.TabUITests testProbe]' passed (71.594 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 71.594 (71.598) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 71.594 (71.603) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 71.594 (71.605) seconds

@@ -1,1 +1,0 @@
-2 screens; main=XCUIScreen (displayID: 1, main: YES, integrated)
