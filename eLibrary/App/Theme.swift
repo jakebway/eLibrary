@@ -11,6 +11,16 @@ extension EnvironmentValues {
     }
 }
 
+/// Room the floating side pill (and Settings' stat circles) take on the unfolded Duo, where it sits over the page.
+/// Pages that must not run under it (Settings) keep this much clear on the trailing edge. 0 everywhere else.
+private struct SideInsetKey: EnvironmentKey { static let defaultValue: CGFloat = 0 }
+extension EnvironmentValues {
+    var sideInset: CGFloat {
+        get { self[SideInsetKey.self] }
+        set { self[SideInsetKey.self] = newValue }
+    }
+}
+
 enum Theme {
     static let accent = Color(red: 1.0, green: 0.42, blue: 0.17)
     /// Height of buttons and text fields. 44pt is Apple's minimum touch target (Human Interface Guidelines), so nothing needs to be bigger.

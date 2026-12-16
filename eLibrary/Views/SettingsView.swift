@@ -13,6 +13,7 @@ struct SettingsView: View {
     @EnvironmentObject var fonts: FontStore
     @EnvironmentObject var readest: Readest
     @Environment(\.stripInset) private var strip
+    @Environment(\.sideInset) private var sideInset
     @State private var showReadestSignIn = false
     @State private var showSignIn = false
     @State private var showFonts = false
@@ -39,7 +40,7 @@ struct SettingsView: View {
                 aboutCard
                 serverCard
             }
-            .padding(.leading, 20).padding(.trailing, 20 + strip).padding(.top, 8).padding(.bottom, 30)
+            .padding(.leading, 20).padding(.trailing, 20 + strip + sideInset).padding(.top, 8).padding(.bottom, 30)
         }
         .scrollIndicators(.hidden)
         .sheet(isPresented: $showSignIn) { SignInView().presentationDetents([.medium, .large]).presentationBackground(Theme.bg) }
@@ -169,7 +170,7 @@ struct SettingsView: View {
 
     private var libraryCard: some View {
         card("Library") {
-            if strip == 0 {         // on the folded Duo these are the circles above the tab pill
+            if strip == 0 && sideInset == 0 {         // on the Duo these are the circles above the tab pill
                 row("Books", "\(library.books.count)")
                 row("Finished", "\(library.books.filter(\.finished).count)")
                 let read = library.books.compactMap(\.readSeconds).reduce(0, +)

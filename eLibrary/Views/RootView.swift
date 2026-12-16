@@ -50,6 +50,7 @@ struct RootView: View {
                     }
                 }
                 .environment(\.stripInset, cover ? strip : 0)
+                .environment(\.sideInset, inner ? 84 : 0)          // 12 in from the edge + 60 wide + 12 of air
                 .safeAreaInset(edge: .bottom, spacing: 0) { if !side && !chrome.menuHidden { bottomBar.transition(.move(edge: .bottom)) } }
                 // The pages draw under every system area and add the status bar's height back themselves. Hiding the
                 // status bar then changes nothing the scroll view can see, so it can't jump or loop (FlashDown does the same).
