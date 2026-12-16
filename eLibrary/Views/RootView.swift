@@ -20,6 +20,8 @@ struct RootView: View {
     @State private var tab: AppTab = .library
     @State private var reader: ReaderRequest?
     @StateObject private var chrome = ChromeState()
+    @State private var instance = String(UUID().uuidString.prefix(4))   // UI test readout: changes if this view's state is rebuilt
+    @State private var taps = 0
     @State private var topSeen: CGFloat = 0      // the status bar's height while it shows; the pages then add it back by hand
     @State private var duoStrip: CGFloat = 0     // remembered while folded, so hiding the status bar can't flip the layout to a bottom bar
 
@@ -46,12 +48,12 @@ struct RootView: View {
                 Theme.bg
                 Group {
                     switch tab {
-                    case .library: LibraryView(openBook: open, goDiscover: { withAnimation(.snappy) { tab = .discover } })
+                    case .library: LibraryView(openBook: open, goDiscover: { tab = .discover })
                     case .discover: DiscoverView(openBook: open)
                     case .settings: SettingsView()
                     }
                 }
-                .transition(.opacity)     // must sit on the page itself, not on a wrapper, or the pages stop swapping
+                .id(tab)                  // a fresh page per tab, swapped at once
                 .environment(\.stripInset, cover ? strip : 0)
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     if !side && !chrome.menuHidden { bottomBar.padding(.bottom, win.bottom).transition(.move(edge: .bottom)) }
@@ -74,6 +76,14 @@ struct RootView: View {
                     .allowsHitTesting(!chrome.menuHidden)
                     .animation(ChromeState.animation, value: chrome.menuHidden)   // only the pill animates, never the page
                     .animation(.snappy, value: tab)
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                if Self.uiTest {
+                    Text("tab=\(tab.rawValue) taps=\(taps) id=\(instance) hidden=\(chrome.hidden) kb=\(chrome.keyboard)")
+                        .font(.system(size: 8)).foregroundStyle(.white.opacity(0.5))
+                        .accessibilityIdentifier("debug.root")
+                        .allowsHitTesting(false)
                 }
             }
             .frame(width: screenW, height: geo.size.height)
@@ -118,6 +128,8 @@ struct RootView: View {
 
     /// The window's own safe-area insets (status bar, home indicator, the Duo's strip). Unlike the view's, they are
     /// there even though the root draws under all of them.
+    private static let uiTest = ProcessInfo.processInfo.arguments.contains("-uitestDebug")
+
     private static func windowInsets() -> UIEdgeInsets {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let windows: [UIWindow] = scenes.flatMap { $0.windows }
@@ -135,7 +147,7 @@ struct RootView: View {
     private var sideBar: some View {
         VStack(spacing: 6) {
             ForEach(AppTab.allCases) { t in
-                Button { withAnimation(.snappy) { tab = t } } label: {
+                Button { taps += 1; tab = t } label: {
                     Image(systemName: t.icon)
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(tab == t ? Theme.accent : Color.white.opacity(0.6))
@@ -181,7 +193,7 @@ struct RootView: View {
     private var bottomBar: some View {
         HStack(spacing: 0) {
             ForEach(AppTab.allCases) { t in
-                Button { withAnimation(.snappy) { tab = t } } label: {
+                Button { taps += 1; tab = t } label: {
                     VStack(spacing: 4) {
                         Image(systemName: t.icon).font(.system(size: 20, weight: .semibold))
                         Text(t.rawValue).font(.system(size: 11, weight: .semibold))

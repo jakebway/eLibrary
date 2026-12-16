@@ -9,6 +9,7 @@ final class TabUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = true
         app = XCUIApplication()
+        app.launchArguments += ["-uitestDebug"]
         app.launch()
     }
 
@@ -38,6 +39,11 @@ final class TabUITests: XCTestCase {
         return "?"
     }
 
+    func debug() -> String {
+        let d = app.staticTexts["debug.root"]
+        return d.exists ? d.label : "no readout"
+    }
+
     func runTabs(_ tag: String) {
         settle(2)
         shot("\(tag)-00-start")
@@ -49,7 +55,7 @@ final class TabUITests: XCTestCase {
             if exists { b.tap() }
             settle()
             let page = currentPage()
-            note("\(tag)-\(t)-page", page)
+            note("\(tag)-\(t)-page", page + " | " + debug())
             shot("\(tag)-\(t)")
             XCTAssertEqual(page, t, "\(tag): tapping \(t) left the page on \(page)")
             if page != t {
@@ -58,7 +64,7 @@ final class TabUITests: XCTestCase {
                 if exists {
                     b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
                     settle()
-                    note("\(tag)-\(t)-page-after-coordinate-tap", currentPage())
+                    note("\(tag)-\(t)-page-after-coordinate-tap", currentPage() + " | " + debug())
                     shot("\(tag)-\(t)-coord")
                 }
             }
