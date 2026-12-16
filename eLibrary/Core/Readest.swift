@@ -1,4 +1,5 @@
 import SwiftUI
+import CryptoKit
 
 /// A book in the user's Readest cloud library.
 struct ReadestBook: Identifiable, Hashable {
@@ -26,6 +27,9 @@ final class Readest: ObservableObject {
     @Published var books: [ReadestBook] = []
     @Published var loadError: String?
     @Published var states: [String: DownloadState] = [:]
+    /// Books (by local id) being uploaded to the Readest cloud right now, and the last result to tell the user about.
+    @Published var uploading: Set<String> = []
+    @Published var uploadNotice: String?
 
     /// Readest's public (anon) Supabase key, the same one its open-source KOReader plugin ships with. Built in; only changes if Readest rotates it.
     @Published var anonKey: String = (UserDefaults.standard.string(forKey: "readest.anonKey")).flatMap { $0.isEmpty ? nil : $0 } ?? Readest.builtInKey {
@@ -184,6 +188,86 @@ final class Readest: ObservableObject {
                 _ = await library.add(from: named, meta: nil, move: true)
                 states[b.id] = nil
             } catch { states[b.id] = .failed(error.localizedDescription) }
+        }
+    }
+
+    // MARK: Upload
+
+    /// Formats the Readest apps can open.
+    static let uploadable: Set<String> = ["epub", "pdf", "cbz", "fb2", "mobi", "azw3", "azw"]
+
+    /// Readest's book id: an MD5 over 1 KB samples taken at fixed spots through the file (its `partialMD5`).
+    nonisolated static func partialMD5(_ url: URL) throws -> String {
+        let h = try FileHandle(forReadingFrom: url)
+        defer { try? h.close() }
+        let size = try h.seekToEnd()
+        var md5 = Insecure.MD5()
+        for i in -1...10 {
+            let start: UInt64 = i == -1 ? 0 : UInt64(1024) << UInt64(2 * i)
+            if start >= size { break }
+            try h.seek(toOffset: start)
+            if let d = try h.read(upToCount: Int(min(1024, size - start))) { md5.update(data: d) }
+        }
+        return md5.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func jsonPost(_ path: String, _ body: [String: Any]) async throws -> (Data, Int) {
+        var req = try await authed(URL(string: api + path)!)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        return (data, (resp as? HTTPURLResponse)?.statusCode ?? 0)
+    }
+
+    /// Asks Readest for an upload link for `name` (under your cloud folder) and sends the file there.
+    private func put(name: String, bookHash: String, file: URL? = nil, data: Data? = nil) async throws {
+        let size = file.flatMap { (try? FileManager.default.attributesOfItem(atPath: $0.path)[.size] as? Int) ?? nil } ?? data?.count ?? 0
+        let (reply, code) = try await jsonPost("/storage/upload", ["fileName": name, "fileSize": size, "bookHash": bookHash])
+        let obj = (try? JSONSerialization.jsonObject(with: reply)) as? [String: Any]
+        guard code == 200, let link = obj?["uploadUrl"] as? String, let url = URL(string: link) else {
+            if code == 403 { throw ReadestError.message("Readest says there isn't enough cloud storage left, or you need to sign in again.") }
+            throw ReadestError.message("Readest wouldn't give an upload link (\(code)).")
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = "PUT"
+        req.timeoutInterval = 600
+        let resp: URLResponse
+        if let file { (_, resp) = try await URLSession.shared.upload(for: req, fromFile: file) }
+        else { (_, resp) = try await URLSession.shared.upload(for: req, from: data ?? Data()) }
+        let c = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(c) else { throw ReadestError.message("The upload to Readest failed (\(c)).") }
+    }
+
+    func upload(_ b: LocalBook, file: URL, cover: UIImage?) {
+        guard signedIn, !uploading.contains(b.id) else { return }
+        uploading.insert(b.id)
+        Task {
+            defer { uploading.remove(b.id) }
+            do {
+                let ext = b.format.lowercased()
+                let hash = try await Task.detached { try Readest.partialMD5(file) }.value
+                if books.contains(where: { $0.hash == hash && $0.inCloud }) {
+                    uploadNotice = "\u{201C}\(b.title)\u{201D} is already in your Readest library."
+                    return
+                }
+                let dir = "Readest/Books/\(hash)"
+                if let png = cover?.pngData() { try? await put(name: "\(dir)/cover.png", bookHash: hash, data: png) }
+                try await put(name: "\(dir)/\(hash).\(ext)", bookHash: hash, file: file)
+                let now = Int(Date().timeIntervalSince1970 * 1000)
+                let meta = Insecure.MD5.hash(data: Data((b.title + "|" + b.author).utf8)).map { String(format: "%02x", $0) }.joined()
+                let record: [String: Any] = [
+                    "hash": hash, "metaHash": meta, "format": ext.uppercased(), "title": b.title, "author": b.author,
+                    "createdAt": now, "updatedAt": now, "uploadedAt": now, "tags": [String](),
+                ]
+                let (reply, code) = try await jsonPost("/sync", ["books": [record], "configs": [Any](), "notes": [Any]()])
+                guard code == 200 else {
+                    let msg = String(data: reply.prefix(120), encoding: .utf8) ?? ""
+                    throw ReadestError.message("The file uploaded, but Readest wouldn\u{2019}t add it to your library (\(code)). \(msg)")
+                }
+                uploadNotice = "\u{201C}\(b.title)\u{201D} is in your Readest library now."
+                await loadLibrary()
+            } catch { uploadNotice = error.localizedDescription }
         }
     }
 }

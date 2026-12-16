@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct LibraryView: View {
     @EnvironmentObject var library: LibraryStore
+    @EnvironmentObject var readest: Readest
     let openBook: (LocalBook) -> Void
     let goDiscover: () -> Void
 
@@ -156,6 +157,9 @@ struct LibraryView: View {
                 toggleSelecting()
             }
         }
+        .alert("Readest", isPresented: Binding(get: { readest.uploadNotice != nil }, set: { if !$0 { readest.uploadNotice = nil } })) {
+            Button("OK") {}
+        } message: { Text(readest.uploadNotice ?? "") }
         .alert(alertTitle, isPresented: $showNameAlert) {
             TextField("Name", text: $nameText)
             Button("Save") { saveName() }
@@ -371,6 +375,15 @@ struct LibraryView: View {
                                     .padding(10).glass(RoundedRectangle(cornerRadius: Theme.tileRadius, style: .continuous))
                                 }
                             }
+                            .overlay {
+                                if readest.uploading.contains(b.id) {
+                                    VStack(spacing: 6) {
+                                        ProgressView().tint(.white)
+                                        Text("Uploading\u{2026}").font(.caption2.weight(.bold)).foregroundStyle(.white)
+                                    }
+                                    .padding(10).glass(RoundedRectangle(cornerRadius: Theme.tileRadius, style: .continuous))
+                                }
+                            }
                             .overlay(alignment: .topLeading) {
                                 if selecting {
                                     Image(systemName: selected.contains(b.id) ? "checkmark.circle.fill" : "circle")
@@ -416,6 +429,11 @@ struct LibraryView: View {
                     } label: { Label("Collections", systemImage: "folder.badge.plus") }
                     if let c = currentCollection {
                         Button { library.removeFromCollection(b.id, c.id) } label: { Label("Remove from \(c.name)", systemImage: "folder.badge.minus") }
+                    }
+                    if readest.signedIn, Readest.uploadable.contains(b.format.lowercased()), !readest.uploading.contains(b.id) {
+                        Button { readest.upload(b, file: library.fileURL(for: b), cover: library.cover(for: b)) } label: {
+                            Label("Upload to Readest", systemImage: "icloud.and.arrow.up")
+                        }
                     }
                     Button { shareItem = library.fileURL(for: b) } label: { Label("Share file", systemImage: "square.and.arrow.up") }
                     Divider()
