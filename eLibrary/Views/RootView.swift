@@ -20,6 +20,7 @@ struct RootView: View {
     @State private var tab: AppTab = .library
     @State private var reader: ReaderRequest?
     @StateObject private var chrome = ChromeState()
+    @State private var topSeen: CGFloat = 0      // the status bar's height while it shows; the pages then add it back by hand
     @State private var duoStrip: CGFloat = 0     // remembered while folded, so hiding the status bar can't flip the layout to a bottom bar
 
     var body: some View {
@@ -50,8 +51,11 @@ struct RootView: View {
                 }
                 .environment(\.stripInset, cover ? strip : 0)
                 .safeAreaInset(edge: .bottom, spacing: 0) { if !side && !chrome.menuHidden { bottomBar.transition(.move(edge: .bottom)) } }
-                // On the unfolded screen only the top-right corner holds the status widget, so pages start higher.
-                .ignoresSafeArea(.container, edges: wide ? [.trailing, .top] : .trailing)
+                // The pages draw under every system area and add the status bar's height back themselves. Hiding the
+                // status bar then changes nothing the scroll view can see, so it can't jump or loop (FlashDown does the same).
+                // On the unfolded screen only the top-right corner holds the status widget, so pages start at the top.
+                .padding(.top, wide || chrome.hidden ? 0 : topSeen)
+                .ignoresSafeArea(.container, edges: [.trailing, .top])
                 .frame(width: geo.size.width + (cover && seen > 30 ? strip : 0), height: geo.size.height)
                 .frame(width: geo.size.width, height: geo.size.height, alignment: .leading)
                 .transition(.opacity)
@@ -75,7 +79,8 @@ struct RootView: View {
             // Folding, unfolding or rotating re-lays everything out: start again with the menu and status bar showing.
             .onChange(of: Int(geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing)) { _, _ in chrome.keyboard = false; chrome.hidden = false }   // the whole screen's width: unlike the layout width it doesn't move when the status bar hides
             .onChange(of: seen) { _, v in if v > 30 { duoStrip = v } }
-            .onAppear { if seen > 30 { duoStrip = seen } }
+            .onAppear { if seen > 30 { duoStrip = seen }; topSeen = geo.safeAreaInsets.top }
+            .onChange(of: geo.safeAreaInsets.top) { _, v in if !chrome.hidden { topSeen = v } }
         }
         .environmentObject(chrome)
         // Only a keyboard that is really on screen hides the menu (folding and unfolding can post stray notifications).
