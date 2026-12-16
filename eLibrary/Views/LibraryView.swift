@@ -38,6 +38,7 @@ struct LibraryView: View {
         }
     }
     @State private var toDelete: LocalBook?
+    @State private var dragging: LocalBook?
     @State private var shareItem: URL?
     @State private var notReadable: LocalBook?
 
@@ -258,8 +259,21 @@ struct LibraryView: View {
                     Divider()
                     Button(role: .destructive) { toDelete = b } label: { Label("Delete", systemImage: "trash") }
                 }
+                // Hold a cover and move: it lifts, fades, and the others slide aside. Holding still opens the menu.
+                .opacity(dragging?.id == b.id ? 0.3 : 1)
+                .scaleEffect(dragging?.id == b.id ? 0.96 : 1)
+                .onDrag {
+                    dragging = b
+                    return NSItemProvider(object: b.id as NSString)
+                } preview: {
+                    LocalCover(book: b).frame(width: 110).environmentObject(library)
+                }
+                .onDrop(of: [.text], delegate: ReorderDrop(target: b, dragging: $dragging, library: library,
+                                                           visible: { sorted(library.books).map(\.id) }))
             }
         }
+        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: library.manualOrder)
+        .onDrop(of: [.text], delegate: EndDrag(dragging: $dragging))
     }
 }
 
@@ -269,4 +283,28 @@ struct ShareSheet: UIViewControllerRepresentable {
     let url: URL
     func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: [url], applicationActivities: nil) }
     func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
+}
+
+
+/// Moves the dragged book into the slot it is held over, so the others slide out of the way as you go.
+private struct ReorderDrop: DropDelegate {
+    let target: LocalBook
+    @Binding var dragging: LocalBook?
+    let library: LibraryStore
+    let visible: () -> [String]
+
+    func dropEntered(info: DropInfo) {
+        guard let d = dragging, d.id != target.id else { return }
+        library.seedManualOrder(visible())
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { library.moveInOrder(d.id, to: target.id) }
+    }
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+    func performDrop(info: DropInfo) -> Bool { dragging = nil; return true }
+}
+
+/// Dropping in a gap (or anywhere else on the shelf) just ends the drag.
+private struct EndDrag: DropDelegate {
+    @Binding var dragging: LocalBook?
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+    func performDrop(info: DropInfo) -> Bool { dragging = nil; return true }
 }

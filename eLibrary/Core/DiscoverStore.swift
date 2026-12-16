@@ -126,7 +126,7 @@ struct CachedImage<Placeholder: View>: View {
 
     var body: some View {
         Group {
-            if let image { Image(uiImage: image).resizable().scaledToFill() } else { placeholder() }
+            if let image { Image(uiImage: image).resizable().scaledToFit() } else { placeholder() }
         }
         .task(id: url) {
             if let c = await CoverCache.shared.cached(url) { image = c; return }

@@ -64,15 +64,13 @@ struct DiscoverView: View {
         .task { await store.refresh(signedIn: account.signedIn, force: false) }
         .refreshable { await store.refresh(signedIn: account.signedIn, force: true) }
         .onChange(of: account.signedIn) { _, v in Task { await store.refresh(signedIn: v, force: true) } }
-        .sheet(item: $detail) { b in
+        .fullScreenCover(item: $detail) { b in
             BookDetailView(book: BookInfoCache.shared.best(b), openBook: openBook, onNeedSignIn: { detail = nil; showSignIn = true },
                            onAuthor: { name in
                                store.query = name
                                Task { try? await Task.sleep(nanoseconds: 350_000_000); await runSearch(reset: true) }
                            })
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
-                .presentationBackground(Theme.bg)
+                .background(Theme.bg.ignoresSafeArea())
         }
         .fullScreenCover(isPresented: $showBrowser) {
             BrowserView { showBrowser = false }.environmentObject(library)

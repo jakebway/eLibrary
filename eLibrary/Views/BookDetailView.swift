@@ -36,7 +36,7 @@ struct BookDetailView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 22) {
-                RemoteCover(book: book).frame(width: 170).padding(.top, 26)
+                RemoteCover(book: book).frame(width: 170).padding(.top, 64)
                 VStack(spacing: 6) {
                     Text(book.title).font(.title2.weight(.bold)).foregroundStyle(.white).multilineTextAlignment(.center)
                     authorLine
@@ -63,6 +63,12 @@ struct BookDetailView: View {
             .padding(.bottom, 40)
         }
         .scrollIndicators(.hidden)
+        .background(Theme.bg.ignoresSafeArea())
+        .overlay(alignment: .topLeading) {
+            GlassIconButton(icon: "xmark") { dismiss() }
+                .accessibilityLabel("Close")
+                .padding(.leading, 16).padding(.top, 8)
+        }
         .task(id: book.id) {
             choice = .original
             editions = (try? await ZAPI.shared.otherFormats(book))?.filter { $0.id != book.id && $0.format != nil && $0.format != book.format } ?? []

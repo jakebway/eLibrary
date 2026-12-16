@@ -28,9 +28,9 @@ struct GeneratedCover: View {
 
 struct CoverFrame: ViewModifier {
     func body(content: Content) -> some View {
-        // An exact 2:3 box that the artwork fills and is cropped to. (Sizing the artwork itself made wide covers
-        // push their own width out, so some covers came out wider than others.)
-        Color.clear
+        // An exact 2:3 box with the whole artwork fitted inside it, never cropped. (Sizing the artwork itself made
+        // wide covers push their own width out, so some covers came out wider than others.)
+        Theme.card
             .aspectRatio(2.0 / 3.0, contentMode: .fit)
             .overlay { content }
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -61,7 +61,7 @@ struct LocalCover: View {
     var body: some View {
         Group {
             if let img = library.cover(for: book) {
-                Image(uiImage: img).resizable().scaledToFill()
+                Image(uiImage: img).resizable().scaledToFit()
             } else {
                 GeneratedCover(title: book.title, author: book.author)
             }

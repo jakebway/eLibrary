@@ -77,7 +77,7 @@ struct ReadestCover: View {
     @State private var image: UIImage?
     var body: some View {
         Group {
-            if let image { Image(uiImage: image).resizable().scaledToFill() }
+            if let image { Image(uiImage: image).resizable().scaledToFit() }
             else { GeneratedCover(title: book.title, author: book.author) }
         }
         .modifier(CoverFrame())
