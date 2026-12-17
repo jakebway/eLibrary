@@ -1,9 +1,13 @@
+Test Case '-[eLibraryUITests.ReaderUITests testAlignment]' started.
+PAGETEST align pages: [11, 21, 31]
+Test Case '-[eLibraryUITests.ReaderUITests testAlignment]' passed (135.249 seconds).
 Test Case '-[eLibraryUITests.ReaderUITests testPageNumbers]' started.
-PAGETEST start: Optional((page: 1, total: 42))
+PAGETEST start: Optional((page: 1, total: 49))
 PAGETEST pages: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
-Tests/UI/ReaderUITests.swift:87: error: -[eLibraryUITests.ReaderUITests testPageNumbers] : XCTAssertEqual failed: ("2") is not equal to ("1") - total changed while reading: [42, 42, 49, 49, 49, 49, 49, 49, 49, 49]
-PAGETEST before=Optional((page: 11, total: 49)) after=Optional((page: 11, total: 49))
-Test Case '-[eLibraryUITests.ReaderUITests testPageNumbers]' failed (185.409 seconds).
-	 Executed 1 test, with 1 failure (0 unexpected) in 185.409 (185.463) seconds
-	 Executed 1 test, with 1 failure (0 unexpected) in 185.409 (185.465) seconds
-	 Executed 1 test, with 1 failure (0 unexpected) in 185.409 (185.467) seconds
+Tests/UI/ReaderUITests.swift:106: error: -[eLibraryUITests.ReaderUITests testPageNumbers] : XCTAssertEqual failed: ("2") is not equal to ("1") - total changed while reading: [49, 49, 49, 56, 56, 56, 56, 56, 56, 56]
+PAGETEST before=Optional((page: 11, total: 56)) after=Optional((page: 11, total: 49))
+Tests/UI/ReaderUITests.swift:118: error: -[eLibraryUITests.ReaderUITests testPageNumbers] : XCTAssertEqual failed: ("Optional(49)") is not equal to ("Optional(56)") - total changed after reopening
+Test Case '-[eLibraryUITests.ReaderUITests testPageNumbers]' failed (169.741 seconds).
+	 Executed 2 tests, with 2 failures (0 unexpected) in 304.990 (305.015) seconds
+	 Executed 2 tests, with 2 failures (0 unexpected) in 304.990 (305.026) seconds
+	 Executed 2 tests, with 2 failures (0 unexpected) in 304.990 (305.031) seconds
