@@ -20,6 +20,27 @@ final class DiscoverStore: ObservableObject {
     @Published var page = 1
     @Published var hasMore = false
 
+    // The first page of recent searches, so a repeated search still works while Z-Library is limiting requests.
+    private var searchCache: [String: [ZBook]] = {
+        let d = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("searches.json")
+        return (try? Data(contentsOf: d)).flatMap { try? JSONDecoder().decode([String: [ZBook]].self, from: $0) } ?? [:]
+    }()
+    private var searchOrder: [String] = []
+
+    private func searchKey(_ q: String, _ f: SearchFilters) -> String {
+        q.lowercased() + "|" + f.languages.joined(separator: ",") + "|" + f.formats.joined(separator: ",") + "|" + f.order
+    }
+    func cachedSearch(_ q: String, _ f: SearchFilters) -> [ZBook]? { searchCache[searchKey(q, f)] }
+    func cacheSearch(_ q: String, _ f: SearchFilters, _ books: [ZBook]) {
+        let k = searchKey(q, f)
+        searchOrder.removeAll { $0 == k }; searchOrder.append(k)
+        searchCache[k] = books
+        while searchOrder.count > 30, let old = searchOrder.first { searchOrder.removeFirst(); searchCache[old] = nil }
+        let snapshot = searchCache
+        let url = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("searches.json")
+        Task.detached(priority: .utility) { if let d = try? JSONEncoder().encode(snapshot) { try? d.write(to: url, options: .atomic) } }
+    }
+
     private var lastRefresh: Date?
     private let keep = 40
     private let staleAfter: TimeInterval = 20 * 60

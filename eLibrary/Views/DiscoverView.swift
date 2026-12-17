@@ -9,6 +9,7 @@ struct DiscoverView: View {
     @ObservedObject private var store = DiscoverStore.shared
     @State private var loading = false
     @State private var error: String?
+    @State private var softNote: String?
     @State private var detail: ZBook?
     @State private var showFilters = false
     @State private var showSignIn = false
@@ -43,6 +44,7 @@ struct DiscoverView: View {
                     searchBar
                     if !account.signedIn { signInCard }
                     if let error { errorBanner(error) }
+                    if let softNote { Text(softNote).font(.footnote).foregroundStyle(Theme.text3) }
                 }
                 .padding(.trailing, strip)
 
@@ -188,7 +190,7 @@ struct DiscoverView: View {
         HStack(spacing: 10) {
             SearchField(prompt: "Title, author or ISBN", text: $store.query, focused: $focused,
                         onSubmit: { Task { await runSearch(reset: true) } },
-                        onClear: { store.searched = false; store.results = []; error = nil })
+                        onClear: { store.searched = false; store.results = []; error = nil; softNote = nil })
             Button { showFilters = true } label: {
                 FieldIconButton(active: account.filters != SearchFilters()) { Image(systemName: "line.3.horizontal.decrease") }
             }
@@ -320,7 +322,7 @@ struct DiscoverView: View {
         guard account.signedIn else { showSignIn = true; return }
         focused = false
         if reset { remember(q) }
-        loading = true; error = nil; defer { loading = false }
+        loading = true; error = nil; softNote = nil; defer { loading = false }
         if reset { store.page = 1; store.results = []; store.hasMore = false }
         store.searched = true
         do {
@@ -328,7 +330,18 @@ struct DiscoverView: View {
             let known = Set(store.results.map(\.id))
             store.results += p.items.filter { !known.contains($0.id) }
             store.hasMore = p.hasMore
+            if store.page == 1 { store.cacheSearch(q, account.filters, p.items) }
             store.page += 1
-        } catch { handle(error) }
+        } catch {
+            // Z-Library is limiting searches: not an error in the app. Show what was found last time for this search, if anything.
+            if let e = error as? APIError, case .busy = e {
+                if reset, let saved = store.cachedSearch(q, account.filters) {
+                    store.results = saved; store.hasMore = false
+                    softNote = "Z-Library is limiting searches right now, so this is what it found last time."
+                } else {
+                    softNote = "Z-Library is limiting searches right now. That's on their side. Try again in a few minutes."
+                }
+            } else { handle(error) }
+        }
     }
 }
