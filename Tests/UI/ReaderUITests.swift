@@ -49,10 +49,14 @@ final class ReaderUITests: XCTestCase {
     func openBook() {
         settle(3)
         shot("01-library")
-        let books = app.buttons["Books"].firstMatch
-        if books.waitForExistence(timeout: 3) { books.tap(); settle(1.5) }   // the shelf is full of test comics; show only books
         let title = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'UITest Book'")).firstMatch
-        if title.waitForExistence(timeout: 10) { title.tap() } else { at(0.25, 0.4).tap() }
+        for _ in 0..<3 where !title.exists {
+            let books = app.buttons["Books"].firstMatch
+            if books.waitForExistence(timeout: 4) { books.tap(); settle(1.5) }   // the shelf is full of test comics; show only books
+            _ = title.waitForExistence(timeout: 4)
+        }
+        XCTAssertTrue(title.exists, "could not find the test book on the shelf")
+        title.tap()
         settle(20)                                  // first launch: the web engine can take a while to start
     }
 
