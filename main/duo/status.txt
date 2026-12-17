@@ -1,12 +1,15 @@
 Test Case '-[eLibraryUITests.TabUITests testSelect]' started.
 TABTEST sel-button: exists=true hittable=true
 TABTEST sel-covers: count=20
-TABTEST sel-tree-bar: Optional(Attributes: Application, 0x10b63dcc0, pid: 15640, label: 'eLibrary'
+TABTEST sel-tree-bar: Optional(Attributes: Application, 0x107665cc0, pid: 15853, label: 'eLibrary'
 TABTEST sel-add: exists=true hittable=true enabled=true frame=(158.0, 592.0, 36.0, 36.0)
 TABTEST sel-new: exists=true
 TABTEST sel-field: exists=true
-TABTEST sel-chip: Favs 2
-Test Case '-[eLibraryUITests.TabUITests testSelect]' passed (72.572 seconds).
-	 Executed 1 test, with 0 failures (0 unexpected) in 72.572 (72.583) seconds
-	 Executed 1 test, with 0 failures (0 unexpected) in 72.572 (72.584) seconds
-	 Executed 1 test, with 0 failures (0 unexpected) in 72.572 (72.585) seconds
+TABTEST sel-chip: Favs
+TABTEST sel-inside: books shown in the collection: 2
+TABTEST sel-menu-favs: count=2 labels=["Favs", "Favs"]
+Tests/UI/TabUITests.swift:135: error: -[eLibraryUITests.TabUITests testSelect] : Failed to not hittable: Button, {{47.3, 184.7}, {60.7, 34.0}}, label: 'Favs'
+Test Case '-[eLibraryUITests.TabUITests testSelect]' failed (103.019 seconds).
+	 Executed 1 test, with 1 failure (0 unexpected) in 103.019 (103.037) seconds
+	 Executed 1 test, with 1 failure (0 unexpected) in 103.019 (103.039) seconds
+	 Executed 1 test, with 1 failure (0 unexpected) in 103.019 (103.046) seconds

@@ -1,151 +1,151 @@
-Optional(Attributes: Application, 0x10b63dcc0, pid: 15640, label: 'eLibrary'
+Optional(Attributes: Application, 0x107665cc0, pid: 15853, label: 'eLibrary'
 Element subtree:
- →Application, 0x10b63dcc0, pid: 15640, label: 'eLibrary'
-    Window (Main), 0x10b63de00, {{0.0, 0.0}, {466.0, 678.0}}
-      Other, 0x10b63df40, {{0.0, 0.0}, {466.0, 678.0}}
-        Other, 0x10b63e080, {{0.0, 0.0}, {466.0, 678.0}}
-          Other, 0x10b63e1c0, {{0.0, 0.0}, {466.0, 678.0}}
-            Other, 0x10b63e300, {{0.0, 0.0}, {466.0, 678.0}}
-              ScrollView, 0x10b63e440, {{0.0, 0.0}, {466.0, 678.0}}
-                Other, 0x10b63e580, {{0.0, 0.0}, {466.0, 1846.7}}
-                  StaticText, 0x10b63e6c0, {{20.0, 9.7}, {111.0, 40.7}}, label: 'Library'
-                  Button, 0x10b63e940, {{143.0, 8.0}, {44.0, 44.0}}, identifier: 'doc.badge.plus', label: 'Add from Files'
-                  Button, 0x10b63e800, {{199.0, 8.0}, {44.0, 44.0}}, identifier: 'xmark', label: 'Done selecting'
-                  Image, 0x10b63ea80, {{38.0, 87.7}, {16.3, 16.7}}, identifier: 'magnifyingglass', label: 'Search'
-                  TextField, 0x10b63ebc0, {{66.3, 85.0}, {279.7, 22.0}}, placeholderValue: 'Search your library'
-                  ScrollView, 0x10b63ed00, {{20.0, 140.0}, {426.0, 34.7}}
-                    Other, 0x10b63ee40, {{20.0, 140.0}, {463.3, 34.7}}
-                      Button, 0x10b63ef80, {{20.0, 140.0}, {48.3, 34.7}}, label: 'Arrange the shelf'
-                        Button, 0x10b63f0c0, {{20.0, 140.0}, {48.3, 34.7}}
-                          Image, 0x10b63f200, {{35.7, 150.3}, {17.0, 14.0}}, identifier: 'arrow.up.arrow.down', label: 'Sort'
-                      Button, 0x10b63f340, {{76.3, 140.3}, {46.7, 34.0}}, label: 'All'
-                      Button, 0x10b63f480, {{131.0, 140.3}, {86.3, 34.0}}, label: 'Reading'
-                      Button, 0x10b63f5c0, {{225.3, 140.3}, {88.3, 34.0}}, label: 'Finished'
-                      Button, 0x10b63f700, {{321.7, 140.3}, {72.0, 34.0}}, label: 'Books'
-                      Button, 0x10b63f840, {{401.7, 140.3}, {81.7, 34.0}}, label: 'Comics'
-                  ScrollView, 0x10b63f980, {{20.0, 184.7}, {426.0, 34.0}}
-                    Other, 0x10b63fac0, {{20.0, 184.7}, {179.7, 34.0}}
-                      Image, 0x10b63fc00, {{21.7, 195.0}, {16.0, 13.0}}, identifier: 'folder', label: 'Move'
-                      Button, 0x10b63fd40, {{47.3, 184.7}, {152.3, 34.0}}, label: 'New collection'
-                        Image, 0x10b63fe80, {{62.7, 196.7}, {10.3, 10.3}}, identifier: 'plus', label: 'Add'
-                        StaticText, 0x107203980, {{80.3, 192.7}, {105.3, 18.0}}, label: 'New collection'
-                  Other, 0x107203700, {{18.5, 239.2}, {427.8, 1121.5}}
-                    Button, 0x1072035c0, {{18.5, 239.2}, {99.0, 209.5}}, label: 'UITest Comic #1, Test Writer', Selected
-                      Image, 0x10a445a40, {{20.0, 240.7}, {96.0, 144.0}}
-                      Image, 0x10a445680, {{28.0, 248.7}, {22.0, 22.0}}, identifier: 'checkmark.circle.fill', label: 'Selected', Selected
-                      StaticText, 0x10a444f00, {{20.0, 392.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10a4452c0, {{20.0, 434.3}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10a445540, {{128.5, 239.2}, {99.0, 209.5}}, label: 'UITest Comic #1, Test Writer', Selected
-                      Image, 0x10a445400, {{130.0, 240.7}, {96.0, 144.0}}
-                      Image, 0x10a445900, {{138.0, 248.7}, {22.0, 22.0}}, identifier: 'checkmark.circle.fill', label: 'Selected', Selected
-                      StaticText, 0x10a4457c0, {{130.0, 392.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10a446940, {{130.0, 434.3}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10a444780, {{239.8, 240.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10a444dc0, {{240.0, 240.7}, {96.0, 144.0}}
-                      Image, 0x10a447e80, {{248.0, 248.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
-                      StaticText, 0x10a447d40, {{240.0, 392.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10a447c00, {{240.0, 434.3}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10a447980, {{349.8, 240.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10a447ac0, {{350.0, 240.7}, {96.0, 144.0}}
-                      Image, 0x10a447840, {{358.0, 248.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
-                      StaticText, 0x10a447700, {{350.0, 392.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10a447480, {{350.0, 434.3}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10a4475c0, {{19.8, 468.4}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10a447340, {{20.0, 468.7}, {96.0, 144.0}}
-                      Image, 0x10a447200, {{28.0, 476.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
-                      StaticText, 0x10a446e40, {{20.0, 620.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10a4470c0, {{20.0, 662.3}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10a446f80, {{129.8, 468.4}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10a446d00, {{130.0, 468.7}, {96.0, 144.0}}
-                      Image, 0x10b674000, {{138.0, 476.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
-                      StaticText, 0x10b674140, {{130.0, 620.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10b674280, {{130.0, 662.3}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10b6743c0, {{239.8, 468.4}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10b674500, {{240.0, 468.7}, {96.0, 144.0}}
-                      Image, 0x10b674640, {{248.0, 476.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
-                      StaticText, 0x10b674780, {{240.0, 620.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10b6748c0, {{240.0, 662.3}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10b674a00, {{349.8, 468.4}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10b674b40, {{350.0, 468.7}, {96.0, 144.0}}
-                      Image, 0x10b674c80, {{358.0, 476.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
-                      StaticText, 0x10b674dc0, {{350.0, 620.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10b674f00, {{350.0, 662.3}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10b675040, {{19.8, 696.4}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10b675180, {{20.0, 696.7}, {96.0, 144.0}}
-                      Image, 0x10b6752c0, {{28.0, 704.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
-                      StaticText, 0x10b675400, {{20.0, 848.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10b675540, {{20.0, 890.3}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10b675680, {{129.8, 696.4}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10b6757c0, {{130.0, 696.7}, {96.0, 144.0}}
-                      Image, 0x10b675900, {{138.0, 704.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
-                      StaticText, 0x10b675a40, {{130.0, 848.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10b675b80, {{130.0, 890.3}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10b675cc0, {{239.8, 696.4}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10b675e00, {{240.0, 696.7}, {96.0, 144.0}}
-                      Image, 0x10b675f40, {{248.0, 704.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
-                      StaticText, 0x10b676080, {{240.0, 848.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10b6761c0, {{240.0, 890.3}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10b676300, {{349.8, 696.4}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10b676440, {{350.0, 696.7}, {96.0, 144.0}}
-                      Image, 0x10b676580, {{358.0, 704.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
-                      StaticText, 0x10b6766c0, {{350.0, 848.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10b676800, {{350.0, 890.3}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10b676940, {{19.8, 924.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10b676a80, {{20.0, 924.7}, {96.0, 144.0}}
-                      Image, 0x10b676bc0, {{28.0, 932.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
-                      StaticText, 0x10b676d00, {{20.0, 1076.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10b676e40, {{20.0, 1118.3}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10b676f80, {{129.8, 924.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10b6770c0, {{130.0, 924.7}, {96.0, 144.0}}
-                      Image, 0x10b677200, {{138.0, 932.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
-                      StaticText, 0x10b677340, {{130.0, 1076.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10b677480, {{130.0, 1118.3}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10b6775c0, {{239.8, 924.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10b677700, {{240.0, 924.7}, {96.0, 144.0}}
-                      Image, 0x10b677840, {{248.0, 932.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
-                      StaticText, 0x10b677980, {{240.0, 1076.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10b677ac0, {{240.0, 1118.3}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10b677c00, {{349.8, 924.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10b677d40, {{350.0, 924.7}, {96.0, 144.0}}
-                      Image, 0x10b677e80, {{358.0, 932.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
-                      StaticText, 0x10b67c000, {{350.0, 1076.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10b67c140, {{350.0, 1118.3}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10b67c280, {{19.8, 1152.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10b67c3c0, {{20.0, 1152.7}, {96.0, 144.0}}
-                      Image, 0x10b67c500, {{28.0, 1160.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
-                      StaticText, 0x10b67c640, {{20.0, 1304.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10b67c780, {{20.0, 1346.3}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10b67c8c0, {{129.8, 1152.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10b67ca00, {{130.0, 1152.7}, {96.0, 144.0}}
-                      Image, 0x10b67cb40, {{138.0, 1160.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
-                      StaticText, 0x10b67cc80, {{130.0, 1304.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10b67cdc0, {{130.0, 1346.3}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10b67cf00, {{239.8, 1152.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10b67d040, {{240.0, 1152.7}, {96.0, 144.0}}
-                      Image, 0x10b67d180, {{248.0, 1160.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
-                      StaticText, 0x10b67d2c0, {{240.0, 1304.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10b67d400, {{240.0, 1346.3}, {62.0, 14.3}}, label: 'Test Writer'
-                    Button, 0x10b67d540, {{349.8, 1152.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer'
-                      Image, 0x10b67d680, {{350.0, 1152.7}, {96.0, 144.0}}
-                      Image, 0x10b67d7c0, {{358.0, 1160.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
-                      StaticText, 0x10b67d900, {{350.0, 1304.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
-                      StaticText, 0x10b67da40, {{350.0, 1346.3}, {62.0, 14.3}}, label: 'Test Writer'
-              Button, 0x10b67db80, {{400.0, 470.0}, {48.0, 48.0}}, identifier: 'books.vertical.fill', label: 'Library', Selected
-              Button, 0x10b67dcc0, {{400.0, 524.0}, {48.0, 48.0}}, identifier: 'magnifyingglass', label: 'Discover'
-              Button, 0x10b67de00, {{400.0, 578.0}, {48.0, 48.0}}, identifier: 'slider.horizontal.3', label: 'Settings'
-              Button, 0x10b67df40, {{114.0, 592.0}, {36.0, 36.0}}, identifier: 'checkmark.circle', label: 'Select all', Selected
-              Button, 0x10b67e080, {{158.0, 592.0}, {36.0, 36.0}}, label: 'Add to collection'
-                Button, 0x10b67e1c0, {{158.0, 592.0}, {36.0, 36.0}}
-                  Image, 0x10b67e300, {{167.0, 602.0}, {22.3, 16.3}}, identifier: 'folder.badge.plus', label: 'New Folder'
-              Button, 0x10b67e440, {{202.0, 592.0}, {36.0, 36.0}}, identifier: 'checkmark.seal', label: 'Mark finished', Selected
-              Button, 0x10b67e580, {{246.0, 592.0}, {36.0, 36.0}}, identifier: 'trash', label: 'Delete'
-              Button, 0x10b67e6c0, {{290.0, 592.0}, {66.0, 36.0}}, label: 'Done'
-              StaticText, 0x10b67e800, {{26.0, 601.0}, {64.0, 18.0}}, label: '2 selected'
+ →Application, 0x107665cc0, pid: 15853, label: 'eLibrary'
+    Window (Main), 0x107665e00, {{0.0, 0.0}, {466.0, 678.0}}
+      Other, 0x107665f40, {{0.0, 0.0}, {466.0, 678.0}}
+        Other, 0x107666080, {{0.0, 0.0}, {466.0, 678.0}}
+          Other, 0x1076661c0, {{0.0, 0.0}, {466.0, 678.0}}
+            Other, 0x107666300, {{0.0, 0.0}, {466.0, 678.0}}
+              ScrollView, 0x107666440, {{0.0, 0.0}, {466.0, 678.0}}
+                Other, 0x107666580, {{0.0, 0.0}, {466.0, 1846.7}}
+                  StaticText, 0x1076666c0, {{20.0, 9.7}, {111.0, 40.7}}, label: 'Library'
+                  Button, 0x107666940, {{143.0, 8.0}, {44.0, 44.0}}, identifier: 'doc.badge.plus', label: 'Add from Files'
+                  Button, 0x107666800, {{199.0, 8.0}, {44.0, 44.0}}, identifier: 'xmark', label: 'Done selecting'
+                  Image, 0x107666a80, {{38.0, 87.7}, {16.3, 16.7}}, identifier: 'magnifyingglass', label: 'Search'
+                  TextField, 0x107666bc0, {{66.3, 85.0}, {279.7, 22.0}}, placeholderValue: 'Search your library'
+                  ScrollView, 0x107666d00, {{20.0, 140.0}, {426.0, 34.7}}
+                    Other, 0x107666e40, {{20.0, 140.0}, {463.3, 34.7}}
+                      Button, 0x107666f80, {{20.0, 140.0}, {48.3, 34.7}}, label: 'Arrange the shelf'
+                        Button, 0x1076670c0, {{20.0, 140.0}, {48.3, 34.7}}
+                          Image, 0x107667200, {{35.7, 150.3}, {17.0, 14.0}}, identifier: 'arrow.up.arrow.down', label: 'Sort'
+                      Button, 0x107667340, {{76.3, 140.3}, {46.7, 34.0}}, label: 'All'
+                      Button, 0x107667480, {{131.0, 140.3}, {86.3, 34.0}}, label: 'Reading'
+                      Button, 0x1076675c0, {{225.3, 140.3}, {88.3, 34.0}}, label: 'Finished'
+                      Button, 0x107667700, {{321.7, 140.3}, {72.0, 34.0}}, label: 'Books'
+                      Button, 0x107667840, {{401.7, 140.3}, {81.7, 34.0}}, label: 'Comics'
+                  ScrollView, 0x107667980, {{20.0, 184.7}, {426.0, 34.0}}
+                    Other, 0x107667ac0, {{20.0, 184.7}, {179.7, 34.0}}
+                      Image, 0x107667c00, {{21.7, 195.0}, {16.0, 13.0}}, identifier: 'folder', label: 'Move'
+                      Button, 0x107667d40, {{47.3, 184.7}, {152.3, 34.0}}, label: 'New collection'
+                        Image, 0x107667e80, {{62.7, 196.7}, {10.3, 10.3}}, identifier: 'plus', label: 'Add'
+                        StaticText, 0x103693980, {{80.3, 192.7}, {105.3, 18.0}}, label: 'New collection'
+                  Other, 0x103693840, {{18.5, 239.2}, {427.8, 1121.5}}
+                    Button, 0x1036935c0, {{18.5, 239.2}, {99.0, 209.5}}, label: 'UITest Comic #1, Test Writer', Selected
+                      Image, 0x106475a40, {{20.0, 240.7}, {96.0, 144.0}}
+                      Image, 0x1064757c0, {{28.0, 248.7}, {22.0, 22.0}}, identifier: 'checkmark.circle.fill', label: 'Selected', Selected
+                      StaticText, 0x106475040, {{20.0, 392.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x1064752c0, {{20.0, 434.3}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x106475540, {{128.5, 239.2}, {99.0, 209.5}}, label: 'UITest Comic #1, Test Writer', Selected
+                      Image, 0x106475400, {{130.0, 240.7}, {96.0, 144.0}}
+                      Image, 0x106475900, {{138.0, 248.7}, {22.0, 22.0}}, identifier: 'checkmark.circle.fill', label: 'Selected', Selected
+                      StaticText, 0x106475680, {{130.0, 392.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x106476940, {{130.0, 434.3}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x106474780, {{239.8, 240.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x1064748c0, {{240.0, 240.7}, {96.0, 144.0}}
+                      Image, 0x106477d40, {{248.0, 248.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
+                      StaticText, 0x106477e80, {{240.0, 392.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x106477c00, {{240.0, 434.3}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x106477840, {{349.8, 240.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x106477ac0, {{350.0, 240.7}, {96.0, 144.0}}
+                      Image, 0x106477980, {{358.0, 248.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
+                      StaticText, 0x106477700, {{350.0, 392.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x106477340, {{350.0, 434.3}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x1064775c0, {{19.8, 468.4}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x106477480, {{20.0, 468.7}, {96.0, 144.0}}
+                      Image, 0x106477200, {{28.0, 476.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
+                      StaticText, 0x106476e40, {{20.0, 620.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x1064770c0, {{20.0, 662.3}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x106476f80, {{129.8, 468.4}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x106476d00, {{130.0, 468.7}, {96.0, 144.0}}
+                      Image, 0x10769c000, {{138.0, 476.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
+                      StaticText, 0x10769c140, {{130.0, 620.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x10769c280, {{130.0, 662.3}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x10769c3c0, {{239.8, 468.4}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x10769c500, {{240.0, 468.7}, {96.0, 144.0}}
+                      Image, 0x10769c640, {{248.0, 476.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
+                      StaticText, 0x10769c780, {{240.0, 620.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x10769c8c0, {{240.0, 662.3}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x10769ca00, {{349.8, 468.4}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x10769cb40, {{350.0, 468.7}, {96.0, 144.0}}
+                      Image, 0x10769cc80, {{358.0, 476.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
+                      StaticText, 0x10769cdc0, {{350.0, 620.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x10769cf00, {{350.0, 662.3}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x10769d040, {{19.8, 696.4}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x10769d180, {{20.0, 696.7}, {96.0, 144.0}}
+                      Image, 0x10769d2c0, {{28.0, 704.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
+                      StaticText, 0x10769d400, {{20.0, 848.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x10769d540, {{20.0, 890.3}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x10769d680, {{129.8, 696.4}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x10769d7c0, {{130.0, 696.7}, {96.0, 144.0}}
+                      Image, 0x10769d900, {{138.0, 704.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
+                      StaticText, 0x10769da40, {{130.0, 848.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x10769db80, {{130.0, 890.3}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x10769dcc0, {{239.8, 696.4}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x10769de00, {{240.0, 696.7}, {96.0, 144.0}}
+                      Image, 0x10769df40, {{248.0, 704.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
+                      StaticText, 0x10769e080, {{240.0, 848.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x10769e1c0, {{240.0, 890.3}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x10769e300, {{349.8, 696.4}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x10769e440, {{350.0, 696.7}, {96.0, 144.0}}
+                      Image, 0x10769e580, {{358.0, 704.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
+                      StaticText, 0x10769e6c0, {{350.0, 848.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x10769e800, {{350.0, 890.3}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x10769e940, {{19.8, 924.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x10769ea80, {{20.0, 924.7}, {96.0, 144.0}}
+                      Image, 0x10769ebc0, {{28.0, 932.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
+                      StaticText, 0x10769ed00, {{20.0, 1076.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x10769ee40, {{20.0, 1118.3}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x10769ef80, {{129.8, 924.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x10769f0c0, {{130.0, 924.7}, {96.0, 144.0}}
+                      Image, 0x10769f200, {{138.0, 932.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
+                      StaticText, 0x10769f340, {{130.0, 1076.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x10769f480, {{130.0, 1118.3}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x10769f5c0, {{239.8, 924.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x10769f700, {{240.0, 924.7}, {96.0, 144.0}}
+                      Image, 0x10769f840, {{248.0, 932.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
+                      StaticText, 0x10769f980, {{240.0, 1076.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x10769fac0, {{240.0, 1118.3}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x10769fc00, {{349.8, 924.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x10769fd40, {{350.0, 924.7}, {96.0, 144.0}}
+                      Image, 0x10769fe80, {{358.0, 932.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
+                      StaticText, 0x1076a4000, {{350.0, 1076.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x1076a4140, {{350.0, 1118.3}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x1076a4280, {{19.8, 1152.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x1076a43c0, {{20.0, 1152.7}, {96.0, 144.0}}
+                      Image, 0x1076a4500, {{28.0, 1160.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
+                      StaticText, 0x1076a4640, {{20.0, 1304.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x1076a4780, {{20.0, 1346.3}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x1076a48c0, {{129.8, 1152.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x1076a4a00, {{130.0, 1152.7}, {96.0, 144.0}}
+                      Image, 0x1076a4b40, {{138.0, 1160.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
+                      StaticText, 0x1076a4c80, {{130.0, 1304.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x1076a4dc0, {{130.0, 1346.3}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x1076a4f00, {{239.8, 1152.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x1076a5040, {{240.0, 1152.7}, {96.0, 144.0}}
+                      Image, 0x1076a5180, {{248.0, 1160.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
+                      StaticText, 0x1076a52c0, {{240.0, 1304.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x1076a5400, {{240.0, 1346.3}, {62.0, 14.3}}, label: 'Test Writer'
+                    Button, 0x1076a5540, {{349.8, 1152.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer'
+                      Image, 0x1076a5680, {{350.0, 1152.7}, {96.0, 144.0}}
+                      Image, 0x1076a57c0, {{358.0, 1160.7}, {22.0, 22.0}}, identifier: 'circle', label: 'Circle'
+                      StaticText, 0x1076a5900, {{350.0, 1304.7}, {87.3, 33.7}}, label: 'UITest Comic #1'
+                      StaticText, 0x1076a5a40, {{350.0, 1346.3}, {62.0, 14.3}}, label: 'Test Writer'
+              Button, 0x1076a5b80, {{400.0, 470.0}, {48.0, 48.0}}, identifier: 'books.vertical.fill', label: 'Library', Selected
+              Button, 0x1076a5cc0, {{400.0, 524.0}, {48.0, 48.0}}, identifier: 'magnifyingglass', label: 'Discover'
+              Button, 0x1076a5e00, {{400.0, 578.0}, {48.0, 48.0}}, identifier: 'slider.horizontal.3', label: 'Settings'
+              Button, 0x1076a5f40, {{114.0, 592.0}, {36.0, 36.0}}, identifier: 'checkmark.circle', label: 'Select all', Selected
+              Button, 0x1076a6080, {{158.0, 592.0}, {36.0, 36.0}}, label: 'Add to collection'
+                Button, 0x1076a61c0, {{158.0, 592.0}, {36.0, 36.0}}
+                  Image, 0x1076a6300, {{167.0, 602.0}, {22.3, 16.3}}, identifier: 'folder.badge.plus', label: 'New Folder'
+              Button, 0x1076a6440, {{202.0, 592.0}, {36.0, 36.0}}, identifier: 'checkmark.seal', label: 'Mark finished', Selected
+              Button, 0x1076a6580, {{246.0, 592.0}, {36.0, 36.0}}, identifier: 'trash', label: 'Delete'
+              Button, 0x1076a66c0, {{290.0, 592.0}, {66.0, 36.0}}, label: 'Done'
+              StaticText, 0x1076a6800, {{26.0, 601.0}, {64.0, 18.0}}, label: '2 selected'
 Path to element:
- →Application, 0x10b63dcc0, pid: 15640, label: 'eLibrary'
+ →Application, 0x107665cc0, pid: 15853, label: 'eLibrary'
 Query chain:
  →Find: Target Application 'com.jakebway.elibrary'
   Output: {
-    Application, 0x10b67e940, pid: 15640, label: 'eLibrary'
+    Application, 0x1076a6940, pid: 15853, label: 'eLibrary'
   }
 )

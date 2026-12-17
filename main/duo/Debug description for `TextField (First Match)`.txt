@@ -1,0 +1,5 @@
+Query chain:
+ →Find: Target Application 'com.jakebway.elibrary'
+  ↪︎Find: Descendants matching type Alert
+    ↪︎Find: Descendants matching type TextField
+      ↪︎Find: First Match
