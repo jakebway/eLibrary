@@ -114,7 +114,13 @@ final class TabUITests: XCTestCase {
         shot("sel-05-after")
         let chip = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Favs'")).firstMatch
         note("sel-chip", chip.exists ? chip.label : "no chip")
-        XCTAssertTrue(chip.exists && chip.label.contains("2"), "the new collection should hold the 2 selected books")
+        XCTAssertTrue(chip.exists, "the new collection should appear")
+        if chip.exists {
+            chip.tap(); settle(1.2); shot("sel-06-collection")
+            let inside = app.buttons.matching(NSPredicate(format: "label CONTAINS 'UITest Comic'")).count
+            note("sel-inside", "books shown in the collection: \(inside)")
+            XCTAssertEqual(inside, 2, "the collection should show the 2 selected books")
+        }
     }
 
     func testProbe() {

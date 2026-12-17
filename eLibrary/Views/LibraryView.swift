@@ -287,7 +287,7 @@ struct LibraryView: View {
                 Image(systemName: "folder").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text3)
                 ForEach(library.collections) { c in
                     Button { withAnimation(.snappy) { collectionID = collectionID == c.id ? nil : c.id; filter = .all } } label: {
-                        Chip(text: "\(c.name) \(c.bookIDs.count)", selected: collectionID == c.id)
+                        Chip(text: c.name, selected: collectionID == c.id)
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
