@@ -131,7 +131,7 @@ final class TabUITests: XCTestCase {
         shot("sel-07-menu-existing")
         let favs = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Favs'"))
         note("sel-menu-favs", "count=\(favs.count) labels=\(favs.allElementsBoundByIndex.map { $0.label })")
-        let item = favs.allElementsBoundByIndex.last!
+        let item = favs.allElementsBoundByIndex.first(where: { $0.isHittable }) ?? favs.element(boundBy: 0)
         item.tap(); settle(1)
         shot("sel-08-added")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Favs'")).firstMatch.tap(); settle(1.2)
