@@ -211,9 +211,11 @@ final class ChromeState: ObservableObject {
 
 private struct HidesChromeOnScroll: ViewModifier {
     @EnvironmentObject var chrome: ChromeState
+    @Environment(\.tabActive) private var active
     func body(content: Content) -> some View {
         if #available(iOS 18.0, *) {
             content.onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y + $0.contentInsets.top }) { _, new in
+                guard active else { return }       // a tab out of sight never moves the menu
                 // Shown only at the very top; any scroll away from it tucks both away, so the page gets the whole screen.
                 let away = new > 12
                 if chrome.hidden != away { withAnimation(ChromeState.animation) { chrome.hidden = away } }

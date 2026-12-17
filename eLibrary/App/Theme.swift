@@ -21,6 +21,38 @@ extension EnvironmentValues {
     }
 }
 
+/// Tabs stay alive while another one shows (like Apple Books and Kindle, so search text and scroll position survive a
+/// switch). `tabActive` is false for the ones out of sight, so they don't react to scrolling or layout changes.
+private struct TabActiveKey: EnvironmentKey { static let defaultValue = true }
+/// Goes up each time the tab you're already on is tapped again: the page scrolls back to the top.
+private struct ReselectKey: EnvironmentKey { static let defaultValue = 0 }
+extension EnvironmentValues {
+    var tabActive: Bool {
+        get { self[TabActiveKey.self] }
+        set { self[TabActiveKey.self] = newValue }
+    }
+    var reselect: Int {
+        get { self[ReselectKey.self] }
+        set { self[ReselectKey.self] = newValue }
+    }
+}
+
+/// Scrolls the page to its top when its tab is tapped again. The page marks its top with `.id(scrollTopID)`.
+let scrollTopID = "page-top"
+private struct ScrollsToTopOnReselect: ViewModifier {
+    @Environment(\.reselect) private var reselect
+    let proxy: ScrollViewProxy
+    let id: String
+    func body(content: Content) -> some View {
+        content.onChange(of: reselect) { _, _ in withAnimation(.snappy) { proxy.scrollTo(id, anchor: .top) } }
+    }
+}
+extension View {
+    func scrollsToTopOnReselect(_ proxy: ScrollViewProxy, id: String = scrollTopID) -> some View {
+        modifier(ScrollsToTopOnReselect(proxy: proxy, id: id))
+    }
+}
+
 enum Theme {
     static let accent = Color(red: 1.0, green: 0.42, blue: 0.17)
     /// Height of buttons and text fields. 44pt is Apple's minimum touch target (Human Interface Guidelines), so nothing needs to be bigger.

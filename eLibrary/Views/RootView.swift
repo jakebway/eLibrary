@@ -18,6 +18,9 @@ struct RootView: View {
     @EnvironmentObject var library: LibraryStore
     @EnvironmentObject var fonts: FontStore
     @State private var tab: AppTab = .library
+    /// Tabs opened so far. Each stays alive after its first visit, so switching back is instant and nothing is lost.
+    @State private var visited: Set<AppTab> = [.library]
+    @State private var reselects: [AppTab: Int] = [:]
     @State private var reader: ReaderRequest?
     @StateObject private var chrome = ChromeState()
     @State private var topSeen: CGFloat = 0      // the status bar's height while it shows; the pages then add it back by hand
@@ -42,11 +45,16 @@ struct RootView: View {
             let wide = !cover && geo.size.width > 500
             ZStack(alignment: .bottomTrailing) {
                 Theme.bg.ignoresSafeArea()
-                Group {
-                    switch tab {
-                    case .library: LibraryView(openBook: open, goDiscover: { withAnimation(.snappy) { tab = .discover } })
-                    case .discover: DiscoverView(openBook: open)
-                    case .settings: SettingsView()
+                ZStack {
+                    ForEach(AppTab.allCases) { t in
+                        if visited.contains(t) {
+                            page(t)
+                                .environment(\.tabActive, tab == t)
+                                .environment(\.reselect, reselects[t] ?? 0)
+                                .opacity(tab == t ? 1 : 0)
+                                .allowsHitTesting(tab == t)
+                                .accessibilityHidden(tab != t)
+                        }
                     }
                 }
                 .environment(\.stripInset, cover ? strip : 0)
@@ -59,7 +67,6 @@ struct RootView: View {
                 .ignoresSafeArea(.container, edges: [.trailing, .top])
                 .frame(width: geo.size.width + (cover && seen > 30 ? strip : 0), height: geo.size.height)
                 .frame(width: geo.size.width, height: geo.size.height, alignment: .leading)
-                .transition(.opacity)
 
                 if side {
                     VStack(spacing: 12) {
@@ -73,7 +80,7 @@ struct RootView: View {
                     .offset(y: chrome.menuHidden ? 160 : 0)
                     .allowsHitTesting(!chrome.menuHidden)
                     .animation(ChromeState.animation, value: chrome.menuHidden)   // only the pill animates, never the page
-                    .animation(.snappy, value: tab)
+                    .animation(.snappy(duration: 0.2), value: tab)
                 }
             }
             .onChange(of: tab) { _, _ in withAnimation(ChromeState.animation) { chrome.hidden = false } }
@@ -112,6 +119,21 @@ struct RootView: View {
         return windows.first(where: { $0.isKeyWindow })?.safeAreaInsets.right ?? 0
     }
 
+    @ViewBuilder private func page(_ t: AppTab) -> some View {
+        switch t {
+        case .library: LibraryView(openBook: open, goDiscover: { select(.discover) })
+        case .discover: DiscoverView(openBook: open)
+        case .settings: SettingsView()
+        }
+    }
+
+    /// Switching tabs is instant, like a system tab bar. Tapping the tab you're on takes its page back to the top.
+    private func select(_ t: AppTab) {
+        if t == tab { reselects[t, default: 0] += 1; return }
+        visited.insert(t)
+        tab = t
+    }
+
     private func open(_ b: LocalBook) {
         guard b.readable else { return }
         library.markOpened(b.id)
@@ -123,7 +145,7 @@ struct RootView: View {
     private var sideBar: some View {
         VStack(spacing: 6) {
             ForEach(AppTab.allCases) { t in
-                Button { withAnimation(.snappy) { tab = t } } label: {
+                Button { select(t) } label: {
                     Image(systemName: t.icon)
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(tab == t ? Theme.accent : Color.white.opacity(0.6))
@@ -169,7 +191,7 @@ struct RootView: View {
     private var bottomBar: some View {
         HStack(spacing: 0) {
             ForEach(AppTab.allCases) { t in
-                Button { withAnimation(.snappy) { tab = t } } label: {
+                Button { select(t) } label: {
                     VStack(spacing: 4) {
                         Image(systemName: t.icon).font(.system(size: 20, weight: .semibold))
                         Text(t.rawValue).font(.system(size: 11, weight: .semibold))

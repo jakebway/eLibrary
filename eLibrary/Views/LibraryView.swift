@@ -7,7 +7,7 @@ struct LibraryView: View {
     let openBook: (LocalBook) -> Void
     let goDiscover: () -> Void
 
-    enum Filter: String, CaseIterable { case all = "All", reading = "Reading", finished = "Finished", books = "Books", comics = "Comics" }
+    enum Filter: String, CaseIterable { case all = "All", reading = "Reading", unread = "Unread", finished = "Finished", books = "Books", comics = "Comics" }
     @State private var filter: Filter = .all
     /// The collection being shown, if any (picking one replaces the filter above).
     @State private var collectionID: String?
@@ -16,6 +16,10 @@ struct LibraryView: View {
     @State private var nameTarget: NameTarget = .new(nil)
     enum NameTarget { case new(String?), rename(String), newForSelection }
     @State private var selecting = false
+    /// Grid of covers, or a list with titles and progress (Apple Books and Kindle offer both).
+    @AppStorage("libraryList") private var listLayout = false
+    /// The collection whose "Add or remove books" list is open.
+    @State private var editingCollection: BookCollection?
     @State private var toast: String?
 
     private func flash(_ text: String) {
@@ -112,6 +116,7 @@ struct LibraryView: View {
         case .all: return library.books
         case .books: return library.books.filter { !$0.isComic }
         case .reading: return library.books.filter(\.started)
+        case .unread: return library.books.filter { !$0.started && !$0.finished }
         case .finished: return library.books.filter(\.finished)
         case .comics: return library.books.filter(\.isComic)
         }
@@ -125,6 +130,7 @@ struct LibraryView: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 PageHeader(title: "Library") {
@@ -136,6 +142,7 @@ struct LibraryView: View {
                     }
                     if library.importing > 0 { ProgressView().tint(Theme.accent) }
                 }
+                .id(scrollTopID)
 
                 if library.books.isEmpty {
                     emptyState
@@ -143,12 +150,20 @@ struct LibraryView: View {
                     searchField.padding(.trailing, strip)       // clear of the status widget; everything below runs full width
                     if !recent.isEmpty, filter == .all, collectionID == nil, !searching { continueShelf }
                     chips
+                    if let c = currentCollection, !searching { collectionHeader(c) }
                     if shown.isEmpty {
-                        EmptyState(icon: searching ? "text.magnifyingglass" : "books.vertical",
-                                   title: searching ? "No matches" : "Nothing here yet",
-                                   message: searching ? "Nothing on your shelf matches \u{201C}\(query)\u{201D}."
-                                       : (currentCollection != nil ? "Press and hold a book and choose Collections, or drag a book onto this collection\u{2019}s tab." : "Books you add will show up here."))
-                            .frame(maxWidth: .infinity).padding(.top, 30)
+                        VStack(spacing: 16) {
+                            EmptyState(icon: searching ? "text.magnifyingglass" : (currentCollection != nil ? "folder" : "books.vertical"),
+                                       title: searching ? "No matches" : (currentCollection != nil ? "This collection is empty" : "Nothing here yet"),
+                                       message: searching ? "Nothing on your shelf matches \u{201C}\(query)\u{201D}."
+                                           : (currentCollection != nil ? "Pick books from your shelf to put in it." : "Books you add will show up here."))
+                            if let c = currentCollection, !searching {
+                                Button("Add books") { editingCollection = c }.buttonStyle(PrimaryButtonStyle()).frame(maxWidth: 260)
+                            }
+                        }
+                        .frame(maxWidth: .infinity).padding(.top, 30)
+                    } else if listLayout {
+                        list
                     } else {
                         grid
                     }
@@ -159,6 +174,11 @@ struct LibraryView: View {
             .padding(.bottom, 30)
         }
         .scrollIndicators(.hidden)
+        .scrollsToTopOnReselect(proxy)
+        }
+        .sheet(item: $editingCollection) { c in
+            CollectionPicker(collectionID: c.id).environmentObject(library).presentationDetents([.large]).presentationBackground(Theme.bg)
+        }
         .overlay(alignment: .bottom) {
             if let t = toast {
                 Text(t).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
@@ -278,6 +298,12 @@ struct LibraryView: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     Menu {
+                        Section("Show as") {
+                            Picker("Show as", selection: Binding(get: { listLayout }, set: { v in withAnimation(.snappy) { listLayout = v } })) {
+                                Label("Grid", systemImage: "square.grid.2x2").tag(false)
+                                Label("List", systemImage: "list.bullet").tag(true)
+                            }
+                        }
                         Section("Arrange the shelf by") {
                             ForEach(Sort.allCases, id: \.self) { opt in
                                 Button(opt.rawValue) { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { library.setOrder(arranged(library.books, by: opt).map(\.id)) } }
@@ -287,7 +313,7 @@ struct LibraryView: View {
                         Image(systemName: "arrow.up.arrow.down").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
                             .padding(.horizontal, 14).padding(.vertical, 9).background(Theme.cardHi, in: Capsule())
                     }
-                    .accessibilityLabel("Arrange the shelf")
+                    .accessibilityLabel("Arrange and view")
                     ForEach(Filter.allCases.filter { ($0 != .comics && $0 != .books) || library.books.contains(where: \.isComic) }, id: \.self) { f in
                         Button { withAnimation(.snappy) { filter = f; collectionID = nil } } label: { Chip(text: f.rawValue, selected: collectionID == nil && filter == f) }.buttonStyle(.plain)
                     }
@@ -309,6 +335,7 @@ struct LibraryView: View {
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
+                        Button { editingCollection = c } label: { Label("Add or remove books", systemImage: "checklist") }
                         Button { nameTarget = .rename(c.id); nameText = c.name; showNameAlert = true } label: { Label("Rename", systemImage: "pencil") }
                         Button(role: .destructive) {
                             if collectionID == c.id { collectionID = nil }
@@ -386,99 +413,185 @@ struct LibraryView: View {
             ForEach(shown) { b in
                 Button { selecting ? toggleSelect(b) : tap(b) } label: {
                     VStack(alignment: .leading, spacing: 8) {
-                        LocalCover(book: b)
-                            .overlay(alignment: .bottom) {
-                                if b.started { ProgressView(value: b.progress).tint(Theme.accent).padding(8) }
-                            }
-                            .overlay {
-                                if let f = library.converting[b.id] {
-                                    VStack(spacing: 6) {
-                                        ProgressView().tint(.white)
-                                        Text("To \(f.uppercased())…").font(.caption2.weight(.bold)).foregroundStyle(.white)
-                                    }
-                                    .padding(10).glass(RoundedRectangle(cornerRadius: Theme.tileRadius, style: .continuous))
-                                }
-                            }
-                            .overlay {
-                                if readest.uploading.contains(b.id) {
-                                    VStack(spacing: 6) {
-                                        ProgressView().tint(.white)
-                                        Text("Uploading\u{2026}").font(.caption2.weight(.bold)).foregroundStyle(.white)
-                                    }
-                                    .padding(10).glass(RoundedRectangle(cornerRadius: Theme.tileRadius, style: .continuous))
-                                }
-                            }
-                            .overlay(alignment: .topLeading) {
-                                if selecting {
-                                    Image(systemName: selected.contains(b.id) ? "checkmark.circle.fill" : "circle")
-                                        .font(.system(size: 22)).foregroundStyle(selected.contains(b.id) ? Theme.accent : .white)
-                                        .background(Circle().fill(.black.opacity(0.35))).padding(6)
-                                }
-                            }
-                            .overlay { if selecting && selected.contains(b.id) { RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Theme.accent, lineWidth: 3) } }
-                            .overlay(alignment: .topTrailing) {
-                                if b.finished { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent).padding(6).shadow(radius: 3) }
-                                else if !b.readable { Text(b.format.uppercased()).font(.system(size: 9, weight: .heavy)).padding(.horizontal, 5).padding(.vertical, 2).background(.black.opacity(0.7), in: Capsule()).padding(6) }
-                            }
+                        cover(b)
                         Text(b.title).font(.footnote.weight(.semibold)).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.leading)
                         if !b.author.isEmpty { Text(b.author).font(.caption).foregroundStyle(Theme.text3).lineLimit(1) }
                     }
                 }
                 .buttonStyle(.plain)
-                .contextMenu {
-                    Button { tap(b) } label: { Label("Open", systemImage: "book") }
-                    Button { library.setFinished(b.id, !b.finished) } label: {
-                        Label(b.finished ? "Mark as unread" : "Mark as finished", systemImage: b.finished ? "arrow.uturn.backward" : "checkmark.circle")
-                    }
-                    if b.format.lowercased() == "pdf" {
-                        Button { library.setReadAsComic(b.id, !(b.readAsComic ?? false)) } label: {
-                            Label(b.readAsComic == true ? "Read as Book" : "Read as Comic", systemImage: b.readAsComic == true ? "book" : "rectangle.split.2x2")
-                        }
-                    }
-                    let targets = Converter.targets(from: b.format)
-                    if !targets.isEmpty, library.converting[b.id] == nil {
-                        Menu {
-                            ForEach(targets, id: \.self) { f in
-                                Button(f.uppercased()) { library.convert(b, to: f) }
-                            }
-                        } label: { Label("Convert", systemImage: "arrow.triangle.2.circlepath") }
-                    }
-                    Menu {
-                        ForEach(library.collections) { c in
-                            Button { library.toggleInCollection(b.id, c.id) } label: {
-                                Label(c.name, systemImage: c.bookIDs.contains(b.id) ? "checkmark" : "folder")
-                            }
-                        }
-                        Button { nameTarget = .new(b.id); nameText = ""; showNameAlert = true } label: { Label("New collection\u{2026}", systemImage: "plus") }
-                    } label: { Label("Collections", systemImage: "folder.badge.plus") }
-                    if let c = currentCollection {
-                        Button { library.removeFromCollection(b.id, c.id) } label: { Label("Remove from \(c.name)", systemImage: "folder.badge.minus") }
-                    }
-                    if readest.signedIn, Readest.uploadable.contains(b.format.lowercased()), !readest.uploading.contains(b.id) {
-                        Button { readest.upload(b, file: library.fileURL(for: b), cover: library.cover(for: b)) } label: {
-                            Label("Upload to Readest", systemImage: "icloud.and.arrow.up")
-                        }
-                    }
-                    Button { shareItem = library.fileURL(for: b) } label: { Label("Share file", systemImage: "square.and.arrow.up") }
-                    Divider()
-                    Button(role: .destructive) { toDelete = b } label: { Label("Delete", systemImage: "trash") }
-                }
-                // Hold a cover and move: it lifts, fades, and the others slide aside. Holding still opens the menu.
-                .opacity(dragLive && dragging?.id == b.id ? 0.3 : 1)
-                .scaleEffect(dragLive && dragging?.id == b.id ? 0.96 : 1)
-                .onDrag {
-                    dragging = b
-                    dragTick()
-                    return NSItemProvider(object: b.id as NSString)
-                } preview: {
-                    LocalCover(book: b).frame(width: 110).environmentObject(library)
-                }
-                .onDrop(of: [.text], delegate: ReorderDrop(target: b, dragging: $dragging, library: library, tick: dragTick, end: dragEnd,
-                                                           visible: { sorted(library.books).map(\.id) }))
+                .modifier(BookInteractions(b: b, view: self))
             }
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: library.manualOrder)
         .onDrop(of: [.text], delegate: EndDrag(tick: dragTick, end: dragEnd))
+    }
+
+    /// Rows with the cover, title, author and where you are: easier to scan in a big library.
+    private var list: some View {
+        LazyVStack(spacing: 0) {
+            ForEach(shown) { b in
+                Button { selecting ? toggleSelect(b) : tap(b) } label: {
+                    HStack(spacing: 14) {
+                        cover(b, small: true).frame(width: 52)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(b.title).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.leading)
+                            if !b.author.isEmpty { Text(b.author).font(.caption).foregroundStyle(Theme.text2).lineLimit(1) }
+                            Text(rowStatus(b)).font(.caption2.weight(.semibold)).foregroundStyle(b.finished ? Theme.accent : Theme.text3)
+                        }
+                        Spacer(minLength: 8)
+                        if selecting {
+                            Image(systemName: selected.contains(b.id) ? "checkmark.circle.fill" : "circle")
+                                .font(.system(size: 22)).foregroundStyle(selected.contains(b.id) ? Theme.accent : Theme.text3)
+                        }
+                    }
+                    .padding(.vertical, 10)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .modifier(BookInteractions(b: b, view: self))
+                Divider().overlay(Theme.line)
+            }
+        }
+        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: library.manualOrder)
+        .onDrop(of: [.text], delegate: EndDrag(tick: dragTick, end: dragEnd))
+    }
+
+    private func rowStatus(_ b: LocalBook) -> String {
+        if b.finished { return "Finished" }
+        if !b.readable { return b.format.uppercased() }
+        if b.started { return "\(Int(b.progress * 100))%" + (b.isComic ? "" : " read") }
+        return b.isComic ? "Comic \u{00B7} New" : "New"
+    }
+
+    /// The cover with everything drawn over it: progress, conversion, upload, selection, finished.
+    @ViewBuilder fileprivate func cover(_ b: LocalBook, small: Bool = false) -> some View {
+        LocalCover(book: b)
+            .overlay(alignment: .bottom) {
+                if b.started, !small { ProgressView(value: b.progress).tint(Theme.accent).padding(8) }
+            }
+            .overlay {
+                if small, library.converting[b.id] != nil || readest.uploading.contains(b.id) {
+                    ProgressView().tint(.white).padding(8).background(.black.opacity(0.5), in: Circle())
+                } else if let f = library.converting[b.id] {
+                    VStack(spacing: 6) {
+                        ProgressView().tint(.white)
+                        Text("To \(f.uppercased())…").font(.caption2.weight(.bold)).foregroundStyle(.white)
+                    }
+                    .padding(10).glass(RoundedRectangle(cornerRadius: Theme.tileRadius, style: .continuous))
+                }
+            }
+            .overlay {
+                if !small, readest.uploading.contains(b.id) {
+                    VStack(spacing: 6) {
+                        ProgressView().tint(.white)
+                        Text("Uploading\u{2026}").font(.caption2.weight(.bold)).foregroundStyle(.white)
+                    }
+                    .padding(10).glass(RoundedRectangle(cornerRadius: Theme.tileRadius, style: .continuous))
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                if selecting, !small {
+                    Image(systemName: selected.contains(b.id) ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 22)).foregroundStyle(selected.contains(b.id) ? Theme.accent : .white)
+                        .background(Circle().fill(.black.opacity(0.35))).padding(6)
+                }
+            }
+            .overlay { if selecting && !small && selected.contains(b.id) { RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Theme.accent, lineWidth: 3) } }
+            .overlay(alignment: .topTrailing) {
+                if b.finished { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent).padding(6).shadow(radius: 3) }
+                else if !b.readable { Text(b.format.uppercased()).font(.system(size: 9, weight: .heavy)).padding(.horizontal, 5).padding(.vertical, 2).background(.black.opacity(0.7), in: Capsule()).padding(6) }
+            }
+    }
+
+    /// The menu you get by holding a book.
+    @ViewBuilder fileprivate func bookMenu(_ b: LocalBook) -> some View {
+        
+            Button { tap(b) } label: { Label("Open", systemImage: "book") }
+            Button { withAnimation(.snappy) { selecting = true; selected = [b.id] } } label: { Label("Select", systemImage: "checkmark.circle") }
+            Button { library.setFinished(b.id, !b.finished) } label: {
+                Label(b.finished ? "Mark as unread" : "Mark as finished", systemImage: b.finished ? "arrow.uturn.backward" : "checkmark.circle")
+            }
+            if b.format.lowercased() == "pdf" {
+                Button { library.setReadAsComic(b.id, !(b.readAsComic ?? false)) } label: {
+                    Label(b.readAsComic == true ? "Read as Book" : "Read as Comic", systemImage: b.readAsComic == true ? "book" : "rectangle.split.2x2")
+                }
+            }
+            let targets = Converter.targets(from: b.format)
+            if !targets.isEmpty, library.converting[b.id] == nil {
+                Menu {
+                    ForEach(targets, id: \.self) { f in
+                        Button(f.uppercased()) { library.convert(b, to: f) }
+                    }
+                } label: { Label("Convert", systemImage: "arrow.triangle.2.circlepath") }
+            }
+            Menu {
+                ForEach(library.collections) { c in
+                    Button { library.toggleInCollection(b.id, c.id) } label: {
+                        Label(c.name, systemImage: c.bookIDs.contains(b.id) ? "checkmark" : "folder")
+                    }
+                }
+                Button { nameTarget = .new(b.id); nameText = ""; showNameAlert = true } label: { Label("New collection\u{2026}", systemImage: "plus") }
+            } label: { Label("Collections", systemImage: "folder.badge.plus") }
+            if let c = currentCollection {
+                Button { library.removeFromCollection(b.id, c.id) } label: { Label("Remove from \(c.name)", systemImage: "folder.badge.minus") }
+            }
+            if readest.signedIn, Readest.uploadable.contains(b.format.lowercased()), !readest.uploading.contains(b.id) {
+                Button { readest.upload(b, file: library.fileURL(for: b), cover: library.cover(for: b)) } label: {
+                    Label("Upload to Readest", systemImage: "icloud.and.arrow.up")
+                }
+            }
+            Button { shareItem = library.fileURL(for: b) } label: { Label("Share file", systemImage: "square.and.arrow.up") }
+            Divider()
+            Button(role: .destructive) { toDelete = b } label: { Label("Delete", systemImage: "trash") }
+        
+    }
+
+    /// Hold a cover and move: it lifts, fades, and the others slide aside. Holding still opens the menu.
+    fileprivate struct BookInteractions: ViewModifier {
+        let b: LocalBook
+        let view: LibraryView
+        func body(content: Content) -> some View {
+            content
+                .contextMenu { view.bookMenu(b) }
+                .opacity(view.dragLive && view.dragging?.id == b.id ? 0.3 : 1)
+                .scaleEffect(view.dragLive && view.dragging?.id == b.id ? 0.96 : 1)
+                .onDrag {
+                    view.dragging = b
+                    view.dragTick()
+                    return NSItemProvider(object: b.id as NSString)
+                } preview: {
+                    LocalCover(book: b).frame(width: 110).environmentObject(view.library)
+                }
+                .onDrop(of: [.text], delegate: ReorderDrop(target: b, dragging: view.$dragging, library: view.library, tick: view.dragTick, end: view.dragEnd,
+                                                           visible: { view.sorted(view.library.books).map(\.id) }))
+        }
+    }
+
+    /// Shown above the books while a collection is open: its name, size and what you can do with it.
+    private func collectionHeader(_ c: BookCollection) -> some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(c.name).font(.title3.weight(.bold)).foregroundStyle(.white).lineLimit(1)
+                Text("\(shown.count) \(shown.count == 1 ? "book" : "books")").font(.caption).foregroundStyle(Theme.text3)
+            }
+            Spacer(minLength: 8)
+            Button { editingCollection = c } label: {
+                Label("Add books", systemImage: "plus").font(.subheadline.weight(.semibold)).foregroundStyle(.black)
+                    .padding(.horizontal, 14).frame(height: 36).background(Theme.accent, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            Menu {
+                Button { nameTarget = .rename(c.id); nameText = c.name; showNameAlert = true } label: { Label("Rename", systemImage: "pencil") }
+                Button(role: .destructive) { withAnimation(.snappy) { collectionID = nil }; library.deleteCollection(c.id) } label: {
+                    Label("Delete collection", systemImage: "trash")
+                }
+            } label: {
+                Image(systemName: "ellipsis").font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
+                    .frame(width: 36, height: 36).background(Theme.cardHi, in: Circle())
+            }
+            .accessibilityLabel("Collection options")
+        }
+        .padding(.trailing, side)
     }
 }
 

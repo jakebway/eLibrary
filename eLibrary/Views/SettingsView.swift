@@ -27,9 +27,10 @@ struct SettingsView: View {
     @AppStorage("comicSnapPanels") private var snapPanels = true
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                PageHeader(title: "Settings") { EmptyView() }
+                PageHeader(title: "Settings") { EmptyView() }.id(scrollTopID)
 
                 accountCard
                 searchFiltersCard
@@ -43,6 +44,8 @@ struct SettingsView: View {
             .padding(.leading, 20).padding(.trailing, 20 + strip + sideInset).padding(.top, 8).padding(.bottom, 30)
         }
         .scrollIndicators(.hidden)
+        .scrollsToTopOnReselect(proxy)
+        }
         .sheet(isPresented: $showSignIn) { SignInView().presentationDetents([.medium, .large]).presentationBackground(Theme.bg) }
         .sheet(isPresented: $showReadestSignIn) { ReadestSignInView().presentationDetents([.medium, .large]).presentationBackground(Theme.bg) }
         .sheet(isPresented: $showFonts) { FontsView().presentationDetents([.large]).presentationBackground(Theme.bg) }
