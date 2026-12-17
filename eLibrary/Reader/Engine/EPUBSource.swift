@@ -216,11 +216,27 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     /// starts. Saving "how far through the text" (not "page N of M") keeps your place exact when the layout changes.
     private static let measureJS = """
     document.body.style.transform = 'none';
+    const el = document.scrollingElement || document.documentElement;
+    const nap = ms => new Promise(r => setTimeout(r, ms));
+    const frames = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    // Lay the page out FIRST so the fonts and images it needs start loading, then wait for them. Waiting for
+    // `fonts.ready` before any layout returns at once, and the count would depend on how fast the font arrived.
+    void el.scrollWidth;
+    await frames();
     await document.fonts.ready;
+    await Promise.all(Array.from(document.images).map(i => i.complete ? null : Promise.race([
+      new Promise(r => { i.addEventListener('load', r, { once: true }); i.addEventListener('error', r, { once: true }); }), nap(2500)])));
     await Promise.all(Array.from(document.images).map(i => i.decode ? i.decode().catch(() => {}) : null));
-    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-    const w = window.innerWidth, el = document.scrollingElement || document.documentElement;
-    const count = Math.max(1, Math.ceil((el.scrollWidth - 2) / w));
+    // The count is only trusted once the layout stops changing: two equal readings in a row.
+    const w = window.innerWidth;
+    let last = -1, stable = 0, width = 0;
+    for (let i = 0; i < 12 && stable < 2; i++) {
+      await frames();
+      width = el.scrollWidth;
+      if (width === last) stable++; else { stable = 0; last = width; }
+      if (stable < 2) await nap(40);
+    }
+    const count = Math.max(1, Math.ceil((width - 2) / w));
     const starts = new Array(count).fill(null);
     starts[0] = 0;
     try {
@@ -370,7 +386,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         var layoutOnly = prefs
         layoutOnly.look = .oled; layoutOnly.turn = nil      // colours and turn style don't move page breaks
         let p = (try? enc.encode(layoutOnly)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
-        return "v3|\(Int(size.width))x\(Int(size.height))|\(sectionCount)|\(p)"
+        return "v4|\(Int(size.width))x\(Int(size.height))|\(sectionCount)|\(p)"
     }
 
     private func loadCache() {
