@@ -241,6 +241,9 @@ struct DiscoverView: View {
                 .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
             Text("Their website search still works. Find the book there, then tap Get in eLibrary on its page. You're signed in on the site with this account.")
                 .font(.footnote).foregroundStyle(Theme.text2)
+            if let why = ZAPI.shared.websiteIssue {
+                Text(why).font(.caption).foregroundStyle(Theme.text3)
+            }
             Button {
                 Task {
                     guard let u = ZAPI.shared.websiteSearchURL(query) else { return }
@@ -378,7 +381,7 @@ struct DiscoverView: View {
             store.hasMore = p.hasMore
             store.page += 1
         } catch {
-            if let e = error as? APIError, case .busy = e { limited = q } else { handle(error) }
+            if let e = error as? APIError, case .busy = e { limited = q; store.searched = true } else { handle(error) }
         }
     }
 }
