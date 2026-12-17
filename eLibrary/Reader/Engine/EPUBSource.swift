@@ -101,6 +101,8 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     private var measurer: Slot?
     /// Jobs waiting in the queue. Background measuring only runs while this is zero, so turning pages always comes first.
     private var queued = 0
+    /// Chapters measured in a reading web view for the current settings. Only these are trusted to end a chapter.
+    private var verified = Set<Int>()
     /// UI tests only (-pageDebug): who measured which chapter, and what they found.
     private(set) var debugLog: [String] = []
     private static let debugging = ProcessInfo.processInfo.arguments.contains("-pageDebug")
@@ -131,6 +133,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         counts = [:]
         starts = [:]
         measureTask?.cancel(); measureTask = nil
+        verified = []
         loadCache()
         linkRects = [:]
         images.removeAllObjects()
@@ -195,6 +198,12 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finish(webView, true) }
+    /// iOS can stop a hidden web view's process to free memory. Forget what it held so the chapter is simply loaded again.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        finish(webView, false)
+        for slot in slots + [measurer].compactMap({ $0 }) where slot.web === webView { slot.section = nil; slot.generation = -1 }
+        images.removeAllObjects()
+    }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { finish(webView, false) }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { finish(webView, false) }
     private func finish(_ web: WKWebView, _ ok: Bool) {
@@ -266,20 +275,48 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         let slot = slot(for: section)
         if slot.section == section, slot.generation == generation, counts[section] != nil { return slot }
         let gen = generation
-        let result: [String: Any]?
+        var result: [String: Any]?
         if slot.section != section {
             slot.section = nil
             let r = await load(section, into: slot)
-            guard r.loaded else { counts[section] = counts[section] ?? 1; return nil }
+            guard r.loaded else { return nil }        // nothing recorded: a failed load must never pass for a 1-page chapter
             slot.section = section
             result = r.result
         } else {
             result = await style(slot)
         }
+        // A measurement that failed (the page's script was interrupted) is never trusted: load the chapter again and
+        // measure once more. Recording "1 page" here is what used to make the reader skip to the next chapter.
+        if result?["count"] == nil, gen == generation {
+            slot.section = nil
+            let r = await load(section, into: slot)
+            guard r.loaded else { return nil }
+            slot.section = section
+            result = r.result
+        }
         guard gen == generation else { return nil }
-        record(section, result)
+        if result?["count"] != nil { record(section, result); verified.insert(section) }
+        else if counts[section] == nil { record(section, nil) }       // still unmeasurable: show it as one page rather than nothing
         slot.generation = gen
         return slot
+    }
+
+    /// Before the reader leaves a chapter, checks its length in the very web view showing it. Counts measured elsewhere
+    /// (in the background, or remembered from last time) can then never cut a chapter short and skip pages.
+    func confirmLength(of section: Int) async {
+        guard section >= 0, section < sectionCount, !verified.contains(section) else { return }
+        let gen = generation
+        await serialized { [self] in
+            guard gen == generation, !verified.contains(section) else { return }
+            if let slot = slots.first(where: { $0.section == section && $0.generation == generation }) {
+                let r = await run(slot, Self.measureJS) as? [String: Any]
+                guard gen == generation, r?["count"] != nil else { return }
+                record(section, r)
+                verified.insert(section)
+            } else {
+                _ = await prepare(section)        // lays it out in a reading web view, which measures it for real
+            }
+        }
     }
 
     /// Loads and styles a chapter in `slot`, falling back to plain HTML when the chapter isn't valid XHTML.
@@ -385,7 +422,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
                 let r = await self.load(s, into: slot)
                 guard gen == self.generation, !Task.isCancelled else { return }
                 if self.counts[s] == nil {
-                    if r.loaded { self.record(s, r.result, by: "m") } else { self.counts[s] = 1 }
+                    if r.loaded, r.result?["count"] != nil { self.record(s, r.result, by: "m") }
                 }
             }
         }

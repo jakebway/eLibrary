@@ -29,6 +29,8 @@ protocol PageSource: AnyObject {
     func prefetch(_ a: PageAddress) async
     func prefetchLayout(section: Int) async
     func cancelSpeculative()
+    /// Makes sure a chapter's page count is the real one before the reader moves past its end.
+    func confirmLength(of section: Int) async
 
     /// The link under a tap on a rendered page, if any.
     func link(at point: CGPoint, on a: PageAddress) -> BookLink?
@@ -41,6 +43,7 @@ protocol PageSource: AnyObject {
 }
 
 extension PageSource {
+    func confirmLength(of section: Int) async {}
     func word(at point: CGPoint, on a: PageAddress) async -> String? { nil }
 }
 

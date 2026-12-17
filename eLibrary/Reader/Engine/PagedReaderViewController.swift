@@ -250,6 +250,9 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         prefetchTask = Task { [weak self] in
             guard let self else { return }
             _ = await source.pageCount(in: a.section)
+            // Check the chapter's real length straight away, so a swipe off its last page can't skip anything.
+            await source.confirmLength(of: a.section)
+            guard !Task.isCancelled, current == a else { return }
             var ahead = a, behind = a
             for step in 0..<5 {
                 guard !Task.isCancelled, current == a else { return }
@@ -369,12 +372,14 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
     }
 
     private func resolveNextNow(_ a: PageAddress) async -> PageAddress? {
+        await source.confirmLength(of: a.section)
         if let n = next(after: a) { return n }
         if a.section + 1 < source.sectionCount { _ = await source.pageCount(in: a.section + 1) }
         return next(after: a)
     }
 
     private func resolvePreviousNow(_ a: PageAddress) async -> PageAddress? {
+        if a.page == 0, a.section > 0 { await source.confirmLength(of: a.section - 1) }   // land on its true last page
         if let p = previous(before: a) { return p }
         if a.section > 0 { _ = await source.pageCount(in: a.section - 1) }
         return previous(before: a)
