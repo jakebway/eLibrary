@@ -16,6 +16,7 @@ struct DiscoverView: View {
     @State private var showSignIn = false
     @State private var showReadest = false
     @State private var showBrowser = false
+    @State private var showWebsiteNote = false
     @FocusState private var focused: Bool
     @State private var refilter: Task<Void, Never>?
     @State private var suggestions: [ZBook] = []
@@ -144,7 +145,7 @@ struct DiscoverView: View {
     private func updateSuggestions() {
         suggestTask?.cancel()
         let q = trimmedQuery
-        guard focused, q.count >= 2, account.signedIn else { suggestions = []; return }
+        guard focused, q.count >= 2, account.signedIn, !ZAPI.shared.appSearchPaused else { suggestions = []; return }
         suggestTask = Task {
             try? await Task.sleep(nanoseconds: 300_000_000)
             guard !Task.isCancelled else { return }
@@ -195,7 +196,7 @@ struct DiscoverView: View {
         HStack(spacing: 10) {
             SearchField(prompt: "Title, author or ISBN", text: $store.query, focused: $focused,
                         onSubmit: { Task { await runSearch(reset: true) } },
-                        onClear: { store.searched = false; store.results = []; error = nil; limited = nil })
+                        onClear: { store.searched = false; store.results = []; store.viaWebsite = false; error = nil; limited = nil })
             Button { showFilters = true } label: {
                 FieldIconButton(active: account.filters != SearchFilters()) { Image(systemName: "line.3.horizontal.decrease") }
             }
@@ -313,6 +314,7 @@ struct DiscoverView: View {
             EmptyState(icon: "text.magnifyingglass", title: "No results", message: "Try fewer words, or loosen the format and language filters.")
                 .frame(maxWidth: .infinity).padding(.top, 40)
         }
+        if store.viaWebsite && !store.results.isEmpty { websiteNote }
         ForEach(store.results) { b in
             HStack(alignment: .center, spacing: 14) {
                 Button { detail = b } label: {
@@ -335,6 +337,21 @@ struct DiscoverView: View {
         if loading { ProgressView().tint(Theme.accent).frame(maxWidth: .infinity).padding(.vertical, 20) }
     }
 
+    /// A tiny triangle above results that came from the website; tap it to see why.
+    private var websiteNote: some View {
+        Button { showWebsiteNote = true } label: {
+            Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 14)).foregroundStyle(Theme.accent)
+                .frame(width: 44, height: 30, alignment: .leading).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Searched on the website")
+        .alert("Searched on the website", isPresented: $showWebsiteNote) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Z-Library is limiting search in apps right now, so eLibrary ran this search on their website with your account and brought the results here. Books open, download and read just the same.")
+        }
+    }
+
     // MARK: Loading
 
     private func handle(_ error: Error) {
@@ -350,10 +367,12 @@ struct DiscoverView: View {
         focused = false
         if reset { remember(q) }
         loading = true; error = nil; limited = nil; defer { loading = false }
-        if reset { store.page = 1; store.results = []; store.hasMore = false }
+        if reset { store.page = 1; store.results = []; store.hasMore = false; store.viaWebsite = false }
         store.searched = true
         do {
-            let p = try await ZAPI.shared.search(q, page: store.page, filters: account.filters)
+            let outcome = try await ZAPI.shared.searchAnywhere(q, page: store.page, filters: account.filters)
+            let p = outcome.page
+            if outcome.viaWebsite { store.viaWebsite = true }
             let known = Set(store.results.map(\.id))
             store.results += p.items.filter { !known.contains($0.id) }
             store.hasMore = p.hasMore

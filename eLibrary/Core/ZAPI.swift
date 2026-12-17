@@ -402,11 +402,12 @@ final class ZAPI {
     /// discovery and repeats the request once; a redirect to another host is followed and remembered for 10 minutes;
     /// every other answer is returned (or reported) as it is, on the same server.
     func send(_ path: String, method: String = "GET", form: [(String, String)]? = nil,
-              authed: Bool = true, retried: Bool = false) async throws -> Resp {
+              authed: Bool = true, accept: String? = nil, retried: Bool = false) async throws -> Resp {
         guard let base, let url = URL(string: path, relativeTo: base)?.absoluteURL else { throw APIError.noServer }
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.timeoutInterval = 12
+        if let accept { req.setValue(accept, forHTTPHeaderField: "Accept") }
         Self.applyHeaders(&req)
         if authed, let c = cookie { req.setValue(c, forHTTPHeaderField: "Cookie") }
         if let form {
@@ -437,14 +438,14 @@ final class ZAPI {
             if movedTo?.url.host == base.host { movedTo = nil }           // Config.clearCacheRealUrlIfPinned
             guard !retried, Self.customOrigin == nil, discoverable.contains(e.code) else { throw e }
             try await failOver()
-            return try await send(path, method: method, form: form, authed: authed, retried: true)
+            return try await send(path, method: method, form: form, authed: authed, accept: accept, retried: true)
         }
         if Self.looksLikeChallenge(data) {
             markBlocked(base.host)
             if movedTo?.url.host == base.host { movedTo = nil }
             guard !retried, Self.customOrigin == nil else { throw APIError.blocked }
             try await failOver()
-            return try await send(path, method: method, form: form, authed: authed, retried: true)
+            return try await send(path, method: method, form: form, authed: authed, accept: accept, retried: true)
         }
         if (301...308).contains(http.statusCode), let loc = http.value(forHTTPHeaderField: "Location"),
            let target = URL(string: loc, relativeTo: url)?.absoluteURL {
@@ -453,12 +454,12 @@ final class ZAPI {
                let moved = URL(string: "https://\(host)\(target.port.map { ":\($0)" } ?? "")") {
                 movedTo = (moved, Date().addingTimeInterval(600))
                 onBaseChange?(moved)
-                return try await send(path, method: method, form: form, authed: authed, retried: true)
+                return try await send(path, method: method, form: form, authed: authed, accept: accept, retried: true)
             }
             // Back to the same server with no end (the redirect cap stopped it): treat it like a dead server.
             if target.host == base.host, !retried, Self.customOrigin == nil {
                 try await failOver()
-                return try await send(path, method: method, form: form, authed: authed, retried: true)
+                return try await send(path, method: method, form: form, authed: authed, accept: accept, retried: true)
             }
         }
         if http.statusCode == 429 { throw APIError.busy }
@@ -611,6 +612,46 @@ final class ZAPI {
         let d = try checked(try object(try await send("/eapi/book/search", method: "POST", form: form)))
         let books = J.books(d["books"] ?? (d["exactMatch"] as? [String: Any])?["books"])
         return Page(items: books, hasMore: books.count >= pageSize)
+    }
+
+    /// Where a search was answered. `viaWebsite` is true when Z-Library was limiting app search and the site answered.
+    struct SearchOutcome { var page: Page<ZBook>; var viaWebsite: Bool }
+
+    /// After Z-Library limits app search, searches go to the website for a few minutes instead of asking again.
+    private var appSearchPausedUntil: Date?
+    var appSearchPaused: Bool { (appSearchPausedUntil ?? .distantPast) > Date() }
+
+    /// The normal search; when Z-Library limits app search, the same search on its website with the same account,
+    /// shown as the same list of books. Only if the website can't answer either is `APIError.busy` thrown.
+    func searchAnywhere(_ query: String, page: Int, filters: SearchFilters) async throws -> SearchOutcome {
+        if !appSearchPaused {
+            do { return SearchOutcome(page: try await search(query, page: page, filters: filters), viaWebsite: false) }
+            catch let e as APIError { guard case .busy = e else { throw e }; appSearchPausedUntil = Date().addingTimeInterval(300) }
+        }
+        do { return SearchOutcome(page: try await websiteSearch(query, page: page, filters: filters), viaWebsite: true) }
+        catch is CancellationError { throw CancellationError() }
+        catch { throw APIError.busy }
+    }
+
+    /// The website's search page for `query`, read into books.
+    func websiteSearch(_ query: String, page: Int, filters: SearchFilters) async throws -> Page<ZBook> {
+        var allowed = CharacterSet.urlPathAllowed
+        allowed.remove(charactersIn: "/?#")
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
+        var opts: [String] = []
+        for l in filters.languages { opts.append("languages%5B%5D=\(l)") }
+        for e in filters.formats { opts.append("extensions%5B%5D=\(e)") }
+        if !filters.order.isEmpty, filters.order != "bestmatch" { opts.append("order=\(filters.order)") }
+        if page > 1 { opts.append("page=\(page)") }
+        let r = try await send("/s/\(q)" + (opts.isEmpty ? "" : "?" + opts.joined(separator: "&")),
+                               accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8")
+        guard r.status == 200, let html = String(data: r.data, encoding: .utf8), let origin = base else { throw APIError.badResponse }
+        var books = WebsiteResults.parse(html, origin: origin)
+        // A page with book links we couldn't read is a failure, not "no results".
+        if books.isEmpty, html.contains("/book/") { throw APIError.badResponse }
+        let wanted = Set(filters.formats.map { $0.lowercased() })
+        if !wanted.isEmpty { books = books.filter { $0.format.map(wanted.contains) ?? true } }
+        return Page(items: books, hasMore: books.count >= 10)
     }
 
     func popular() async throws -> [ZBook] {
