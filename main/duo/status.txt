@@ -9,7 +9,7 @@ PAGETEST debug reopen: (no debug)
 PAGETEST before=nil after=Optional((page: 1, total: 56))
 Tests/UI/ReaderUITests.swift:131: error: -[eLibraryUITests.ReaderUITests testPageNumbers] : XCTAssertEqual failed: ("Optional(56)") is not equal to ("nil") - total changed after reopening
 Tests/UI/ReaderUITests.swift:132: error: -[eLibraryUITests.ReaderUITests testPageNumbers] : XCTAssertEqual failed: ("Optional(1)") is not equal to ("nil") - came back to page Optional(1) instead of nil
-Test Case '-[eLibraryUITests.ReaderUITests testPageNumbers]' failed (257.608 seconds).
-	 Executed 1 test, with 4 failures (0 unexpected) in 257.608 (257.644) seconds
-	 Executed 1 test, with 4 failures (0 unexpected) in 257.608 (257.650) seconds
-	 Executed 1 test, with 4 failures (0 unexpected) in 257.608 (257.708) seconds
+Test Case '-[eLibraryUITests.ReaderUITests testPageNumbers]' failed (200.635 seconds).
+	 Executed 1 test, with 4 failures (0 unexpected) in 200.635 (200.655) seconds
+	 Executed 1 test, with 4 failures (0 unexpected) in 200.635 (200.656) seconds
+	 Executed 1 test, with 4 failures (0 unexpected) in 200.635 (200.658) seconds
