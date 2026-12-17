@@ -87,10 +87,19 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
     }
     required init?(coder: NSCoder) { fatalError() }
 
+    private let shield = UIView()
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = prefs.look.bg
         source.attach(to: view)
+        // The hidden web views live behind the pages and show their chapter from its first page. This shield sits above
+        // them (they are always inserted underneath), so the first page of a chapter never flashes while a book opens.
+        shield.backgroundColor = prefs.look.bg
+        shield.frame = view.bounds
+        shield.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        shield.isUserInteractionEnabled = false
+        view.addSubview(shield)
         view.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped(_:))))
         let press = UILongPressGestureRecognizer(target: self, action: #selector(pressed(_:)))
         press.minimumPressDuration = 0.45
@@ -136,6 +145,7 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
     override func apply(_ newPrefs: ReaderPrefs) {
         prefs = newPrefs
         view.backgroundColor = prefs.look.bg
+        shield.backgroundColor = prefs.look.bg
         if isViewLoaded { viewDidLayoutSubviews() }
     }
 
