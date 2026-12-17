@@ -83,7 +83,12 @@ final class Account: ObservableObject {
             return
         }
         for r in ranked where r.ms != nil { api.clearBlocked(r.host) }      // it answers as Z-Library again
-        use(server: Self.choose(from: ranked, current: host, random: Int.random(in: 0..<3)) ?? best.host)
+        // Settle on the preferred server, but only one that really works: try it, then the next fastest, and so on.
+        let preferred = Self.choose(from: ranked, current: host, random: Int.random(in: 0..<3)) ?? best.host
+        let order = [preferred] + ranked.filter { $0.ms != nil && $0.host != preferred }.prefix(7).map(\.host)
+        var chosen = preferred
+        for h in order where await ZAPI.verify(h) { chosen = h; break }
+        use(server: chosen)
         testNote = nil
     }
 

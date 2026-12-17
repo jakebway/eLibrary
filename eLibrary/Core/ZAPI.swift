@@ -246,6 +246,37 @@ final class ZAPI {
         return host
     }
 
+    /// A session set up exactly like the app's own (no cookies, same timeouts), used to check a server really works.
+    private static let verifySession: URLSession = {
+        let cfg = URLSessionConfiguration.default
+        cfg.httpShouldSetCookies = false
+        cfg.httpCookieStorage = nil
+        cfg.timeoutIntervalForRequest = 8
+        cfg.waitsForConnectivity = false
+        return URLSession(configuration: cfg)
+    }()
+
+    /// True when the server answers a real call (the Popular list) the way the app needs. The health check alone isn't
+    /// enough: some servers pass it and then loop on redirects or return errors for everything else. Search isn't used
+    /// for this, since Z-Library limits it on every server.
+    nonisolated static func verify(_ host: String) async -> Bool {
+        guard let url = URL(string: "https://\(host)/eapi/book/most-popular") else { return false }
+        var req = URLRequest(url: url, timeoutInterval: 8)
+        req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        req.setValue("application/json, text/javascript, */*; q=0.01", forHTTPHeaderField: "Accept")
+        for attempt in 0..<2 {
+            guard let (data, resp) = try? await verifySession.data(for: req) else { return false }
+            if looksLikeChallenge(data) {                      // a browser check that is still loading: look again once
+                if attempt == 0 { try? await Task.sleep(nanoseconds: 1_800_000_000); continue }
+                return false
+            }
+            guard (resp as? HTTPURLResponse)?.statusCode == 200,
+                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+            return J.isSuccess(obj)
+        }
+        return false
+    }
+
     /// Round-trip time to a server's health endpoint in milliseconds, best of two tries (the first one pays for DNS and TLS).
     nonisolated static func timedProbe(_ host: String) async -> Int? {
         guard await probe(host) != nil else { return nil }
