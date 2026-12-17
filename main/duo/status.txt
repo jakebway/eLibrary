@@ -1,15 +1,7 @@
 Test Case '-[eLibraryUITests.ReaderUITests testPageNumbers]' started.
-PAGETEST debug open: (no debug)
-PAGETEST start: Optional((page: 1, total: 4))
-PAGETEST pages: [1, 4]
-PAGETEST debug read: (no debug)
-Tests/UI/ReaderUITests.swift:116: error: -[eLibraryUITests.ReaderUITests testPageNumbers] : XCTAssertGreaterThan failed: ("2") is not greater than ("5") - couldn't read the page number
-Tests/UI/ReaderUITests.swift:118: error: -[eLibraryUITests.ReaderUITests testPageNumbers] : XCTAssertEqual failed: ("3") is not equal to ("1") - turn 1 moved 3 pages: [1, 4]
-PAGETEST debug reopen: (no debug)
-PAGETEST before=nil after=Optional((page: 1, total: 56))
-Tests/UI/ReaderUITests.swift:131: error: -[eLibraryUITests.ReaderUITests testPageNumbers] : XCTAssertEqual failed: ("Optional(56)") is not equal to ("nil") - total changed after reopening
-Tests/UI/ReaderUITests.swift:132: error: -[eLibraryUITests.ReaderUITests testPageNumbers] : XCTAssertEqual failed: ("Optional(1)") is not equal to ("nil") - came back to page Optional(1) instead of nil
-Test Case '-[eLibraryUITests.ReaderUITests testPageNumbers]' failed (200.635 seconds).
-	 Executed 1 test, with 4 failures (0 unexpected) in 200.635 (200.655) seconds
-	 Executed 1 test, with 4 failures (0 unexpected) in 200.635 (200.656) seconds
-	 Executed 1 test, with 4 failures (0 unexpected) in 200.635 (200.658) seconds
+Tests/UI/ReaderUITests.swift:58: error: -[eLibraryUITests.ReaderUITests testPageNumbers] : XCTAssertTrue failed - could not find the test book on the shelf
+Tests/UI/ReaderUITests.swift:59: error: -[eLibraryUITests.ReaderUITests testPageNumbers] : Failed to tap StaticText (First Match): No matches found for first query match sequence: `Descendants matching type StaticText` -> `Elements matching predicate 'label CONTAINS[c] "UITest Book"'`, given input App element pid: 19331
+Test Case '-[eLibraryUITests.ReaderUITests testPageNumbers]' failed (65.955 seconds).
+	 Executed 1 test, with 2 failures (0 unexpected) in 65.955 (65.967) seconds
+	 Executed 1 test, with 2 failures (0 unexpected) in 65.955 (65.976) seconds
+	 Executed 1 test, with 2 failures (0 unexpected) in 65.955 (65.980) seconds

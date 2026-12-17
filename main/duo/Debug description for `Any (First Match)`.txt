@@ -1,5 +1,0 @@
-Query chain:
- →Find: Target Application 'com.jakebway.elibrary'
-  ↪︎Find: Descendants matching type Any
-    ↪︎Find: Elements matching predicate 'label MATCHES ".*Page [0-9]+ of [0-9]+.*"'
-      ↪︎Find: First Match
