@@ -1,21 +1,12 @@
-Test Case '-[eLibraryUITests.TabUITests testTabs]' started.
-TABTEST portrait-window: (0.0, 0.0, 466.0, 678.0)
-TABTEST portrait-Discover-button: exists=true hittable=true frame=(400.0, 524.0, 48.0, 48.0)
-TABTEST portrait-Discover-page: Discover | no readout
-TABTEST portrait-Settings-button: exists=true hittable=true frame=(400.0, 578.0, 48.0, 48.0)
-TABTEST portrait-Settings-page: Settings | no readout
-TABTEST portrait-Library-button: exists=true hittable=true frame=(400.0, 470.0, 48.0, 48.0)
-TABTEST portrait-Library-page: Library | no readout
-TABTEST portrait-after-scroll-page: Discover
-TABTEST landscape-window: (0.0, 0.0, 466.0, 678.0)
-TABTEST landscape-Discover-button: exists=true hittable=true frame=(400.0, 524.0, 48.0, 48.0)
-TABTEST landscape-Discover-page: Discover | no readout
-TABTEST landscape-Settings-button: exists=true hittable=true frame=(400.0, 578.0, 48.0, 48.0)
-TABTEST landscape-Settings-page: Settings | no readout
-TABTEST landscape-Library-button: exists=true hittable=true frame=(400.0, 470.0, 48.0, 48.0)
-TABTEST landscape-Library-page: Library | no readout
-TABTEST landscape-after-scroll-page: Discover
-Test Case '-[eLibraryUITests.TabUITests testTabs]' passed (90.470 seconds).
-	 Executed 1 test, with 0 failures (0 unexpected) in 90.470 (90.482) seconds
-	 Executed 1 test, with 0 failures (0 unexpected) in 90.470 (90.494) seconds
-	 Executed 1 test, with 0 failures (0 unexpected) in 90.470 (90.497) seconds
+Test Case '-[eLibraryUITests.TabUITests testSelect]' started.
+TABTEST sel-button: exists=true hittable=true
+TABTEST sel-covers: count=20
+TABTEST sel-tree-bar: Optional(Attributes: Application, 0x10b63dcc0, pid: 15640, label: 'eLibrary'
+TABTEST sel-add: exists=true hittable=true enabled=true frame=(158.0, 592.0, 36.0, 36.0)
+TABTEST sel-new: exists=true
+TABTEST sel-field: exists=true
+TABTEST sel-chip: Favs 2
+Test Case '-[eLibraryUITests.TabUITests testSelect]' passed (72.572 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 72.572 (72.583) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 72.572 (72.584) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 72.572 (72.585) seconds
