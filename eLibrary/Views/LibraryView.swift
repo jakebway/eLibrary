@@ -361,8 +361,12 @@ struct LibraryView: View {
                 Button { nameTarget = .newForSelection; nameText = ""; showNameAlert = true } label: { Label("New collection\u{2026}", systemImage: "plus") }
             } label: { barLabel("folder.badge.plus") }
                 .disabled(ids.isEmpty).accessibilityLabel("Add to collection")
-            Button { for id in ids { library.setFinished(id, true) } ; toggleSelecting() } label: { barLabel("checkmark.seal") }
-                .disabled(ids.isEmpty).accessibilityLabel("Mark finished")
+            let allDone = !ids.isEmpty && library.books.filter { ids.contains($0.id) }.allSatisfy(\.finished)
+            Button {
+                for id in ids { library.setFinished(id, !allDone) }
+                flash(allDone ? "Marked \(ids.count) as unread" : "Marked \(ids.count) as finished")
+            } label: { barLabel(allDone ? "arrow.uturn.backward.circle" : "checkmark.seal") }
+                .disabled(ids.isEmpty).accessibilityLabel(allDone ? "Mark as unread" : "Mark finished")
             Button { confirmDeleteSelected = true } label: { barLabel("trash", tint: Theme.danger) }
                 .disabled(ids.isEmpty).accessibilityLabel("Delete")
             Button { toggleSelecting() } label: { Text("Done").font(.subheadline.weight(.bold)).foregroundStyle(.black).padding(.horizontal, 14).frame(height: 36).background(Theme.accent, in: Capsule()) }
