@@ -242,6 +242,15 @@ struct DiscoverView: View {
         if store.popular.isEmpty && store.forYou.isEmpty && error == nil && store.refreshing {
             ProgressView().tint(Theme.accent).frame(maxWidth: .infinity).padding(.top, 60)
         }
+        if !store.refreshing, let problem = store.problem {
+            VStack(spacing: 10) {
+                Text(store.popular.isEmpty && store.forYou.isEmpty ? problem : "Showing your saved shelves. " + problem)
+                    .font(.footnote).foregroundStyle(Theme.text3).multilineTextAlignment(.center)
+                Button("Try again") { Task { await store.refresh(signedIn: account.signedIn, force: true) } }
+                    .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, 24).padding(.horizontal, 20)
+        }
     }
 
     private func shelf(_ title: String, _ books: [ZBook]) -> some View {

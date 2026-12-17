@@ -10,6 +10,8 @@ final class DiscoverStore: ObservableObject {
     @Published var forYou: [ZBook] = []
     @Published var refreshing = false
     @Published var newCount = 0
+    /// Why the last refresh didn't bring anything new (shown under the shelves; the saved shelves stay visible).
+    @Published var problem: String?
 
     // Search state survives switching tabs.
     @Published var query = ""
@@ -54,14 +56,17 @@ final class DiscoverStore: ObservableObject {
         refreshing = true; defer { refreshing = false }
         var added = 0
         var ok = false
-        if let p = try? await ZAPI.shared.popular() {
+        var failure: Error?
+        do {
+            let p = try await ZAPI.shared.popular()
             let (m, n) = Self.merge(p, into: popular, keep: keep); popular = m; added += n; ok = true
-        }
+        } catch { failure = error }
         if signedIn {
             if let r = try? await ZAPI.shared.recommended() {
                 let (m, n) = Self.merge(r, into: forYou, keep: keep); forYou = m; added += n; ok = true
             }
         } else { forYou = [] }
+        problem = ok ? nil : ((failure as? LocalizedError)?.errorDescription ?? "Couldn't reach Z-Library.")
         newCount = added
         if ok { lastRefresh = Date(); save() }
     }

@@ -26,7 +26,7 @@ final class Account: ObservableObject {
     init() {
         api.onBaseChange = { [weak self] url in Task { @MainActor in self?.host = url.host ?? "—" } }
         // Moved off a dead server: re-test them all right away and settle on the fastest.
-        api.onFailover = { [weak self] in Task { @MainActor in await self?.keepFastest(maxAge: 0) } }
+        api.onFailover = { [weak self] in Task { @MainActor in await self?.keepFastest(maxAge: 30) } }
         // A slow answer: re-test if the last check is more than a minute old.
         api.onSlow = { [weak self] in Task { @MainActor in await self?.keepFastest(maxAge: 60) } }
         if let id = Keychain.get("userID"), let key = Keychain.get("userKey") {
@@ -80,8 +80,21 @@ final class Account: ObservableObject {
             testNote = "None of the servers answered. Check your connection, or try your own address below."
             return
         }
-        use(server: best.host)
+        for r in ranked where r.ms != nil { api.clearBlocked(r.host) }      // it answers as Z-Library again
+        use(server: Self.choose(from: ranked, current: host, random: Int.random(in: 0..<3)) ?? best.host)
         testNote = nil
+    }
+
+    /// Which server to settle on. Like the plugin, not always the single quickest: stay where you are while the current
+    /// server is still within reach of the best (so the app doesn't hop between near-equal servers), otherwise pick
+    /// from the fastest three, which also spreads the load. `random` is 0...2.
+    nonisolated static func choose(from ranked: [ServerResult], current: String, random: Int) -> String? {
+        let ok = ranked.filter { $0.ms != nil }
+        guard let best = ok.first, let bestMS = best.ms else { return nil }
+        let limit = max(Int(Double(bestMS) * 1.5), bestMS + 120)
+        if let cur = ok.first(where: { $0.host == current }), let ms = cur.ms, ms <= limit { return current }
+        let pool = ok.prefix(3).filter { ($0.ms ?? .max) <= limit }
+        return pool.isEmpty ? best.host : pool[min(random, pool.count - 1)].host
     }
 
     private var lastCheck: Date?
