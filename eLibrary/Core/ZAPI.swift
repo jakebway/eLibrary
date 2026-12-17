@@ -684,7 +684,7 @@ final class ZAPI {
         // A page with book links we couldn't read is a failure, not "no results".
         if books.isEmpty, html.contains("/book/") { websiteIssue = "Couldn't read the website's results (\(html.count) characters)."; throw APIError.badResponse }
         if books.isEmpty, page == 1, !html.localizedCaseInsensitiveContains("nothing") {
-            websiteIssue = "Website search page had no results or isn't the results page (\(html.count) characters, \(host))."
+            websiteIssue = "Website search page had no results or isn't the results page (\(html.count) characters). The browser view saw: \(WebsiteFetcher.shared.lastPage)"
             throw APIError.badResponse
         }
         let wanted = Set(filters.formats.map { $0.lowercased() })

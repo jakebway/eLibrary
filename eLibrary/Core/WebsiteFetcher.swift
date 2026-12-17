@@ -11,6 +11,8 @@ final class WebsiteFetcher {
     static let shared = WebsiteFetcher()
     private var web: WKWebView?
     private var busy = false
+    /// What the last page looked like, so a failure can be explained (title, where it ended up, readiness).
+    private(set) var lastPage = ""
 
     private func view() -> WKWebView {
         if let web { return web }
@@ -49,6 +51,7 @@ final class WebsiteFetcher {
             let p = s.split(separator: "|", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
             guard p.count == 3 else { continue }
             let title = p[2].lowercased()
+            lastPage = "\"\(p[2])\" at \(w.url?.host ?? "?")\(w.url?.path ?? ""), \(p[0]), \(p[1]) cards"
             if title.contains("checking your browser") || title.contains("just a moment") { settled = 0; continue }
             if p[0] == "complete" { settled += 1 }
             if (Int(p[1]) ?? 0) > 0 || settled >= 4 {
