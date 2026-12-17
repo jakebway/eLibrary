@@ -13,6 +13,8 @@ final class Account: ObservableObject {
     @Published var serverResults: [ServerResult] = []
     @Published var testTotal = 0
     @Published var testNote: String?
+    @Published var diagnosis: [String] = []
+    @Published var diagnosing = false
     @Published var customServer: String = UserDefaults.standard.string(forKey: "zlib.custom") ?? ""
     @Published var filters: SearchFilters = {
         if let d = UserDefaults.standard.data(forKey: "filters"), let f = try? JSONDecoder().decode(SearchFilters.self, from: d) { return f }
@@ -95,6 +97,13 @@ final class Account: ObservableObject {
         if let cur = ok.first(where: { $0.host == current }), let ms = cur.ms, ms <= limit { return current }
         let pool = ok.prefix(3).filter { ($0.ms ?? .max) <= limit }
         return pool.isEmpty ? best.host : pool[min(random, pool.count - 1)].host
+    }
+
+    /// Shows what the current server answers for the health check, Popular and a search, exactly as received.
+    func runDiagnosis() async {
+        guard !diagnosing else { return }
+        diagnosing = true; diagnosis = []; defer { diagnosing = false }
+        diagnosis = await api.diagnose()
     }
 
     private var lastCheck: Date?

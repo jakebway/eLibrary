@@ -427,6 +427,51 @@ final class ZAPI {
         throw APIError.badResponse
     }
 
+    // MARK: - Diagnostics
+
+    /// What the current server really answers for a few calls, with no failover or retries, so a problem can be read
+    /// off exactly: the HTTP status, the time, and what kind of reply it was.
+    func diagnose() async -> [String] {
+        let origin = base ?? UserDefaults.standard.string(forKey: "zlib.host").flatMap { URL(string: "https://\($0)") }
+        guard let origin else { return ["No server selected yet."] }
+        var lines = ["Server: \(origin.host ?? "?")"]
+        let calls: [(String, String, String, [(String, String)]?)] = [
+            ("Health", "/eapi/info/ok", "GET", nil),
+            ("Popular", "/eapi/book/most-popular", "GET", nil),
+            ("Search", "/eapi/book/search", "POST", [("message", "test"), ("page", "1"), ("limit", "5")]),
+        ]
+        for (label, path, method, form) in calls {
+            guard let url = URL(string: path, relativeTo: origin)?.absoluteURL else { continue }
+            var req = URLRequest(url: url, timeoutInterval: 12)
+            req.httpMethod = method
+            req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+            req.setValue("application/json, text/javascript, */*; q=0.01", forHTTPHeaderField: "Accept")
+            if let c = cookie { req.setValue(c, forHTTPHeaderField: "Cookie") }
+            if let form {
+                req.httpBody = Self.formEncode(form)
+                req.setValue("application/x-www-form-urlencoded; charset=UTF-8", forHTTPHeaderField: "Content-Type")
+                req.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
+            }
+            let t0 = Date()
+            do {
+                let (data, resp) = try await session.data(for: req)
+                let ms = Int(Date().timeIntervalSince(t0) * 1000)
+                let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+                var kind: String
+                if data.isEmpty { kind = "empty reply" }
+                else if Self.looksLikeChallenge(data) { kind = "browser check page" }
+                else if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                    kind = J.isSuccess(obj) ? "OK" : "refused: " + (((obj["error"] as? String) ?? (obj["message"] as? String)) ?? "no message")
+                } else { kind = "not JSON (\(data.count) bytes)" }
+                lines.append("\(label): HTTP \(code), \(ms) ms, \(kind)")
+            } catch {
+                lines.append("\(label): failed, \((error as NSError).localizedDescription)")
+            }
+        }
+        if cookie == nil { lines.append("Not signed in, so Search is expected to be refused.") }
+        return lines
+    }
+
     // MARK: - Account
 
     func login(email: String, password: String) async throws {

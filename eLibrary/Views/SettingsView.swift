@@ -250,6 +250,15 @@ struct SettingsView: View {
             if let note = account.testNote { Text(note).font(.caption).foregroundStyle(Theme.danger) }
             if !account.serverResults.isEmpty { results }
 
+            Button { Task { await account.runDiagnosis() } } label: {
+                Text(account.diagnosing ? "Checking…" : "Check connection").frame(maxWidth: .infinity)
+            }.buttonStyle(SecondaryButtonStyle()).disabled(account.diagnosing)
+            if !account.diagnosis.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(account.diagnosis, id: \.self) { Text($0).font(.caption.monospaced()).foregroundStyle(Theme.text2) }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+
             Text("Tests every server in the list and switches to the quickest one. eLibrary also moves on by itself if a server stops working.")
                 .font(.caption).foregroundStyle(Theme.text3)
 
