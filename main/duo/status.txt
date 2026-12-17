@@ -1,11 +1,9 @@
 Test Case '-[eLibraryUITests.ReaderUITests testPageNumbers]' started.
-PAGETEST start: nil
-PAGETEST pages: [4]
-Tests/UI/ReaderUITests.swift:84: error: -[eLibraryUITests.ReaderUITests testPageNumbers] : XCTAssertGreaterThan failed: ("1") is not greater than ("5") - couldn't read the page number
-PAGETEST before=nil after=Optional((page: 4, total: 4))
-Tests/UI/ReaderUITests.swift:97: error: -[eLibraryUITests.ReaderUITests testPageNumbers] : XCTAssertEqual failed: ("Optional(4)") is not equal to ("nil") - total changed after reopening
-Tests/UI/ReaderUITests.swift:98: error: -[eLibraryUITests.ReaderUITests testPageNumbers] : XCTAssertEqual failed: ("Optional(4)") is not equal to ("nil") - came back to page Optional(4) instead of nil
-Test Case '-[eLibraryUITests.ReaderUITests testPageNumbers]' failed (217.019 seconds).
-	 Executed 1 test, with 3 failures (0 unexpected) in 217.019 (217.026) seconds
-	 Executed 1 test, with 3 failures (0 unexpected) in 217.019 (217.030) seconds
-	 Executed 1 test, with 3 failures (0 unexpected) in 217.019 (217.036) seconds
+PAGETEST start: Optional((page: 1, total: 42))
+PAGETEST pages: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+Tests/UI/ReaderUITests.swift:87: error: -[eLibraryUITests.ReaderUITests testPageNumbers] : XCTAssertEqual failed: ("2") is not equal to ("1") - total changed while reading: [42, 42, 49, 49, 49, 49, 49, 49, 49, 49]
+PAGETEST before=Optional((page: 11, total: 49)) after=Optional((page: 11, total: 49))
+Test Case '-[eLibraryUITests.ReaderUITests testPageNumbers]' failed (185.409 seconds).
+	 Executed 1 test, with 1 failure (0 unexpected) in 185.409 (185.463) seconds
+	 Executed 1 test, with 1 failure (0 unexpected) in 185.409 (185.465) seconds
+	 Executed 1 test, with 1 failure (0 unexpected) in 185.409 (185.467) seconds
