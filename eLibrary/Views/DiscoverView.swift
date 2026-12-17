@@ -2,7 +2,6 @@ import SwiftUI
 
 struct DiscoverView: View {
     @EnvironmentObject var account: Account
-    @EnvironmentObject var readest: Readest
     @EnvironmentObject var library: LibraryStore
     let openBook: (LocalBook) -> Void
 
@@ -14,7 +13,6 @@ struct DiscoverView: View {
     @State private var detail: ZBook?
     @State private var showFilters = false
     @State private var showSignIn = false
-    @State private var showReadest = false
     @State private var showBrowser = false
     @State private var showWebsiteNote = false
     @FocusState private var focused: Bool
@@ -38,7 +36,6 @@ struct DiscoverView: View {
                     // Next to the title, never in the top-right corner (the Duo's camera).
                     GlassIconButton(icon: "safari") { showBrowser = true }
                         .accessibilityLabel("Browser")
-                    if readest.signedIn { readestCard }
                 }
                 .id("top")
                 // The top rows stay clear of the status widget; shelves and results below run the full width.
@@ -98,9 +95,6 @@ struct DiscoverView: View {
                 showBrowser = false
                 Task { try? await Task.sleep(nanoseconds: 450_000_000); detail = b }
             }).environmentObject(library)
-        }
-        .fullScreenCover(isPresented: $showReadest) {
-            ReadestView().background(Theme.bg.ignoresSafeArea())
         }
         .sheet(isPresented: $showFilters) {
             FiltersView().presentationDetents([.large]).presentationBackground(Theme.bg)
@@ -203,20 +197,6 @@ struct DiscoverView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Search filters")
         }
-    }
-
-    /// An optional extra, so it is a small quiet row rather than a card.
-    private var readestCard: some View {
-        Button { showReadest = true } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "arrow.down").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.accent)
-                Text("Readest").font(.footnote.weight(.semibold)).foregroundStyle(.white)
-            }
-            .padding(.horizontal, 14).frame(height: Theme.controlHeight)
-            .background(Theme.card, in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Download from Readest Library")
     }
 
     private var signInCard: some View {

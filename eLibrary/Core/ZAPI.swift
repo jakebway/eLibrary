@@ -692,6 +692,20 @@ final class ZAPI {
         return Page(items: books, hasMore: books.count >= 10)
     }
 
+    /// The books you've downloaded on Z-Library (the plugin's "Downloaded" list).
+    func downloadedBooks(page: Int) async throws -> Page<ZBook> {
+        let d = try checked(try object(try await send("/eapi/user/book/downloaded?page=\(page)&limit=\(pageSize)")))
+        let books = J.books(d["books"])
+        return Page(items: books, hasMore: books.count >= pageSize)
+    }
+
+    /// The books you've saved (favorites), newest save first.
+    func savedBooks(page: Int) async throws -> Page<ZBook> {
+        let d = try checked(try object(try await send("/eapi/user/book/saved?order=saved_date&page=\(page)&limit=\(pageSize)")))
+        let books = J.books(d["books"])
+        return Page(items: books, hasMore: books.count >= pageSize)
+    }
+
     func popular() async throws -> [ZBook] {
         J.books(try checked(try object(try await send("/eapi/book/most-popular")))["books"])
     }

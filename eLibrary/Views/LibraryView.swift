@@ -4,6 +4,8 @@ import UniformTypeIdentifiers
 struct LibraryView: View {
     @EnvironmentObject var library: LibraryStore
     @EnvironmentObject var readest: Readest
+    @State private var showReadest = false
+    @State private var showZLibrary = false
     let openBook: (LocalBook) -> Void
     let goDiscover: () -> Void
 
@@ -134,15 +136,10 @@ struct LibraryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 PageHeader(title: "Library") {
-                    GlassIconButton(icon: "doc.badge.plus") { addFromFiles() }
-                        .accessibilityLabel("Add from Files")
-                    if !library.books.isEmpty {
-                        GlassIconButton(icon: selecting ? "xmark" : "checkmark.circle", tint: selecting ? Theme.accent : nil) { toggleSelecting() }
-                            .accessibilityLabel(selecting ? "Done selecting" : "Select books")
-                    }
                     if library.importing > 0 { ProgressView().tint(Theme.accent) }
                 }
                 .id(scrollTopID)
+                sourcesRow.padding(.trailing, strip)
 
                 if library.books.isEmpty {
                     emptyState
@@ -175,6 +172,12 @@ struct LibraryView: View {
         }
         .scrollIndicators(.hidden)
         .scrollsToTopOnReselect(proxy)
+        }
+        .fullScreenCover(isPresented: $showZLibrary) {
+            ZLibraryLibraryView(openBook: openBook).background(Theme.bg.ignoresSafeArea())
+        }
+        .fullScreenCover(isPresented: $showReadest) {
+            ReadestView().background(Theme.bg.ignoresSafeArea())
         }
         .sheet(item: $editingCollection) { c in
             CollectionPicker(collectionID: c.id).environmentObject(library).presentationDetents([.large]).presentationBackground(Theme.bg)
@@ -289,7 +292,35 @@ struct LibraryView: View {
     private var searchField: some View {
         HStack(spacing: 10) {
             SearchField(prompt: "Search your library", text: $query)
+            Button { toggleSelecting() } label: {
+                FieldIconButton(active: selecting) { Image(systemName: selecting ? "xmark" : "checkmark.circle") }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(selecting ? "Done selecting" : "Select books")
         }
+    }
+
+    /// Where books come from: this device's Files, your Z-Library account, and (if connected) your Readest cloud.
+    private var sourcesRow: some View {
+        HStack(spacing: 10) {
+            sourceChip("Files", icon: "doc.badge.plus") { addFromFiles() }
+            sourceChip("Z-Library", icon: "books.vertical") { showZLibrary = true }
+            if readest.signedIn { sourceChip("Readest", icon: "arrow.down.circle") { showReadest = true } }
+        }
+    }
+
+    private func sourceChip(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: icon).font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.accent)
+                Text(title).font(.footnote.weight(.semibold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity).frame(height: Theme.controlHeight)
+            .background(Theme.card, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title == "Files" ? "Add from Files" : "Get books from \(title)")
     }
 
     /// "Books" and "Comics" only show up once there are comics on the shelf.
