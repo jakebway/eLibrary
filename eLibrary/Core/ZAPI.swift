@@ -191,7 +191,16 @@ final class ZAPI {
     private static let blockedKey = "zlib.blocked"
     private static let blockedFor: TimeInterval = 14 * 24 * 3600
 
+    /// Servers wrongly marked blocked by an earlier build's website search are forgiven once.
+    private static let clearedOnce: Void = {
+        if !UserDefaults.standard.bool(forKey: "zlib.blocked.cleared1") {
+            UserDefaults.standard.removeObject(forKey: "zlib.blocked")
+            UserDefaults.standard.set(true, forKey: "zlib.blocked.cleared1")
+        }
+    }()
+
     func markBlocked(_ host: String?) {
+        _ = Self.clearedOnce
         guard let host = host?.lowercased() else { return }
         let now = Date().timeIntervalSince1970
         var d = (UserDefaults.standard.dictionary(forKey: Self.blockedKey) as? [String: Double] ?? [:])
@@ -201,6 +210,7 @@ final class ZAPI {
     }
 
     private func isBlocked(_ host: String) -> Bool {
+        _ = Self.clearedOnce
         let d = UserDefaults.standard.dictionary(forKey: Self.blockedKey) as? [String: Double] ?? [:]
         guard let t = d[host.lowercased()] else { return false }
         return Date().timeIntervalSince1970 - t < Self.blockedFor
@@ -562,26 +572,17 @@ final class ZAPI {
                 lines.append("\(label): failed, \((error as NSError).localizedDescription)")
             }
         }
-        if let url = URL(string: "/s/warm%20bodies", relativeTo: origin)?.absoluteURL {
-            var req = URLRequest(url: url, timeoutInterval: 15)
-            req.setValue("text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", forHTTPHeaderField: "Accept")
-            Self.applyHeaders(&req)
-            if let c = cookie { req.setValue(c, forHTTPHeaderField: "Cookie") }
-            do {
-                let (data, resp) = try await session.data(for: req)
-                let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
-                let html = String(decoding: data, as: UTF8.self)
+        if let host = origin.host, let url = URL(string: "https://\(host)/s/warm%20bodies") {
+            let t0 = Date()
+            if let html = await WebsiteFetcher.shared.html(for: url, cookies: websiteCookies(for: host)) {
                 let n = WebsiteResults.parse(html, origin: origin).count
-                let kind = Self.looksLikeChallenge(data) ? "browser check page" : "\(n) books read"
-                lines.append("Website search: HTTP \(code), \(data.count) bytes, \(kind)")
-                if let r = html.range(of: "/book/") {
-                    let a = html.index(r.lowerBound, offsetBy: -160, limitedBy: html.startIndex) ?? html.startIndex
-                    let b = html.index(r.upperBound, offsetBy: 200, limitedBy: html.endIndex) ?? html.endIndex
-                    lines.append("Sample: " + html[a..<b].replacingOccurrences(of: "\n", with: " "))
-                } else {
+                lines.append("Website search (browser view): \(n) books read, \(Int(Date().timeIntervalSince(t0) * 1000)) ms")
+                if n == 0 {
                     lines.append("Sample: " + String(html.prefix(240)).replacingOccurrences(of: "\n", with: " "))
                 }
-            } catch { lines.append("Website search: failed, \((error as NSError).localizedDescription)") }
+            } else {
+                lines.append("Website search (browser view): didn't finish loading")
+            }
         }
         if cookie == nil { lines.append("Not signed in, so Search is expected to be refused.") }
         return lines
@@ -670,18 +671,20 @@ final class ZAPI {
         for e in filters.formats { opts.append("extensions%5B%5D=\(e)") }
         if !filters.order.isEmpty, filters.order != "bestmatch" { opts.append("order=\(filters.order)") }
         if page > 1 { opts.append("page=\(page)") }
-        let r = try await send("/s/\(q)" + (opts.isEmpty ? "" : "?" + opts.joined(separator: "&")),
-                               accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8")
+        guard let origin = base, let host = origin.host,
+              let url = URL(string: "https://\(host)/s/\(q)" + (opts.isEmpty ? "" : "?" + opts.joined(separator: "&"))) else { throw APIError.noServer }
         websiteIssue = nil
-        guard r.status == 200 else { websiteIssue = "Website search answered HTTP \(r.status)."; throw APIError.badResponse }
-        guard let html = String(data: r.data, encoding: .utf8), let origin = base else {
-            websiteIssue = "Website search sent something unreadable."; throw APIError.badResponse
+        // Through a real (hidden) browser view: the website's "Checking your browser" page rejects plain requests.
+        guard let html = await WebsiteFetcher.shared.html(for: url, cookies: websiteCookies(for: host)) else {
+            if Task.isCancelled { throw CancellationError() }
+            websiteIssue = "The website didn't finish loading (it may be showing a browser check). Try again in a moment."
+            throw APIError.badResponse
         }
         var books = WebsiteResults.parse(html, origin: origin)
         // A page with book links we couldn't read is a failure, not "no results".
         if books.isEmpty, html.contains("/book/") { websiteIssue = "Couldn't read the website's results (\(html.count) characters)."; throw APIError.badResponse }
         if books.isEmpty, page == 1, !html.localizedCaseInsensitiveContains("nothing") {
-            websiteIssue = "Website search page had no results or isn't the results page (\(html.count) characters, \(r.url.host ?? "?"))."
+            websiteIssue = "Website search page had no results or isn't the results page (\(html.count) characters, \(host))."
             throw APIError.badResponse
         }
         let wanted = Set(filters.formats.map { $0.lowercased() })
