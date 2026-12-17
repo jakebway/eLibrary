@@ -90,6 +90,12 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     /// For each laid-out chapter: how far through its text every page starts (0...1).
     private var starts: [Int: [Double]] = [:]
     private var queueTail: Task<Void, Never> = Task {}
+    /// Set by the reader so measured layouts are remembered between openings (same book, same text settings, same screen).
+    var cacheID: String?
+    /// Called each time another chapter has been measured, so page totals can be refreshed.
+    var onMeasured: (() -> Void)?
+    private var measureTask: Task<Void, Never>?
+    private var cacheSig = ""
     private let images = NSCache<NSString, UIImage>()
     private var linkRects: [String: [LinkRect]] = [:]
 
@@ -116,6 +122,8 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         epoch += 1
         counts = [:]
         starts = [:]
+        measureTask?.cancel(); measureTask = nil
+        loadCache()
         linkRects = [:]
         images.removeAllObjects()
         for slot in slots { slot.web.frame = CGRect(origin: .zero, size: self.size) }
@@ -261,6 +269,8 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         counts[section] = n
         starts[section] = Self.cleanStarts(result?["starts"] as? [Any], count: n)
         slot.generation = gen
+        saveCache()
+        onMeasured?()
         return slot
     }
 
@@ -274,6 +284,56 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
             out[i] = max(v, out[i - 1] + 1e-7)
         }
         return out
+    }
+
+    // MARK: Remembered layouts
+
+    private struct CacheFile: Codable { var sig: String; var counts: [String: Int]; var starts: [String: [Double]] }
+
+    private var cacheURL: URL? {
+        guard let id = cacheID, !id.isEmpty else { return nil }
+        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("layouts", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let safe = id.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? String($0) : "_" }.joined()
+        return dir.appendingPathComponent(safe + ".json")
+    }
+
+    /// Everything that changes where pages break: the text settings and the page size.
+    private func currentSig() -> String {
+        let enc = JSONEncoder(); enc.outputFormatting = [.sortedKeys]
+        let p = (try? enc.encode(prefs)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        return "v2|\(Int(size.width))x\(Int(size.height))|\(sectionCount)|\(p)"
+    }
+
+    private func loadCache() {
+        cacheSig = currentSig()
+        guard let url = cacheURL, let data = try? Data(contentsOf: url),
+              let f = try? JSONDecoder().decode(CacheFile.self, from: data), f.sig == cacheSig else { return }
+        for (k, v) in f.counts { if let i = Int(k) { counts[i] = v } }
+        for (k, v) in f.starts { if let i = Int(k), let n = counts[i], v.count == n { starts[i] = v } }
+        for i in counts.keys where starts[i] == nil { counts[i] = nil }
+    }
+
+    private func saveCache() {
+        guard let url = cacheURL else { return }
+        let f = CacheFile(sig: cacheSig,
+                          counts: Dictionary(uniqueKeysWithValues: counts.map { (String($0.key), $0.value) }),
+                          starts: Dictionary(uniqueKeysWithValues: starts.map { (String($0.key), $0.value) }))
+        if let d = try? JSONEncoder().encode(f) { try? d.write(to: url, options: .atomic) }
+    }
+
+    /// Measures every chapter in the background so the page total is exact, not an estimate.
+    func measureAll() {
+        guard measureTask == nil else { return }
+        let gen = generation
+        measureTask = Task { [weak self] in
+            guard let self else { return }
+            for s in 0..<self.sectionCount {
+                if Task.isCancelled || gen != self.generation { return }
+                if self.counts[s] == nil { _ = await self.layout(s, speculativeEpoch: nil) }
+                try? await Task.sleep(nanoseconds: 30_000_000)
+            }
+        }
     }
 
     /// What has been laid out so far, for page numbering.

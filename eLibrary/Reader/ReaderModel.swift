@@ -133,6 +133,12 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
         } else {
             let src: PageSource = source ?? EPUBSource(publication: pub, index: index, fonts: fonts.files())
             epubSource = src as? EPUBSource
+            epubSource?.cacheID = book.id
+            epubSource?.onMeasured = { [weak self] in
+                guard let self else { return }
+                self.refreshPageTable()
+                if let l = self.lastLocator { self.updatePage(for: l) }
+            }
             vc = PagedReaderViewController(source: src, prefs: prefs, start: start)
         }
         vc.delegate = self
@@ -316,6 +322,7 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
         let p = locator.locations.totalProgression ?? progress
         progress = p
         refreshPageTable()
+        epubSource?.measureAll()
         updatePage(for: locator)
         if let t = locator.title, !t.isEmpty { chapter = t }
         if currentPage > 0 { let c = chapterTitle(forPage: currentPage); if !c.isEmpty { chapter = c } }
