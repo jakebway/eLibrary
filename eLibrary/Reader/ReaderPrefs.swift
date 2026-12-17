@@ -72,6 +72,10 @@ struct ReaderPrefs: Codable, Equatable {
     }
 
     static func load() -> ReaderPrefs {
+        if ProcessInfo.processInfo.arguments.contains("-unevenMargins") {
+            // UI test for page alignment: a margin that isn't a whole number of points, and big text for long chapters.
+            var p = ReaderPrefs(); p.margins = 0.93; p.fontSize = 1.6; return p
+        }
         if ProcessInfo.processInfo.arguments.contains("-freshReaderPrefs") { return ReaderPrefs() }   // UI tests start from defaults
         if let d = UserDefaults.standard.data(forKey: "readerPrefs2"), let p = try? JSONDecoder().decode(ReaderPrefs.self, from: d) { return p }
         // Carry over the theme and size from the first version of the settings.

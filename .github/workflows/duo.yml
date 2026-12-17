@@ -60,7 +60,7 @@ jobs:
           set -o pipefail
           xcodebuild test-without-building -project eLibrary.xcodeproj -scheme eLibrary \
             -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build-duo \
-            -only-testing:eLibraryUITests/ReaderUITests/testPageNumbers -resultBundlePath duo.xcresult 2>&1 | tee test-duo.log | tail -n 60
+            -only-testing:eLibraryUITests/ReaderUITests/testPageNumbers -only-testing:eLibraryUITests/ReaderUITests/testAlignment -resultBundlePath duo.xcresult 2>&1 | tee test-duo.log | tail -n 60
       - name: Collect results
         if: always()
         run: |

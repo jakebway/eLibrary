@@ -69,6 +69,25 @@ final class ReaderUITests: XCTestCase {
         return (nums[nums.count - 2], nums[nums.count - 1])
     }
 
+    /// Pages must stay centred deep into a chapter, even with a margin that isn't a whole number of points.
+    /// (Each page used to be a fraction of a point short, so by page 30 the text sat off centre with the next page peeking in.)
+    func testAlignment() {
+        app.terminate()
+        app = XCUIApplication()
+        app.launchArguments += ["-freshReaderPrefs", "-unevenMargins"]
+        app.launch()
+        openBook()
+        var seen: [Int] = []
+        for i in 1...30 {
+            at(0.93, 0.5).tap(); settle(0.9)
+            if i % 10 == 0 {
+                shot("align-\(i)")
+                if let p = pageNumber() { seen.append(p.page) }
+            }
+        }
+        print("PAGETEST align pages: \(seen)")
+    }
+
     /// One swipe must be one page, and leaving the app and coming back must land on the same page.
     func testPageNumbers() {
         openBook()
