@@ -83,6 +83,40 @@ final class TabUITests: XCTestCase {
     }
 
     /// Where on the screen do touches reach the app? And does the pill work when it sits further left?
+    /// Multi-select: pick two books, put them in a new collection, and see the collection count change.
+    func testSelect() {
+        settle(2)
+        shot("sel-00-start")
+        let sel = app.buttons["Select books"]
+        note("sel-button", "exists=\(sel.waitForExistence(timeout: 5)) hittable=\(sel.isHittable)")
+        sel.tap(); settle()
+        shot("sel-01-mode")
+        let covers = app.buttons.matching(NSPredicate(format: "label CONTAINS 'UITest Comic'"))
+        note("sel-covers", "count=\(covers.count)")
+        if covers.count >= 2 {
+            covers.element(boundBy: 0).tap(); settle(0.6)
+            covers.element(boundBy: 1).tap(); settle(0.6)
+        }
+        shot("sel-02-picked")
+        note("sel-tree-bar", app.debugDescription)
+        let add = app.buttons["Add to collection"]
+        note("sel-add", "exists=\(add.waitForExistence(timeout: 3)) hittable=\(add.exists && add.isHittable) enabled=\(add.exists && add.isEnabled) frame=\(add.exists ? "\(add.frame)" : "-")")
+        add.tap(); settle()
+        shot("sel-03-menu")
+        let newItem = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'New collection'")).firstMatch
+        note("sel-new", "exists=\(newItem.waitForExistence(timeout: 3))")
+        newItem.tap(); settle()
+        shot("sel-04-alert")
+        let field = app.alerts.textFields.firstMatch
+        note("sel-field", "exists=\(field.waitForExistence(timeout: 3))")
+        field.typeText("Favs")
+        app.alerts.buttons["Save"].tap(); settle(1.5)
+        shot("sel-05-after")
+        let chip = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Favs'")).firstMatch
+        note("sel-chip", chip.exists ? chip.label : "no chip")
+        XCTAssertTrue(chip.exists && chip.label.contains("2"), "the new collection should hold the 2 selected books")
+    }
+
     func testProbe() {
         app.terminate(); app = XCUIApplication(); app.launchArguments = ["-uitestDebug", "-v_probe"]; app.launch(); settle(3)
         let w = app.windows.firstMatch
