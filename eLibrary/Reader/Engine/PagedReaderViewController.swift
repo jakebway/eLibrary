@@ -251,7 +251,7 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
             guard let self else { return }
             _ = await source.pageCount(in: a.section)
             // Check the chapter's real length straight away, so a swipe off its last page can't skip anything.
-            await source.confirmLength(of: a.section)
+            await source.confirmLength(of: a.section, force: nearEnd(a))
             guard !Task.isCancelled, current == a else { return }
             var ahead = a, behind = a
             for step in 0..<5 {
@@ -371,8 +371,14 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         }
     }
 
+    private func nearEnd(_ a: PageAddress) -> Bool {
+        guard let n = source.knownPageCount(in: a.section) else { return true }
+        return a.page >= n - 2
+    }
+
     private func resolveNextNow(_ a: PageAddress) async -> PageAddress? {
-        await source.confirmLength(of: a.section)
+        // On a chapter's last page, measure its real length once more right now: a stale count is what skips pages.
+        await source.confirmLength(of: a.section, force: nearEnd(a))
         if let n = next(after: a) { return n }
         if a.section + 1 < source.sectionCount { _ = await source.pageCount(in: a.section + 1) }
         return next(after: a)

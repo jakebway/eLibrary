@@ -319,11 +319,11 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
 
     /// Before the reader leaves a chapter, checks its length in the very web view showing it. Counts measured elsewhere
     /// (in the background, or remembered from last time) can then never cut a chapter short and skip pages.
-    func confirmLength(of section: Int) async {
-        guard section >= 0, section < sectionCount, !verified.contains(section) else { return }
+    func confirmLength(of section: Int, force: Bool) async {
+        guard section >= 0, section < sectionCount, force || !verified.contains(section) else { return }
         let gen = generation
         await serialized { [self] in
-            guard gen == generation, !verified.contains(section) else { return }
+            guard gen == generation, force || !verified.contains(section) else { return }
             if let slot = slots.first(where: { $0.section == section && $0.generation == generation }) {
                 let r = await run(slot, Self.measureJS) as? [String: Any]
                 guard gen == generation, r?["count"] != nil else { return }
