@@ -60,12 +60,12 @@ jobs:
           set -o pipefail
           xcodebuild test-without-building -project eLibrary.xcodeproj -scheme eLibrary \
             -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build-duo \
-            -only-testing:eLibraryUITests/TabUITests/testSelect -resultBundlePath duo.xcresult 2>&1 | tee test-duo.log | tail -n 60
+            -only-testing:eLibraryUITests/ReaderUITests/testPageNumbers -resultBundlePath duo.xcresult 2>&1 | tee test-duo.log | tail -n 60
       - name: Collect results
         if: always()
         run: |
           mkdir -p report/duo
-          grep -E "TABTEST|error:|Test Case|XCTAssert|Executed" test-duo.log | sed 's#^.*/Tests/#Tests/#' > report/duo/status.txt || true
+          grep -E "PAGETEST|TABTEST|error:|Test Case|XCTAssert|Executed" test-duo.log | sed 's#^.*/Tests/#Tests/#' > report/duo/status.txt || true
           xcrun xcresulttool export attachments --path duo.xcresult --output-path /tmp/att || true
           python3 - <<'PY'
           import json, os, shutil
