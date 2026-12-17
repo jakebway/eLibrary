@@ -259,7 +259,7 @@ struct SettingsView: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            Text("Tests every server in the list and switches to the quickest one. eLibrary also moves on by itself if a server stops working.")
+            Text("Tests every server and picks one of the fastest five. If the current server stops answering, eLibrary finds a working one by itself.")
                 .font(.caption).foregroundStyle(Theme.text3)
 
             DisclosureGroup(isExpanded: $showOwn) {

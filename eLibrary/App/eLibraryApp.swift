@@ -25,14 +25,13 @@ struct eLibraryApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         Task { await library.rescan() }
-                        Task { await account.resumed() }
                     }
                 }
                 .task {
                     MLPanelDetector.warmUp()
                     BrowserModel.shared.attach(library)
-                    // The server test starts at once, alongside the library scan, so Discover isn't stuck on a dead server.
-                    Task { await account.startup(); await account.refreshQuota() }
+                    // Like the plugin, no server test at launch: the saved server is used, and a dead one is replaced on first use.
+                    Task { await account.refreshQuota() }
                     await library.rescan()
                 }
                 .overlay(alignment: .center) { if !selfTest.isEmpty { Text(selfTest).font(.caption.monospaced()).padding(12).background(.black.opacity(0.85)).foregroundStyle(.green) } }

@@ -79,9 +79,11 @@ final class ZAPI {
 
     struct Resp { let data: Data; let status: Int; let url: URL; let headers: [AnyHashable: Any] }
 
+    /// The plugin's own list (Config.SEED_URLS, "extracted from the Android app"), in its order. z-lib.fo, the first,
+    /// is the server used until discovery has found another.
     static let seeds = [
-        "z-lib.fo", "z-lib.fm", "z-library.do", "z-lib.gd", "1lib.sk", "z-lib.gl", "z-lib.do", "z-lib.gs",
-        "library-oceania.sk", "library-latin.sk", "library-asia.sk", "lib-africa.sk",
+        "z-lib.fo", "library-oceania.sk", "library-latin.sk", "z-lib.fm", "library-asia.sk", "lib-africa.sk",
+        "z-library.do", "z-lib.gd", "1lib.sk", "z-lib.gl", "z-library.rs", "z-lib.do", "z-lib.gs",
     ]
     let pageSize = 30
     static let userAgent = "eLibrary/1.0 (iPhone; +https://github.com/jakebway/elibrary)"
@@ -98,14 +100,9 @@ final class ZAPI {
         if req.url?.path.hasPrefix("/eapi/") == true { req.setValue(appSource, forHTTPHeaderField: "source") }
     }
 
-    var base: URL?
     var userID: String?
     var userKey: String?
     var onBaseChange: ((URL) -> Void)?
-    /// A server stopped answering and we moved off it (Account then re-tests them all and settles on the fastest).
-    var onFailover: (() -> Void)?
-    /// How long each real request took (host, milliseconds), so the server is judged by how it actually performs.
-    var onTiming: ((String, Int) -> Void)?
 
     private let session: URLSession
     private let redirectGuard = RedirectGuard()
@@ -119,31 +116,40 @@ final class ZAPI {
         session = URLSession(configuration: cfg, delegate: redirectGuard, delegateQueue: nil)
     }
 
-    // MARK: - Servers
+    // MARK: - Servers (a port of the zlibrary plugin's config_mirrors.lua + discovery.lua)
+    //
+    // * The saved server is used as is. Nothing is tested at launch; a fresh install starts on the first seed.
+    // * A request that times out, can't find the server, or meets a browser check wall runs discovery and repeats once.
+    //   Discovery probes /eapi/info/ok three servers at a time, in the plugin's order (its own list shuffled, then the
+    //   downloaded list shuffled, the current server and blocked ones left out) and the first that answers wins.
+    // * Anything else (429, 5xx, a refusal) is an error for that request only. The server stays.
+    // * A server that moves (a redirect to another host) is followed for 10 minutes, like the plugin's real-url cache.
+    // * A server that showed a browser check is skipped for 14 days.
+    // * The downloaded list is refreshed from the plugin's CDN when it is more than 48 hours old.
+    // * Settings' button probes every server and picks at random from the fastest five.
 
-    /// Every host worth trying, best guess first: the one that worked last, then what the server last told us, then built-ins.
-    private func candidateHosts(excluding bad: String?) -> [String] {
-        var out: [String] = []
-        func add(_ h: String) {
-            let host = h.trimmingCharacters(in: .whitespaces).lowercased()
-            if !host.isEmpty, host != bad, !out.contains(host) { out.append(host) }
-        }
-        if let h = UserDefaults.standard.string(forKey: "zlib.host") { add(h) }
-        (UserDefaults.standard.stringArray(forKey: "zlib.domains") ?? []).forEach(add)
-        Self.seeds.forEach(add)
-        if let url = Bundle.main.url(forResource: "domains", withExtension: "json"),
-           let data = try? Data(contentsOf: url),
-           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           let list = obj["domains"] as? [[String: Any]] {
-            list.compactMap { $0["domain"] as? String }.forEach(add)
-        }
-        return out
-    }
+    private static let hostKey = "zlib.host"
 
     /// The server address the user typed in Settings, if any. When set it is the only server used.
     static var customOrigin: URL? {
         guard let s = UserDefaults.standard.string(forKey: "zlib.custom"), !s.isEmpty else { return nil }
         return normalize(s)
+    }
+
+    /// The configured server: your own address, else the saved one, else the first seed.
+    var configured: URL {
+        if let c = Self.customOrigin { return c }
+        let h = UserDefaults.standard.string(forKey: Self.hostKey) ?? Self.seeds[0]
+        return URL(string: "https://\(h)") ?? URL(string: "https://\(Self.seeds[0])")!
+    }
+
+    /// Where a server moved to (a redirect to another host), used for 10 minutes. The plugin's "api_real_url".
+    private var movedTo: (url: URL, until: Date)?
+
+    /// The server requests go to right now.
+    var base: URL? {
+        if Self.customOrigin == nil, let m = movedTo, m.until > Date() { return m.url }
+        return configured
     }
 
     /// Accepts "z-lib.fo", "https://z-lib.fo/" or "http://host:8080/anything" and returns just scheme://host[:port].
@@ -158,7 +164,7 @@ final class ZAPI {
         return c.url
     }
 
-    /// Switches to a custom server, or back to automatic mirror finding when `input` is empty. False if it isn't a valid address.
+    /// Switches to a custom server, or back to automatic when `input` is empty. False if it isn't a valid address.
     @discardableResult
     func setCustomServer(_ input: String) -> Bool {
         let t = input.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -168,28 +174,29 @@ final class ZAPI {
             guard let u = Self.normalize(t) else { return false }
             UserDefaults.standard.set(u.absoluteString, forKey: "zlib.custom")
         }
-        base = nil
-        if let c = Self.customOrigin { base = c; onBaseChange?(c) }
+        movedTo = nil
+        if let b = base { onBaseChange?(b) }
         return true
     }
 
-    // MARK: Remembering bad servers
-
-    private var failedAt: [String: Date] = [:]
-    private static let blockedKey = "zlib.blocked"
-    private static let blockedFor: TimeInterval = 14 * 24 * 3600     // the plugin retries a browser-checked server after two weeks
-
-    /// A server that answered with a browser check instead of the API is skipped when connecting, for two weeks.
-    func markBlocked(_ host: String?) {
-        guard let host else { return }
-        var d = UserDefaults.standard.dictionary(forKey: Self.blockedKey) as? [String: Double] ?? [:]
-        d[host.lowercased()] = Date().timeIntervalSince1970
-        UserDefaults.standard.set(d, forKey: Self.blockedKey)
+    /// Use this server from now on (and leave a custom address, if one was set).
+    func pin(host: String) {
+        UserDefaults.standard.removeObject(forKey: "zlib.custom")
+        UserDefaults.standard.set(host, forKey: Self.hostKey)
+        movedTo = nil
+        if let b = base { onBaseChange?(b) }
     }
 
-    func clearBlocked(_ host: String) {
-        var d = UserDefaults.standard.dictionary(forKey: Self.blockedKey) as? [String: Double] ?? [:]
-        guard d.removeValue(forKey: host.lowercased()) != nil else { return }
+    // Blocked mirrors (Config.markMirrorBlocked / isMirrorBlocked): 14 days.
+    private static let blockedKey = "zlib.blocked"
+    private static let blockedFor: TimeInterval = 14 * 24 * 3600
+
+    func markBlocked(_ host: String?) {
+        guard let host = host?.lowercased() else { return }
+        let now = Date().timeIntervalSince1970
+        var d = (UserDefaults.standard.dictionary(forKey: Self.blockedKey) as? [String: Double] ?? [:])
+            .filter { now - $0.value < Self.blockedFor }
+        d[host] = now
         UserDefaults.standard.set(d, forKey: Self.blockedKey)
     }
 
@@ -199,174 +206,122 @@ final class ZAPI {
         return Date().timeIntervalSince1970 - t < Self.blockedFor
     }
 
-    /// The order to try servers in when connecting: healthy ones first (best guess first), ones that just failed or are
-    /// behind a browser check last. If every server is in that last group they are all tried anyway.
-    private func connectOrder(excluding bad: String?) -> [String] {
-        let all = candidateHosts(excluding: bad)
-        let now = Date()
-        let good = all.filter { !isBlocked($0) && (failedAt[$0].map { now.timeIntervalSince($0) > 300 } ?? true) }
-        let rest = all.filter { !good.contains($0) }
-        return good + rest.filter { !isBlocked($0) } + rest.filter { isBlocked($0) }
+    // The downloaded server list (the plugin's "_domains_cache"), refreshed when older than 48 hours.
+    private static let domainsKey = "zlib.domains", domainsAtKey = "zlib.domainsAt"
+
+    private var dynamicDomains: [String] {
+        if let saved = UserDefaults.standard.stringArray(forKey: Self.domainsKey), !saved.isEmpty { return saved }
+        // Until the first download: the copy of the plugin's assets/domains.json that ships with the app.
+        guard let url = Bundle.main.url(forResource: "domains", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return [] }
+        return Self.domains(from: data) ?? []
     }
 
-    /// The plugin's own list of servers from a CDN (jsDelivr, GitHub): it stays reachable when Z-Library's servers are not.
-    private func refreshDomainsFromCDN() async {
-        let urls = [
+    private static func domains(from data: Data) -> [String]? {
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let list = obj["domains"] as? [[String: Any]] else { return nil }
+        let hosts = list.compactMap { $0["domain"] as? String }.filter { !$0.hasSuffix(".onion") }
+        return hosts.isEmpty ? nil : hosts
+    }
+
+    /// Api.fetchDynamicDomains: the plugin's CDNs first (they stay reachable when Z-Library isn't), then the
+    /// operator's own list from the current server. Up to three tries, each on the next source.
+    private func refreshDomainsIfStale() async {
+        if let t = UserDefaults.standard.object(forKey: Self.domainsAtKey) as? Date, Date().timeIntervalSince(t) < 48 * 3600 { return }
+        var sources = [
             "https://fastly.jsdelivr.net/gh/ZlibraryKO/zlibrary.koplugin@main/assets/domains.json",
             "https://cdn.jsdelivr.net/gh/ZlibraryKO/zlibrary.koplugin@main/assets/domains.json",
             "https://raw.githubusercontent.com/ZlibraryKO/zlibrary.koplugin/main/assets/domains.json",
         ]
-        for u in urls {
-            guard let url = URL(string: u) else { continue }
-            var req = URLRequest(url: url, timeoutInterval: 6)
-            req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        if let b = base { sources.append(b.absoluteString + "/eapi/info/domains/singlelogin") }
+        for src in sources.prefix(3) + sources.suffix(1) {
+            guard let url = URL(string: src) else { continue }
+            var req = URLRequest(url: url, timeoutInterval: 10)
+            Self.applyHeaders(&req)
             guard let (data, resp) = try? await URLSession.shared.data(for: req), (resp as? HTTPURLResponse)?.statusCode == 200,
-                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let list = obj["domains"] as? [[String: Any]] else { continue }
-            let hosts = list.compactMap { $0["domain"] as? String }.filter { !$0.hasSuffix(".onion") }
-            if hosts.count > 2 {
-                let known = UserDefaults.standard.stringArray(forKey: "zlib.domains") ?? []
-                UserDefaults.standard.set(Array(NSOrderedSet(array: hosts + known)) as? [String] ?? hosts, forKey: "zlib.domains")
-                return
-            }
-        }
-    }
-
-    /// Finds a working mirror. `force` ignores the current one (it just failed). Servers are probed six at a time and
-    /// the first that answers wins; if none does, the plugin's list is refreshed from a CDN and everything is tried once more.
-    func connect(force: Bool = false) async throws {
-        if let c = Self.customOrigin {
-            if base != c { base = c; onBaseChange?(c) }
+                  let hosts = Self.domains(from: data) else { continue }
+            UserDefaults.standard.set(hosts, forKey: Self.domainsKey)
+            UserDefaults.standard.set(Date(), forKey: Self.domainsAtKey)
             return
         }
-        if !force, base != nil { return }
-        let bad = force ? base?.host : nil
-        if let bad { failedAt[bad] = Date() }
-        for round in 0..<2 {
-            if round == 1 {
-                try? await Task.sleep(nanoseconds: 700_000_000)      // a network that is only just waking up often answers now
-                await refreshDomainsFromCDN()
+    }
+
+    /// Config.getSeedUrls: the plugin's list shuffled, then the downloaded list shuffled; the current server and
+    /// duplicates left out; blocked servers only if nothing else is left.
+    func seedHosts(includingCurrent: Bool = false) -> [String] {
+        var seen = Set<String>()
+        if !includingCurrent, let h = configured.host { seen.insert(h) }
+        var out: [String] = [], blocked: [String] = []
+        for group in [Self.seeds, dynamicDomains] {
+            var ok: [String] = [], bad: [String] = []
+            for raw in group {
+                let h = raw.lowercased().trimmingCharacters(in: .whitespaces)
+                guard !h.isEmpty, !seen.contains(h) else { continue }
+                seen.insert(h)
+                if isBlocked(h) { bad.append(h) } else { ok.append(h) }
             }
-            let hosts = connectOrder(excluding: bad)
-            var index = 0
-            while index < hosts.count {
-                let batch = Array(hosts[index..<min(index + 6, hosts.count)])
-                index += 6
-                let found = await withTaskGroup(of: String?.self) { group -> String? in
-                    for h in batch { group.addTask { await Self.probe(h) } }
-                    for await r in group { if let r { group.cancelAll(); return r } }
-                    return nil
+            out += ok.shuffled(); blocked += bad.shuffled()
+        }
+        return out.isEmpty ? blocked : out
+    }
+
+    /// Every server discovery knows about, for the Settings list and the website check.
+    func allServers() -> [String] { seedHosts(includingCurrent: true) }
+
+    private var discovering: Task<String?, Never>?
+
+    /// Discovery.run, non-interactive: the first server (three probed at a time) whose health check answers becomes the
+    /// server. Called when a request times out, can't find the server, or meets a browser check.
+    @discardableResult
+    func failOver() async throws -> String {
+        if Self.customOrigin != nil { throw APIError.noServer }
+        if let running = discovering {
+            if let h = await running.value { return h }
+            throw APIError.noServer
+        }
+        let task = Task<String?, Never> { [self] in
+            await refreshDomainsIfStale()
+            let hosts = seedHosts()
+            var next = 0
+            return await withTaskGroup(of: String?.self) { group -> String? in
+                func addNext() { if next < hosts.count { let h = hosts[next]; next += 1; group.addTask { await Self.healthCheck(h).ms != nil ? h : nil } } }
+                for _ in 0..<3 { addNext() }
+                for await r in group {
+                    if let r { group.cancelAll(); return r }
+                    addNext()
                 }
-                if let host = found {
-                    setBase(host: host)
-                    Task { await self.refreshDomains() }
-                    return
-                }
+                return nil
             }
         }
-        throw APIError.noServer
+        discovering = task
+        let found = await task.value
+        discovering = nil
+        guard let found else { throw APIError.noServer }
+        pin(host: found)
+        return found
     }
 
-    /// Leave the current server for the first one that answers, then let Account find the fastest in the background.
-    func failOver() async throws {
-        try await connect(force: true)
-        onFailover?()
-    }
-
-    func setBase(host: String) {
-        guard let url = URL(string: "https://\(host)") else { return }
-        base = url
-        UserDefaults.standard.set(host, forKey: "zlib.host")
-        onBaseChange?(url)
-    }
-
-    /// Server checks go through a session set up exactly like the app's own (same redirect and cookie handling, no
-    /// stored cookies), so a server that passes a check behaves the same way for real requests.
-    private static let probeSession: URLSession = {
-        let cfg = URLSessionConfiguration.ephemeral
-        cfg.httpShouldSetCookies = false
-        cfg.httpCookieStorage = nil
-        cfg.urlCache = nil
-        cfg.timeoutIntervalForRequest = 8
-        cfg.waitsForConnectivity = false
-        return URLSession(configuration: cfg, delegate: RedirectGuard(), delegateQueue: nil)
-    }()
-
-    private nonisolated static func request(_ host: String, _ path: String, timeout: TimeInterval) -> URLRequest? {
-        guard let url = URL(string: "https://\(host)\(path)") else { return nil }
-        var req = URLRequest(url: url, timeoutInterval: timeout)
-        req.cachePolicy = .reloadIgnoringLocalCacheData
-        applyHeaders(&req)
-        return req
-    }
-
-    /// One GET that waits out a browser check that is still loading (it usually clears by itself) by asking again once.
-    private nonisolated static func fetch(_ req: URLRequest) async -> (Data, HTTPURLResponse)? {
-        guard var (data, resp) = try? await probeSession.data(for: req) else { return nil }
-        if looksLikeChallenge(data) {
-            try? await Task.sleep(nanoseconds: 1_800_000_000)
-            guard let again = try? await probeSession.data(for: req) else { return nil }
-            (data, resp) = again
-        }
-        guard let http = resp as? HTTPURLResponse else { return nil }
-        return (data, http)
-    }
-
-    private nonisolated static func answersOK(_ r: (Data, HTTPURLResponse)?) -> Bool {
-        guard let (data, http) = r, http.statusCode == 200, !looksLikeChallenge(data),
-              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
-        return J.isSuccess(obj)
-    }
-
-    /// The server's health check answers as Z-Library.
-    nonisolated static func probe(_ host: String) async -> String? {
-        guard let req = request(host, "/eapi/info/ok", timeout: 6) else { return nil }
-        return answersOK(await fetch(req)) ? host : nil
-    }
-
-    /// True when the server answers a real call (the Popular list) the way the app needs. The health check alone isn't
-    /// enough: some servers pass it and then loop on redirects or return errors for everything else. Search isn't used
-    /// for this, since Z-Library limits it on every server.
-    nonisolated static func verify(_ host: String) async -> Bool {
-        guard let req = request(host, "/eapi/book/most-popular", timeout: 8) else { return false }
-        return answersOK(await fetch(req))
-    }
-
-    /// Round-trip time to a server's health endpoint in milliseconds, best of two tries (the first one pays for DNS and TLS).
-    nonisolated static func timedProbe(_ host: String) async -> Int? {
-        guard await probe(host) != nil, let req = request(host, "/eapi/info/ok", timeout: 6) else { return nil }
-        var best: Int?
-        for _ in 0..<2 {
-            let t0 = Date()
-            guard let (_, http) = try? await probeSession.data(for: req), (http as? HTTPURLResponse)?.statusCode == 200 else { continue }
-            let ms = Int(Date().timeIntervalSince(t0) * 1000)
-            best = min(best ?? ms, ms)
-        }
-        return best
-    }
-
-    /// Every server from the plugin's list (plus any the server has told us about), unique, in a stable order.
-    func allServers() -> [String] { candidateHosts(excluding: nil) }
-
-    /// Tests every known server, a handful at a time, and reports results as they come in. Returns them fastest first.
-    func benchmark(onUpdate: @escaping ([ServerResult], Int) -> Void) async -> [ServerResult] {
-        let hosts = allServers()
+    /// Discovery.run, interactive (Settings): probes every server, three at a time, reporting as results come in, then
+    /// picks at random from the fastest five (_pickFastestRandom), so repeated runs don't all land on one server.
+    func discoverAll(onUpdate: @escaping ([ServerResult], Int) -> Void) async -> (results: [ServerResult], chosen: String?) {
+        await refreshDomainsIfStale()
+        let hosts = seedHosts(includingCurrent: false)
         var results: [ServerResult] = []
         var next = 0
         await withTaskGroup(of: ServerResult.self) { group in
-            func addNext() {
-                guard next < hosts.count else { return }
-                let h = hosts[next]; next += 1
-                group.addTask { ServerResult(host: h, ms: await Self.timedProbe(h)) }
-            }
-            for _ in 0..<min(8, hosts.count) { addNext() }
+            func addNext() { if next < hosts.count { let h = hosts[next]; next += 1; group.addTask { await Self.healthCheck(h) } } }
+            for _ in 0..<3 { addNext() }
             for await r in group {
                 results.append(r)
                 onUpdate(Self.ranked(results), hosts.count)
                 if Task.isCancelled { group.cancelAll() } else { addNext() }
             }
         }
-        return Self.ranked(results)
+        let ranked = Self.ranked(results)
+        let fastest = ranked.filter { $0.ms != nil }.prefix(5)
+        let chosen = fastest.randomElement()?.host
+        if let chosen { pin(host: chosen) }
+        return (ranked, chosen)
     }
 
     nonisolated static func ranked(_ r: [ServerResult]) -> [ServerResult] {
@@ -380,26 +335,49 @@ final class ZAPI {
         }
     }
 
-    /// Use this server from now on (switches back to automatic mode if a custom address was set).
-    func pin(host: String) {
-        UserDefaults.standard.removeObject(forKey: "zlib.custom")
-        setBase(host: host)
+    /// Checks go through a session set up like the app's own (same redirect and cookie handling, no stored cookies).
+    private static let probeSession: URLSession = {
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.httpShouldSetCookies = false
+        cfg.httpCookieStorage = nil
+        cfg.urlCache = nil
+        cfg.timeoutIntervalForRequest = 10
+        cfg.waitsForConnectivity = false
+        return URLSession(configuration: cfg, delegate: RedirectGuard(), delegateQueue: nil)
+    }()
+
+    /// Api.healthCheck: GET /eapi/info/ok; working when it answers 200 with {"success":1}. A redirect to another host is
+    /// checked there instead. A browser check marks the server blocked. Returns the time it took.
+    nonisolated static func healthCheck(_ host: String, hops: Int = 0) async -> ServerResult {
+        guard let url = URL(string: "https://\(host)/eapi/info/ok") else { return ServerResult(host: host, ms: nil) }
+        var req = URLRequest(url: url, timeoutInterval: 10)
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        applyHeaders(&req)
+        let t0 = Date()
+        guard let (data, resp) = try? await probeSession.data(for: req), let http = resp as? HTTPURLResponse else {
+            return ServerResult(host: host, ms: nil)
+        }
+        let ms = Int(Date().timeIntervalSince(t0) * 1000)
+        if (301...308).contains(http.statusCode), hops < 3, let loc = http.value(forHTTPHeaderField: "Location"),
+           let target = URL(string: loc, relativeTo: url)?.absoluteURL, target.scheme == "https",
+           let th = target.host, th != host {
+            let r = await healthCheck(th, hops: hops + 1)
+            return ServerResult(host: host, ms: r.ms)
+        }
+        if looksLikeChallenge(data) {
+            await MainActor.run { ZAPI.shared.markBlocked(host) }
+            return ServerResult(host: host, ms: nil)
+        }
+        guard http.statusCode == 200, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              J.isSuccess(obj) else { return ServerResult(host: host, ms: nil) }
+        return ServerResult(host: host, ms: ms)
     }
 
     nonisolated static func looksLikeChallenge(_ data: Data) -> Bool {
-        let head = String(decoding: data.prefix(2048), as: UTF8.self)
+        let head = String(decoding: data.prefix(4096), as: UTF8.self)
         let t = head.drop(while: { $0.isWhitespace })
         if t.first == "{" || t.first == "[" || !head.contains("<") { return false }
-        return ["Verifying your browser", "DiamWall", "__cf_chl", "Just a moment", "Checking your browser", "/cdn-cgi/"].contains { head.contains($0) }
-    }
-
-    /// Keeps the mirror list fresh for next time.
-    private func refreshDomains() async {
-        guard let r = try? await send("/eapi/info/domains/singlelogin", authed: false, retried: true),
-              let obj = try? JSONSerialization.jsonObject(with: r.data) as? [String: Any],
-              let list = obj["domains"] as? [[String: Any]] else { return }
-        let hosts = list.compactMap { $0["domain"] as? String }
-        if hosts.count > 2 { UserDefaults.standard.set(hosts, forKey: "zlib.domains") }
+        return ["Verifying your browser", "DiamWall", "/cdn-cgi/mitigation/", "__cf_chl", "Just a moment", "Checking your browser"].contains { head.contains($0) }
     }
 
     // MARK: - Requests
@@ -420,13 +398,15 @@ final class ZAPI {
         return "remix_userid=\(id); remix_userkey=\(key)"
     }
 
+    /// One request to the current server. Like the plugin: a timeout, an unknown server or a browser check runs
+    /// discovery and repeats the request once; a redirect to another host is followed and remembered for 10 minutes;
+    /// every other answer is returned (or reported) as it is, on the same server.
     func send(_ path: String, method: String = "GET", form: [(String, String)]? = nil,
-              authed: Bool = true, retried: Bool = false, checks: Int = 0) async throws -> Resp {
-        if base == nil { try await connect() }
+              authed: Bool = true, retried: Bool = false) async throws -> Resp {
         guard let base, let url = URL(string: path, relativeTo: base)?.absoluteURL else { throw APIError.noServer }
         var req = URLRequest(url: url)
         req.httpMethod = method
-        req.timeoutInterval = 12          // a working server answers in well under a second; don't sit on a dead one
+        req.timeoutInterval = 12
         Self.applyHeaders(&req)
         if authed, let c = cookie { req.setValue(c, forHTTPHeaderField: "Cookie") }
         if let form {
@@ -441,69 +421,47 @@ final class ZAPI {
             }
         }
         let data: Data, http: HTTPURLResponse
-        let started = Date()
         do {
             let (d, r) = try await session.data(for: req)
             guard let h = r as? HTTPURLResponse else { throw APIError.badResponse }
             data = d; http = h
         } catch is CancellationError {
             throw CancellationError()
-        } catch {
-            if retried { throw (error as? APIError) ?? APIError.noServer }
+        } catch let e as URLError where e.code == .cancelled {
+            throw CancellationError()
+        } catch let e as URLError {
+            // The plugin offers "Auto-discover base URL" for a timeout or a server that can't be found; a connection
+            // that can't be made at all counts the same here.
+            let discoverable: Set<URLError.Code> = [.timedOut, .cannotFindHost, .dnsLookupFailed, .cannotConnectToHost,
+                                                    .networkConnectionLost, .secureConnectionFailed, .httpTooManyRedirects]
+            if movedTo?.url.host == base.host { movedTo = nil }           // Config.clearCacheRealUrlIfPinned
+            guard !retried, Self.customOrigin == nil, discoverable.contains(e.code) else { throw e }
             try await failOver()
             return try await send(path, method: method, form: form, authed: authed, retried: true)
         }
-        let took = Date().timeIntervalSince(started)
-        if http.statusCode < 400 { onTiming?(base.host ?? "", Int(took * 1000)) }
-        // A "verifying your browser" page usually clears by itself after a moment, so give the same server a couple of
-        // chances before treating it as blocked: wait, then ask again. Only a check that keeps coming back sends us
-        // elsewhere (and the server is then skipped for a while).
         if Self.looksLikeChallenge(data) {
-            if checks < 2 {
-                try? await Task.sleep(nanoseconds: UInt64(1_800_000_000 * (checks + 1)))
-                return try await send(path, method: method, form: form, authed: authed, retried: retried, checks: checks + 1)
-            }
             markBlocked(base.host)
-            if retried || Self.customOrigin != nil { throw APIError.blocked }
+            if movedTo?.url.host == base.host { movedTo = nil }
+            guard !retried, Self.customOrigin == nil else { throw APIError.blocked }
             try await failOver()
             return try await send(path, method: method, form: form, authed: authed, retried: true)
         }
-        // 429 means Z-Library is limiting requests (on every server at once, since 2026-12-17), not that this server is
-        // down. Moving to another server can't help and only starts a full re-test, so wait briefly, try once more on
-        // the same server, and otherwise say so. Searches aren't retried: they are what is being limited.
-        if http.statusCode == 429 {
-            if !retried, method == "GET" {
-                let wait = Double(http.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 1.2
-                try? await Task.sleep(nanoseconds: UInt64(min(max(wait, 0.5), 4) * 1_000_000_000))
+        if (301...308).contains(http.statusCode), let loc = http.value(forHTTPHeaderField: "Location"),
+           let target = URL(string: loc, relativeTo: url)?.absoluteURL {
+            // A move to another host: follow it for 10 minutes (never down to plain http), and repeat once.
+            if target.scheme == "https", let host = target.host, host != base.host, !retried,
+               let moved = URL(string: "https://\(host)\(target.port.map { ":\($0)" } ?? "")") {
+                movedTo = (moved, Date().addingTimeInterval(600))
+                onBaseChange?(moved)
                 return try await send(path, method: method, form: form, authed: authed, retried: true)
             }
-            throw APIError.busy
+            // Back to the same server with no end (the redirect cap stopped it): treat it like a dead server.
+            if target.host == base.host, !retried, Self.customOrigin == nil {
+                try await failOver()
+                return try await send(path, method: method, form: form, authed: authed, retried: true)
+            }
         }
-        // A server that is up but broken (errors, a parking page instead of the API): move on.
-        let head = data.prefix(64).drop(while: { $0 == 0x20 || $0 == 0x0A || $0 == 0x0D || $0 == 0x09 }).first
-        let isJSON = head == UInt8(ascii: "{") || head == UInt8(ascii: "[")
-        if !retried, Self.customOrigin == nil,
-           http.statusCode >= 500 || (path.hasPrefix("/eapi") && !isJSON && !(301...308).contains(http.statusCode)) {
-            try await failOver()
-            return try await send(path, method: method, form: form, authed: authed, retried: true)
-        }
-        // A redirect back to the same server that never settles (the 5-hop cap stopped it): this server is broken for
-        // the app right now, so move on.
-        if (301...308).contains(http.statusCode), Self.customOrigin == nil,
-           let loc = http.value(forHTTPHeaderField: "Location"),
-           URL(string: loc, relativeTo: url)?.absoluteURL.host == base.host {
-            if retried { throw APIError.noServer }
-            try await failOver()
-            return try await send(path, method: method, form: form, authed: authed, retried: true)
-        }
-        // Mirror moved to another host: pin it and repeat once.
-        if (301...308).contains(http.statusCode), !retried,
-           let loc = http.value(forHTTPHeaderField: "Location"),
-           let target = URL(string: loc, relativeTo: url)?.absoluteURL,
-           target.scheme == "https", let host = target.host, host != base.host {
-            setBase(host: host)
-            return try await send(path, method: method, form: form, authed: authed, retried: true)
-        }
+        if http.statusCode == 429 { throw APIError.busy }
         return Resp(data: data, status: http.statusCode, url: url, headers: http.allHeaderFields)
     }
 
@@ -610,7 +568,6 @@ final class ZAPI {
     // MARK: - Account
 
     func login(email: String, password: String) async throws {
-        try await connect()
         var lastMessage: String?
         for attempt in 0..<2 {
             let origin = base?.absoluteString ?? ""
