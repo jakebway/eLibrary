@@ -73,6 +73,9 @@ struct ReaderScreen: View {
                     .foregroundStyle(Color(model.prefs.look.fg).opacity(0.45))
                     .padding(.horizontal, 60).padding(.top, 30)   // top centre: clear of the Duo's camera in the corner
                 Spacer()
+                if !model.pageDebug.isEmpty {
+                    Text(model.pageDebug).font(.system(size: 4)).opacity(0.02).accessibilityIdentifier("pageDebug")
+                }
             }
             .frame(maxWidth: .infinity)
             // A small ribbon on bookmarked pages, top left (the top right is the Duo's camera).

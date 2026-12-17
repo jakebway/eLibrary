@@ -89,8 +89,18 @@ final class ReaderUITests: XCTestCase {
     }
 
     /// One swipe must be one page, and leaving the app and coming back must land on the same page.
+    func debugTable() -> String {
+        let e = app.staticTexts["pageDebug"]
+        return e.exists ? e.label : "(no debug)"
+    }
+
     func testPageNumbers() {
+        app.terminate()
+        app = XCUIApplication()
+        app.launchArguments += ["-freshReaderPrefs", "-pageDebug"]
+        app.launch()
         openBook()
+        print("PAGETEST debug open: \(debugTable())")
         var seen: [Int] = []
         var totals: [Int] = []
         let first = pageNumber()
@@ -101,6 +111,7 @@ final class ReaderUITests: XCTestCase {
             if let p = pageNumber() { seen.append(p.page); totals.append(p.total) }
         }
         print("PAGETEST pages: \(seen)")
+        print("PAGETEST debug read: \(debugTable())")
         shot("pg-before-leaving")
         XCTAssertGreaterThan(seen.count, 5, "couldn't read the page number")
         XCTAssertEqual(Set(totals).count, 1, "total changed while reading: \(totals)")
@@ -110,8 +121,10 @@ final class ReaderUITests: XCTestCase {
         XCUIDevice.shared.press(.home); settle(2)
         app.terminate()
         app = XCUIApplication()
+        app.launchArguments += ["-pageDebug"]
         app.launch()
         openBook()
+        print("PAGETEST debug reopen: \(debugTable())")
         shot("pg-after-return")
         let after = pageNumber()
         print("PAGETEST before=\(String(describing: before)) after=\(String(describing: after))")

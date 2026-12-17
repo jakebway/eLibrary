@@ -40,6 +40,8 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
     @Published private(set) var pagesExact = true
     @Published private(set) var chapterPage = 0
     @Published private(set) var chapterPages = 0
+    /// UI tests only (-pageDebug).
+    @Published private(set) var pageDebug = ""
 
     // Bookmarks, look-up and time left
     @Published private(set) var bookmarks: [PageMark] = []
@@ -244,6 +246,9 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
         }
         positions = list
         totalPages = list.count
+        if ProcessInfo.processInfo.arguments.contains("-pageDebug") {
+            pageDebug = "counts=" + counts.map(String.init).joined(separator: ",") + " log=" + e.debugLog.joined(separator: " ")
+        }
     }
 
     /// The page within its chapter, for the footer while book-wide numbers are still estimates.

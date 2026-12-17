@@ -101,6 +101,9 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     private var measurer: Slot?
     /// Jobs waiting in the queue. Background measuring only runs while this is zero, so turning pages always comes first.
     private var queued = 0
+    /// UI tests only (-pageDebug): who measured which chapter, and what they found.
+    private(set) var debugLog: [String] = []
+    private static let debugging = ProcessInfo.processInfo.arguments.contains("-pageDebug")
     private let images = NSCache<NSString, UIImage>()
     private var linkRects: [String: [LinkRect]] = [:]
 
@@ -290,8 +293,9 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         return (true, result)
     }
 
-    private func record(_ section: Int, _ result: [String: Any]?) {
+    private func record(_ section: Int, _ result: [String: Any]?, by who: String = "r") {
         let n = max(1, (result?["count"] as? Int) ?? 1)
+        if Self.debugging { debugLog.append("\(who)\(section)=\(result?["count"].map { "\($0)" } ?? "nil")") }
         let st = Self.cleanStarts(result?["starts"] as? [Any], count: n)
         let changed = counts[section] != n || starts[section] != st
         counts[section] = n
@@ -339,6 +343,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         for (k, v) in f.counts { if let i = Int(k) { counts[i] = v } }
         for (k, v) in f.starts { if let i = Int(k), let n = counts[i], v.count == n { starts[i] = v } }
         for i in counts.keys where starts[i] == nil { counts[i] = nil }
+        if Self.debugging { debugLog.append("cache:" + counts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ",")) }
     }
 
     private func scheduleSave() {
@@ -380,7 +385,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
                 let r = await self.load(s, into: slot)
                 guard gen == self.generation, !Task.isCancelled else { return }
                 if self.counts[s] == nil {
-                    if r.loaded { self.record(s, r.result) } else { self.counts[s] = 1 }
+                    if r.loaded { self.record(s, r.result, by: "m") } else { self.counts[s] = 1 }
                 }
             }
         }
