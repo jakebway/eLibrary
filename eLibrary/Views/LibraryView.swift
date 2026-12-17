@@ -16,6 +16,12 @@ struct LibraryView: View {
     @State private var nameTarget: NameTarget = .new(nil)
     enum NameTarget { case new(String?), rename(String), newForSelection }
     @State private var selecting = false
+    @State private var toast: String?
+
+    private func flash(_ text: String) {
+        withAnimation(.snappy) { toast = text }
+        Task { try? await Task.sleep(nanoseconds: 2_200_000_000); withAnimation(.snappy) { toast = nil } }
+    }
     @State private var selected = Set<String>()
     @State private var confirmDeleteSelected = false
     @Environment(\.sideInset) private var side
@@ -78,7 +84,10 @@ struct LibraryView: View {
             if let id = library.createCollection(nameText, with: bookID), bookID == nil { withAnimation(.snappy) { collectionID = id; filter = .all } }
         case .rename(let id): library.renameCollection(id, to: nameText)
         case .newForSelection:
-            if let id = library.createCollection(nameText) { for b in selected { library.addToCollection(b, id) } }
+            if let id = library.createCollection(nameText) {
+                for b in selected { library.addToCollection(b, id) }
+                flash("Added \(selected.count) to \(nameText.trimmingCharacters(in: .whitespaces))")
+            }
             toggleSelecting()
         }
     }
@@ -150,6 +159,15 @@ struct LibraryView: View {
             .padding(.bottom, 30)
         }
         .scrollIndicators(.hidden)
+        .overlay(alignment: .bottom) {
+            if let t = toast {
+                Text(t).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(Color(white: 0.16).opacity(0.97), in: Capsule()).glass(Capsule())
+                    .padding(.bottom, 24).padding(.trailing, strip + side)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
         .safeAreaInset(edge: .bottom) { if selecting { selectionBar.transition(.move(edge: .bottom).combined(with: .opacity)) } }
         .confirmationDialog("Delete \(selected.count) book\(selected.count == 1 ? "" : "s")?", isPresented: $confirmDeleteSelected, titleVisibility: .visible) {
             Button("Delete from device", role: .destructive) {
@@ -336,6 +354,8 @@ struct LibraryView: View {
                     let all = !ids.isEmpty && ids.allSatisfy { c.bookIDs.contains($0) }
                     Button {
                         for id in ids { all ? library.removeFromCollection(id, c.id) : library.addToCollection(id, c.id) }
+                        flash(all ? "Removed \(ids.count) from \(c.name)" : "Added \(ids.count) to \(c.name)")
+                        toggleSelecting()
                     } label: { Label(c.name, systemImage: all ? "checkmark" : "folder") }
                 }
                 Button { nameTarget = .newForSelection; nameText = ""; showNameAlert = true } label: { Label("New collection\u{2026}", systemImage: "plus") }

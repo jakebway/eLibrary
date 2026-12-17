@@ -121,6 +121,24 @@ final class TabUITests: XCTestCase {
             note("sel-inside", "books shown in the collection: \(inside)")
             XCTAssertEqual(inside, 2, "the collection should show the 2 selected books")
         }
+        // Back to All, pick two other books and add them to the existing collection.
+        app.buttons["All"].tap(); settle()
+        app.buttons["Select books"].tap(); settle()
+        let again = app.buttons.matching(NSPredicate(format: "label CONTAINS 'UITest Comic'"))
+        again.element(boundBy: 2).tap(); settle(0.5)
+        again.element(boundBy: 3).tap(); settle(0.5)
+        app.buttons["Add to collection"].tap(); settle()
+        shot("sel-07-menu-existing")
+        let favs = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Favs'"))
+        note("sel-menu-favs", "count=\(favs.count) labels=\(favs.allElementsBoundByIndex.map { $0.label })")
+        let item = favs.allElementsBoundByIndex.last!
+        item.tap(); settle(1)
+        shot("sel-08-added")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Favs'")).firstMatch.tap(); settle(1.2)
+        shot("sel-09-collection-4")
+        let n = app.buttons.matching(NSPredicate(format: "label CONTAINS 'UITest Comic'")).count
+        note("sel-inside-4", "books shown in the collection: \(n)")
+        XCTAssertEqual(n, 4, "adding to an existing collection should give 4 books")
     }
 
     func testProbe() {
