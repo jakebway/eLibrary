@@ -25,14 +25,14 @@ struct eLibraryApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         Task { await library.rescan() }
-                        Task { await account.keepFastest(maxAge: 600) }
+                        Task { await account.resumed() }
                     }
                 }
                 .task {
                     MLPanelDetector.warmUp()
                     BrowserModel.shared.attach(library)
                     // The server test starts at once, alongside the library scan, so Discover isn't stuck on a dead server.
-                    Task { await account.autoPickServer(); await account.refreshQuota() }
+                    Task { await account.startup(); await account.refreshQuota() }
                     await library.rescan()
                 }
                 .overlay(alignment: .center) { if !selfTest.isEmpty { Text(selfTest).font(.caption.monospaced()).padding(12).background(.black.opacity(0.85)).foregroundStyle(.green) } }
@@ -65,13 +65,6 @@ struct eLibraryApp: App {
                         }
                     }
                     selfTest = (lines.isEmpty ? ["no books"] : lines).joined(separator: "\n") + "\nDONE"
-                }
-                .task {
-                    // While the app is open, re-check every 15 minutes.
-                    while !Task.isCancelled {
-                        try? await Task.sleep(nanoseconds: 15 * 60 * 1_000_000_000)
-                        await account.keepFastest(maxAge: 14 * 60)
-                    }
                 }
         }
     }

@@ -15,6 +15,9 @@ struct BrowserView: View {
     @ObservedObject private var shield = BrowserShield.shared
     @EnvironmentObject var library: LibraryStore
     let close: () -> Void
+    /// Hands a Z-Library book from the website to Discover's book page (Get, formats, read).
+    var onBook: ((ZBook) -> Void)? = nil
+    @State private var fetchingBook = false
     @State private var text = ""
     @FocusState private var focused: Bool
     @State private var askingHome = false
@@ -86,10 +89,40 @@ struct BrowserView: View {
 
     // MARK: The page
 
+    /// On a Z-Library book page: the book's id and hash, so it can be opened in eLibrary.
+    private var bookOnPage: (id: String, hash: String)? {
+        guard onBook != nil, let u = model.currentURL, ZAPI.shared.isZLibraryHost(u.host) else { return nil }
+        return ZAPI.bookRef(from: u)
+    }
+
+    private func getBook(_ ref: (id: String, hash: String)) {
+        guard !fetchingBook else { return }
+        fetchingBook = true
+        Task {
+            defer { fetchingBook = false }
+            if let b = try? await ZAPI.shared.book(id: ref.id, hash: ref.hash) { onBook?(b) }
+            else { model.notice = BrowserNotice(text: "Couldn't open this book in eLibrary. You can still download it from this page.") }
+        }
+    }
+
     private var content: some View {
         ZStack {
             if let wv = model.webView { WebHost(webView: wv).opacity(model.hasPage ? 1 : 0) }
             if !model.hasPage { startPage }
+            if let ref = bookOnPage {
+                VStack {
+                    Spacer()
+                    Button { getBook(ref) } label: {
+                        HStack(spacing: 8) {
+                            if fetchingBook { ProgressView().tint(.black) } else { Image(systemName: "books.vertical.fill") }
+                            Text("Get in eLibrary").font(.subheadline.weight(.bold))
+                        }
+                        .foregroundStyle(.black).padding(.horizontal, 20).frame(height: Theme.controlHeight)
+                        .background(Theme.accent, in: Capsule())
+                    }
+                    .buttonStyle(.plain).padding(.bottom, 16)
+                }
+            }
             if let n = model.notice {
                 VStack {
                     Spacer()

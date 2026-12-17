@@ -9,6 +9,8 @@ struct DiscoverView: View {
     @ObservedObject private var store = DiscoverStore.shared
     @State private var loading = false
     @State private var error: String?
+    /// The search Z-Library is limiting in apps right now, offered on its website instead.
+    @State private var limited: String?
     @State private var detail: ZBook?
     @State private var showFilters = false
     @State private var showSignIn = false
@@ -43,6 +45,7 @@ struct DiscoverView: View {
                     searchBar
                     if !account.signedIn { signInCard }
                     if let error { errorBanner(error) }
+                    if let limited { limitedCard(limited) }
                 }
                 .padding(.trailing, strip)
 
@@ -89,7 +92,11 @@ struct DiscoverView: View {
                 .background(Theme.bg.ignoresSafeArea())
         }
         .fullScreenCover(isPresented: $showBrowser) {
-            BrowserView { showBrowser = false }.environmentObject(library)
+            BrowserView(close: { showBrowser = false }, onBook: { b in
+                // Leave the browser on its page (it's kept for next time) and show the book here.
+                showBrowser = false
+                Task { try? await Task.sleep(nanoseconds: 450_000_000); detail = b }
+            }).environmentObject(library)
         }
         .fullScreenCover(isPresented: $showReadest) {
             ReadestView().background(Theme.bg.ignoresSafeArea())
@@ -188,7 +195,7 @@ struct DiscoverView: View {
         HStack(spacing: 10) {
             SearchField(prompt: "Title, author or ISBN", text: $store.query, focused: $focused,
                         onSubmit: { Task { await runSearch(reset: true) } },
-                        onClear: { store.searched = false; store.results = []; error = nil })
+                        onClear: { store.searched = false; store.results = []; error = nil; limited = nil })
             Button { showFilters = true } label: {
                 FieldIconButton(active: account.filters != SearchFilters()) { Image(systemName: "line.3.horizontal.decrease") }
             }
@@ -225,6 +232,28 @@ struct DiscoverView: View {
             .padding(16)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
         }.buttonStyle(.plain)
+    }
+
+    private func limitedCard(_ query: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Z-Library is limiting search in apps right now")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+            Text("Their website search still works. Find the book there, then tap Get in eLibrary on its page. You're signed in on the site with this account.")
+                .font(.footnote).foregroundStyle(Theme.text2)
+            Button {
+                Task {
+                    guard let u = ZAPI.shared.websiteSearchURL(query) else { return }
+                    await BrowserModel.shared.openZLibrary(u)
+                    showBrowser = true
+                }
+            } label: {
+                Label("Search on the website", systemImage: "safari").font(.subheadline.weight(.bold))
+                    .foregroundStyle(.black).frame(maxWidth: .infinity).frame(height: Theme.controlHeight)
+                    .background(Theme.accent, in: Capsule())
+            }.buttonStyle(.plain)
+        }
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.tileRadius, style: .continuous))
     }
 
     private func errorBanner(_ text: String) -> some View {
@@ -320,7 +349,7 @@ struct DiscoverView: View {
         guard account.signedIn else { showSignIn = true; return }
         focused = false
         if reset { remember(q) }
-        loading = true; error = nil; defer { loading = false }
+        loading = true; error = nil; limited = nil; defer { loading = false }
         if reset { store.page = 1; store.results = []; store.hasMore = false }
         store.searched = true
         do {
@@ -329,6 +358,8 @@ struct DiscoverView: View {
             store.results += p.items.filter { !known.contains($0.id) }
             store.hasMore = p.hasMore
             store.page += 1
-        } catch { handle(error) }
+        } catch {
+            if let e = error as? APIError, case .busy = e { limited = q } else { handle(error) }
+        }
     }
 }

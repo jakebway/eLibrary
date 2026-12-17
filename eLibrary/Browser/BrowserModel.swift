@@ -35,6 +35,8 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
     @Published var webView: WKWebView?
     @Published var hasPage = false
     @Published var addressText = ""
+    /// The page showing now, so the browser can offer to open a Z-Library book in eLibrary.
+    @Published var currentURL: URL?
     @Published var canGoBack = false
     @Published var canGoForward = false
     @Published var isLoading = false
@@ -82,6 +84,11 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
     private var pendingOpen: URL?
 
     func prepare() async {
+        // Signed in to Z-Library's website on the current server with the app's account, so downloads there just work.
+        if let host = ZAPI.shared.base?.host {
+            let store = WKWebsiteDataStore.default().httpCookieStore
+            for c in ZAPI.shared.websiteCookies(for: host) { await store.setCookie(c) }
+        }
         await BrowserShield.shared.prepare()
         Task { await BrowserShield.shared.refreshIfDue() }
         if webView == nil {
@@ -89,6 +96,15 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
             if let u = pendingOpen { pendingOpen = nil; webView?.load(URLRequest(url: u)) }
             else if !homeURL.isEmpty { go(homeURL) }
         }
+    }
+
+    /// Opens a Z-Library website page signed in to your account (the app's sign-in cookies go to the site first).
+    func openZLibrary(_ url: URL) async {
+        if let host = url.host {
+            let store = WKWebsiteDataStore.default().httpCookieStore
+            for c in ZAPI.shared.websiteCookies(for: host) { await store.setCookie(c) }
+        }
+        open(url)
     }
 
     /// Opens a page (the browser may not exist yet).
@@ -198,6 +214,7 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
     private func urlChanged(_ url: URL?) {
         guard let url = url else { return }
         hasPage = true
+        currentURL = url
         if !isEditing { addressText = Self.display(url) }
     }
 

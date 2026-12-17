@@ -18,12 +18,51 @@ enum APIError: LocalizedError {
     }
 }
 
-/// Stops a request from following a redirect to a different host, so a mirror move can be noticed and pinned.
+/// Follows same-server redirects the way the zlibrary plugin does, and stops at a move to another server (so it can be
+/// noticed and pinned).
+///
+/// Some servers sit behind a firewall that answers with a redirect plus `Set-Cookie` and expects that cookie back on
+/// the next hop. With cookies off (the app sends its sign-in cookie by hand) the next hop looked exactly like the first,
+/// got the same redirect, and so on until iOS gave up with "too many HTTP redirects". The cookie a redirect sets is now
+/// carried to the following hop on the same server, for that one request only, and a chain is capped at 5 hops.
 private final class RedirectGuard: NSObject, URLSessionTaskDelegate {
+    private let lock = NSLock()
+    private var hops: [Int: Int] = [:]
+
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
-        let from = task.originalRequest?.url?.host
-        completionHandler(from == request.url?.host ? request : nil)
+        let from = response.url?.host ?? task.originalRequest?.url?.host
+        guard let to = request.url?.host, from == to, request.url?.scheme == "https" else { completionHandler(nil); return }
+        lock.lock()
+        let n = (hops[task.taskIdentifier] ?? 0) + 1
+        hops[task.taskIdentifier] = n
+        lock.unlock()
+        guard n <= 5 else { completionHandler(nil); return }
+        var next = request
+        var jar: [(String, String)] = []
+        let existing = task.currentRequest?.value(forHTTPHeaderField: "Cookie") ?? request.value(forHTTPHeaderField: "Cookie") ?? ""
+        for part in existing.split(separator: ";") {
+            let kv = part.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+            if kv.count == 2, !kv[0].isEmpty { jar.append((kv[0], kv[1])) }
+        }
+        if let url = response.url {
+            var fields: [String: String] = [:]
+            for (k, v) in response.allHeaderFields { if let k = k as? String, let v = v as? String { fields[k] = v } }
+            for c in HTTPCookie.cookies(withResponseHeaderFields: fields, for: url) {
+                jar.removeAll { $0.0 == c.name }
+                jar.append((c.name, c.value))
+            }
+        }
+        if !jar.isEmpty { next.setValue(jar.map { "\($0.0)=\($0.1)" }.joined(separator: "; "), forHTTPHeaderField: "Cookie") }
+        // Keep the app's own headers on every hop.
+        for h in ["User-Agent", "Accept", "source"] {
+            if let v = task.currentRequest?.value(forHTTPHeaderField: h) { next.setValue(v, forHTTPHeaderField: h) }
+        }
+        completionHandler(next)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        lock.lock(); hops[task.taskIdentifier] = nil; lock.unlock()
     }
 }
 
@@ -46,6 +85,18 @@ final class ZAPI {
     ]
     let pageSize = 30
     static let userAgent = "eLibrary/1.0 (iPhone; +https://github.com/jakebway/elibrary)"
+    /// Since 2026-11-23 the app API refuses a search unless the request has a non-empty `source` header. Like the plugin
+    /// (which sends "zlibrary.koplugin"), eLibrary names itself rather than posing as one of Z-Library's own apps.
+    static let appSource = "eLibrary"
+
+    /// The headers every request to a Z-Library server carries: who we are, and for the app API, the `source` header.
+    nonisolated static func applyHeaders(_ req: inout URLRequest) {
+        req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        if req.value(forHTTPHeaderField: "Accept") == nil {
+            req.setValue("application/json, text/javascript, */*; q=0.01", forHTTPHeaderField: "Accept")
+        }
+        if req.url?.path.hasPrefix("/eapi/") == true { req.setValue(appSource, forHTTPHeaderField: "source") }
+    }
 
     var base: URL?
     var userID: String?
@@ -53,8 +104,8 @@ final class ZAPI {
     var onBaseChange: ((URL) -> Void)?
     /// A server stopped answering and we moved off it (Account then re-tests them all and settles on the fastest).
     var onFailover: (() -> Void)?
-    /// A request was slow: worth checking whether another server is quicker now.
-    var onSlow: (() -> Void)?
+    /// How long each real request took (host, milliseconds), so the server is judged by how it actually performs.
+    var onTiming: ((String, Int) -> Void)?
 
     private let session: URLSession
     private let redirectGuard = RedirectGuard()
@@ -229,65 +280,65 @@ final class ZAPI {
         onBaseChange?(url)
     }
 
-    nonisolated static func probe(_ host: String) async -> String? {
-        guard let url = URL(string: "https://\(host)/eapi/info/ok") else { return nil }
-        var req = URLRequest(url: url, timeoutInterval: 6)
-        req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-        guard var (data, resp) = try? await URLSession.shared.data(for: req) else { return nil }
-        if looksLikeChallenge(data) {          // a browser check that is still loading: look again once
-            try? await Task.sleep(nanoseconds: 1_800_000_000)
-            guard let again = try? await URLSession.shared.data(for: req) else { return nil }
-            (data, resp) = again
-        }
-        guard (resp as? HTTPURLResponse)?.statusCode == 200,
-              !looksLikeChallenge(data),
-              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              J.isSuccess(obj) else { return nil }
-        return host
-    }
-
-    /// A session set up exactly like the app's own (no cookies, same timeouts), used to check a server really works.
-    private static let verifySession: URLSession = {
-        let cfg = URLSessionConfiguration.default
+    /// Server checks go through a session set up exactly like the app's own (same redirect and cookie handling, no
+    /// stored cookies), so a server that passes a check behaves the same way for real requests.
+    private static let probeSession: URLSession = {
+        let cfg = URLSessionConfiguration.ephemeral
         cfg.httpShouldSetCookies = false
         cfg.httpCookieStorage = nil
+        cfg.urlCache = nil
         cfg.timeoutIntervalForRequest = 8
         cfg.waitsForConnectivity = false
-        return URLSession(configuration: cfg)
+        return URLSession(configuration: cfg, delegate: RedirectGuard(), delegateQueue: nil)
     }()
+
+    private nonisolated static func request(_ host: String, _ path: String, timeout: TimeInterval) -> URLRequest? {
+        guard let url = URL(string: "https://\(host)\(path)") else { return nil }
+        var req = URLRequest(url: url, timeoutInterval: timeout)
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        applyHeaders(&req)
+        return req
+    }
+
+    /// One GET that waits out a browser check that is still loading (it usually clears by itself) by asking again once.
+    private nonisolated static func fetch(_ req: URLRequest) async -> (Data, HTTPURLResponse)? {
+        guard var (data, resp) = try? await probeSession.data(for: req) else { return nil }
+        if looksLikeChallenge(data) {
+            try? await Task.sleep(nanoseconds: 1_800_000_000)
+            guard let again = try? await probeSession.data(for: req) else { return nil }
+            (data, resp) = again
+        }
+        guard let http = resp as? HTTPURLResponse else { return nil }
+        return (data, http)
+    }
+
+    private nonisolated static func answersOK(_ r: (Data, HTTPURLResponse)?) -> Bool {
+        guard let (data, http) = r, http.statusCode == 200, !looksLikeChallenge(data),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+        return J.isSuccess(obj)
+    }
+
+    /// The server's health check answers as Z-Library.
+    nonisolated static func probe(_ host: String) async -> String? {
+        guard let req = request(host, "/eapi/info/ok", timeout: 6) else { return nil }
+        return answersOK(await fetch(req)) ? host : nil
+    }
 
     /// True when the server answers a real call (the Popular list) the way the app needs. The health check alone isn't
     /// enough: some servers pass it and then loop on redirects or return errors for everything else. Search isn't used
     /// for this, since Z-Library limits it on every server.
     nonisolated static func verify(_ host: String) async -> Bool {
-        guard let url = URL(string: "https://\(host)/eapi/book/most-popular") else { return false }
-        var req = URLRequest(url: url, timeoutInterval: 8)
-        req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-        req.setValue("application/json, text/javascript, */*; q=0.01", forHTTPHeaderField: "Accept")
-        for attempt in 0..<2 {
-            guard let (data, resp) = try? await verifySession.data(for: req) else { return false }
-            if looksLikeChallenge(data) {                      // a browser check that is still loading: look again once
-                if attempt == 0 { try? await Task.sleep(nanoseconds: 1_800_000_000); continue }
-                return false
-            }
-            guard (resp as? HTTPURLResponse)?.statusCode == 200,
-                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
-            return J.isSuccess(obj)
-        }
-        return false
+        guard let req = request(host, "/eapi/book/most-popular", timeout: 8) else { return false }
+        return answersOK(await fetch(req))
     }
 
     /// Round-trip time to a server's health endpoint in milliseconds, best of two tries (the first one pays for DNS and TLS).
     nonisolated static func timedProbe(_ host: String) async -> Int? {
-        guard await probe(host) != nil else { return nil }
+        guard await probe(host) != nil, let req = request(host, "/eapi/info/ok", timeout: 6) else { return nil }
         var best: Int?
         for _ in 0..<2 {
-            guard let url = URL(string: "https://\(host)/eapi/info/ok") else { break }
-            var req = URLRequest(url: url, timeoutInterval: 6)
-            req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-            req.cachePolicy = .reloadIgnoringLocalCacheData
             let t0 = Date()
-            guard let (_, resp) = try? await URLSession.shared.data(for: req), (resp as? HTTPURLResponse)?.statusCode == 200 else { continue }
+            guard let (_, http) = try? await probeSession.data(for: req), (http as? HTTPURLResponse)?.statusCode == 200 else { continue }
             let ms = Int(Date().timeIntervalSince(t0) * 1000)
             best = min(best ?? ms, ms)
         }
@@ -376,15 +427,18 @@ final class ZAPI {
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.timeoutInterval = 12          // a working server answers in well under a second; don't sit on a dead one
-        req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
-        req.setValue("application/json, text/javascript, */*; q=0.01", forHTTPHeaderField: "Accept")
+        Self.applyHeaders(&req)
         if authed, let c = cookie { req.setValue(c, forHTTPHeaderField: "Cookie") }
         if let form {
             req.httpBody = Self.formEncode(form)
             req.setValue("application/x-www-form-urlencoded; charset=UTF-8", forHTTPHeaderField: "Content-Type")
-            req.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
-            req.setValue(base.absoluteString, forHTTPHeaderField: "Origin")
-            req.setValue(base.absoluteString + "/", forHTTPHeaderField: "Referer")
+            // The website's sign-in form wants to look like it came from the site; the app API (search included) is
+            // sent plainly, exactly as the plugin sends it.
+            if !path.hasPrefix("/eapi/") {
+                req.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
+                req.setValue(base.absoluteString, forHTTPHeaderField: "Origin")
+                req.setValue(base.absoluteString + "/", forHTTPHeaderField: "Referer")
+            }
         }
         let data: Data, http: HTTPURLResponse
         let started = Date()
@@ -399,7 +453,8 @@ final class ZAPI {
             try await failOver()
             return try await send(path, method: method, form: form, authed: authed, retried: true)
         }
-        if Date().timeIntervalSince(started) > 4 { onSlow?() }
+        let took = Date().timeIntervalSince(started)
+        if http.statusCode < 400 { onTiming?(base.host ?? "", Int(took * 1000)) }
         // A "verifying your browser" page usually clears by itself after a moment, so give the same server a couple of
         // chances before treating it as blocked: wait, then ask again. Only a check that keeps coming back sends us
         // elsewhere (and the server is then skipped for a while).
@@ -432,6 +487,15 @@ final class ZAPI {
             try await failOver()
             return try await send(path, method: method, form: form, authed: authed, retried: true)
         }
+        // A redirect back to the same server that never settles (the 5-hop cap stopped it): this server is broken for
+        // the app right now, so move on.
+        if (301...308).contains(http.statusCode), Self.customOrigin == nil,
+           let loc = http.value(forHTTPHeaderField: "Location"),
+           URL(string: loc, relativeTo: url)?.absoluteURL.host == base.host {
+            if retried { throw APIError.noServer }
+            try await failOver()
+            return try await send(path, method: method, form: form, authed: authed, retried: true)
+        }
         // Mirror moved to another host: pin it and repeat once.
         if (301...308).contains(http.statusCode), !retried,
            let loc = http.value(forHTTPHeaderField: "Location"),
@@ -458,6 +522,48 @@ final class ZAPI {
         throw APIError.badResponse
     }
 
+    // MARK: - The website
+
+    /// The current server's own website search for `query`. When Z-Library limits search in apps (as it has since
+    /// 2026-12-17, and switched it off 2026-11-23 to 11-26) its website search keeps working, and the zlibrary plugin's
+    /// own advice is to search there with the same account.
+    func websiteSearchURL(_ query: String) -> URL? {
+        guard let host = base?.host ?? UserDefaults.standard.string(forKey: "zlib.host") else { return nil }
+        var allowed = CharacterSet.urlPathAllowed
+        allowed.remove(charactersIn: "/?#")
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
+        return URL(string: "https://\(host)/s/\(q)")
+    }
+
+    /// True for any Z-Library server, so the browser knows when it is on the website.
+    func isZLibraryHost(_ host: String?) -> Bool {
+        guard let h = host?.lowercased() else { return false }
+        return allServers().contains { h == $0 || h.hasSuffix("." + $0) } || h == base?.host
+    }
+
+    /// A book page on the website: /book/<id>/<hash>/<title>.html
+    nonisolated static func bookRef(from url: URL) -> (id: String, hash: String)? {
+        let parts = url.path.split(separator: "/").map(String.init)
+        guard parts.count >= 3, parts[0] == "book", !parts[1].isEmpty, parts[1].allSatisfy(\.isNumber),
+              !parts[2].isEmpty, parts[2].allSatisfy({ $0.isLetter || $0.isNumber }) else { return nil }
+        return (parts[1], parts[2])
+    }
+
+    /// The full book for a website page, from the app API (book details and downloads aren't limited).
+    func book(id: String, hash: String) async throws -> ZBook {
+        guard let stub = ZBook(json: ["id": id, "hash": hash]) else { throw APIError.badResponse }
+        return try await details(stub)
+    }
+
+    /// The sign-in cookies for the website, the same ones the app uses, so the in-app browser is signed in to your account.
+    func websiteCookies(for host: String) -> [HTTPCookie] {
+        guard let id = userID, let key = userKey, !id.isEmpty, !key.isEmpty else { return [] }
+        return [("remix_userid", id), ("remix_userkey", key)].compactMap { name, value in
+            HTTPCookie(properties: [.domain: host, .path: "/", .name: name, .value: value, .secure: "TRUE",
+                                    .expires: Date().addingTimeInterval(30 * 86400)])
+        }
+    }
+
     // MARK: - Diagnostics
 
     /// What the current server really answers for a few calls, with no failover or retries, so a problem can be read
@@ -475,13 +581,11 @@ final class ZAPI {
             guard let url = URL(string: path, relativeTo: origin)?.absoluteURL else { continue }
             var req = URLRequest(url: url, timeoutInterval: 12)
             req.httpMethod = method
-            req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
-            req.setValue("application/json, text/javascript, */*; q=0.01", forHTTPHeaderField: "Accept")
+            Self.applyHeaders(&req)
             if let c = cookie { req.setValue(c, forHTTPHeaderField: "Cookie") }
             if let form {
                 req.httpBody = Self.formEncode(form)
                 req.setValue("application/x-www-form-urlencoded; charset=UTF-8", forHTTPHeaderField: "Content-Type")
-                req.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
             }
             let t0 = Date()
             do {
