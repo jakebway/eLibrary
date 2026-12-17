@@ -54,6 +54,10 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
     private var publication: Publication?
     private var source: PageSource?
     private var positions: [Locator] = []
+    /// Readium's own fixed-size positions. Only used until the page engine has laid chapters out (and for scrolling mode).
+    private var basePositions: [Locator] = []
+    private var epubSource: EPUBSource?
+    private var tableSig = ""
     private var index: PositionIndex?
     private var chapterMarks: [(order: Int, title: String)] = []
     private var pdfChapterMarks: [(page: Int, title: String)] = []
@@ -86,6 +90,7 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
             let url = library.fileURL(for: book)
             let pub = try await ReadiumEnv.shared.open(url)
             positions = (try? await pub.positions().get()) ?? []
+            basePositions = positions
             let index = PositionIndex(publication: pub, positions: positions)
             self.index = index
             let fresh = ProcessInfo.processInfo.arguments.contains("-freshReaderPrefs")   // UI tests always open at the start
@@ -123,9 +128,11 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
         guard let pub = publication, let index else { return }
         let vc: ReaderSurfaceViewController
         if wantsScroll {
+            if epubSource != nil { epubSource = nil; positions = basePositions; totalPages = positions.count; tableSig = "" }
             vc = ScrollReaderViewController(publication: pub, index: index, fonts: fonts.files(), prefs: prefs, start: start)
         } else {
             let src: PageSource = source ?? EPUBSource(publication: pub, index: index, fonts: fonts.files())
+            epubSource = src as? EPUBSource
             vc = PagedReaderViewController(source: src, prefs: prefs, start: start)
         }
         vc.delegate = self
@@ -175,16 +182,49 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
 
     /// The page number for a location, from the same list the scrubber uses so the two always agree.
     private func page(for l: Locator) -> Int {
-        if let p = l.locations.position, p >= 1 { return totalPages > 0 ? min(p, totalPages) : p }
+        if epubSource == nil, let p = l.locations.position, p >= 1 { return totalPages > 0 ? min(p, totalPages) : p }
         guard !positions.isEmpty else { return 0 }
         let prog = l.locations.progression ?? 0
         var best: Int?
         for (i, p) in positions.enumerated() where p.href == l.href {
-            if (p.locations.progression ?? 0) <= prog + 0.0001 { best = i }
+            if (p.locations.progression ?? 0) <= prog + (epubSource == nil ? 0.0001 : 0.000001) { best = i }
         }
         if let best { return best + 1 }
         let total = l.locations.totalProgression ?? progress
         return max(1, min(positions.count, Int((total * Double(positions.count)).rounded(.down)) + 1))
+    }
+
+    /// Numbers an EPUB's pages by the pages you actually turn, so one swipe is always one page. Chapters not laid out yet
+    /// are estimated from their length and corrected as they are reached.
+    private func refreshPageTable() {
+        guard isEPUB, let e = epubSource, let index else { return }
+        let snap = e.layoutSnapshot()
+        let sig = snap.counts.sorted { $0.key < $1.key }
+            .map { "\($0.key):\($0.value):\(Int((snap.starts[$0.key]?.reduce(0, +) ?? 0) * 1000))" }.joined(separator: ",")
+        guard sig != tableSig, !snap.counts.isEmpty else { return }
+        tableSig = sig
+        var weight = [Int: Int]()
+        for p in basePositions { if let s = index.section(ofHref: p.href.string) { weight[s, default: 0] += 1 } }
+        let known = snap.counts.keys
+        let knownPages = known.reduce(0) { $0 + (snap.counts[$1] ?? 0) }
+        let knownWeight = known.reduce(0) { $0 + max(1, weight[$1] ?? 1) }
+        let k = knownWeight > 0 ? Double(knownPages) / Double(knownWeight) : 1
+        let sections = index.readingOrder.count
+        let counts = (0..<sections).map { snap.counts[$0] ?? max(1, Int((Double(max(1, weight[$0] ?? 1)) * k).rounded())) }
+        let total = max(1, counts.reduce(0, +))
+        var list: [Locator] = []
+        list.reserveCapacity(total)
+        for s in 0..<sections {
+            let link = index.readingOrder[s]
+            let st = snap.starts[s]
+            for p in 0..<counts[s] {
+                let pr = (st != nil && p < st!.count) ? st![p] : Double(p) / Double(counts[s])
+                list.append(Locator(href: link.url(), mediaType: link.mediaType ?? .xhtml, title: link.title,
+                                    locations: .init(progression: pr, totalProgression: Double(list.count) / Double(total), position: list.count + 1)))
+            }
+        }
+        positions = list
+        totalPages = list.count
     }
 
     private func updatePage(for l: Locator) {
@@ -275,6 +315,7 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
         lastLocator = locator
         let p = locator.locations.totalProgression ?? progress
         progress = p
+        refreshPageTable()
         updatePage(for: locator)
         if let t = locator.title, !t.isEmpty { chapter = t }
         if currentPage > 0 { let c = chapterTitle(forPage: currentPage); if !c.isEmpty { chapter = c } }

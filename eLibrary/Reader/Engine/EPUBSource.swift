@@ -87,6 +87,8 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     private var epoch = 0                       // bumped by cancelSpeculative()
     private var clock = 0
     private var counts: [Int: Int] = [:]
+    /// For each laid-out chapter: how far through its text every page starts (0...1).
+    private var starts: [Int: [Double]] = [:]
     private var queueTail: Task<Void, Never> = Task {}
     private let images = NSCache<NSString, UIImage>()
     private var linkRects: [String: [LinkRect]] = [:]
@@ -113,6 +115,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         generation += 1
         epoch += 1
         counts = [:]
+        starts = [:]
         linkRects = [:]
         images.removeAllObjects()
         for slot in slots { slot.web.frame = CGRect(origin: .zero, size: self.size) }
@@ -181,13 +184,57 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         slot.navigation = nil
     }
 
+    /// Lays the chapter out, then reports its page count and, for every page, how far through the chapter's TEXT that page
+    /// starts. Saving "how far through the text" (not "page N of M") keeps your place exact when the layout changes.
     private static let measureJS = """
     document.body.style.transform = 'none';
     await document.fonts.ready;
     await Promise.all(Array.from(document.images).map(i => i.decode ? i.decode().catch(() => {}) : null));
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     const w = window.innerWidth, el = document.scrollingElement || document.documentElement;
-    return { count: Math.max(1, Math.ceil((el.scrollWidth - 2) / w)), parseError: !!document.querySelector('parsererror') };
+    const count = Math.max(1, Math.ceil((el.scrollWidth - 2) / w));
+    const starts = new Array(count).fill(null);
+    starts[0] = 0;
+    try {
+      if (count > 1) {
+        const nodes = []; let total = 0;
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const tag = n.parentElement ? n.parentElement.tagName : '';
+          if (tag === 'SCRIPT' || tag === 'STYLE' || !n.nodeValue.trim()) continue;
+          nodes.push({ n: n, start: total }); total += n.nodeValue.length;
+        }
+        const range = document.createRange();
+        const pageOf = (n, j) => {
+          range.setStart(n, j); range.setEnd(n, j + 1);
+          const r = range.getClientRects();
+          return (r.length && r[0].width > 0) ? Math.floor((r[0].left + 1) / w) : null;
+        };
+        const pageFwd = (n, o) => { for (let j = o; j < Math.min(n.nodeValue.length, o + 12); j++) { const p = pageOf(n, j); if (p !== null) return p; } return null; };
+        const pageBack = (n, lo) => { for (let j = n.nodeValue.length - 1; j >= Math.max(lo, n.nodeValue.length - 12); j--) { const p = pageOf(n, j); if (p !== null) return p; } return null; };
+        let next = 1;
+        for (const item of nodes) {
+          if (next >= count || total === 0) break;
+          let lo = 0;
+          while (next < count) {
+            const last = pageBack(item.n, lo);
+            if (last === null || last < next) break;
+            let a = lo, b = item.n.nodeValue.length - 1;
+            while (a < b) {
+              const m = (a + b) >> 1, pg = pageFwd(item.n, m);
+              if (pg !== null && pg >= next) b = m; else a = m + 1;
+            }
+            const pgA = pageFwd(item.n, a);
+            const at = (item.start + a) / total;
+            const top = pgA === null ? next : Math.min(count - 1, pgA);
+            for (let k = next; k <= top; k++) starts[k] = at;
+            next = top + 1;
+            lo = a;
+          }
+        }
+      }
+    } catch (e) {}
+    return { count: count, starts: starts, parseError: !!document.querySelector('parsererror') };
     """
 
     private func run(_ slot: Slot, _ js: String, _ args: [String: Any] = [:]) async -> Any? {
@@ -210,10 +257,27 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
             result = await style(slot)      // chapter wasn't valid XHTML; read it as plain HTML instead
         }
         guard gen == generation else { return nil }
-        counts[section] = max(1, (result?["count"] as? Int) ?? 1)
+        let n = max(1, (result?["count"] as? Int) ?? 1)
+        counts[section] = n
+        starts[section] = Self.cleanStarts(result?["starts"] as? [Any], count: n)
         slot.generation = gen
         return slot
     }
+
+    /// Page starts from the page, made strictly increasing; pages the page couldn't place get an even share.
+    private static func cleanStarts(_ raw: [Any]?, count n: Int) -> [Double] {
+        var out = [Double](repeating: 0, count: n)
+        let vals: [Double?] = (0..<n).map { i in (raw != nil && i < raw!.count) ? (raw![i] as? NSNumber)?.doubleValue : nil }
+        if n > 1, !vals.dropFirst().contains(where: { $0 != nil }) { return (0..<n).map { Double($0) / Double(n) } }
+        for i in 1..<max(n, 1) {
+            let v = vals[i] ?? out[i - 1]
+            out[i] = max(v, out[i - 1] + 1e-7)
+        }
+        return out
+    }
+
+    /// What has been laid out so far, for page numbering.
+    func layoutSnapshot() -> (counts: [Int: Int], starts: [Int: [Double]]) { (counts, starts) }
 
     private func style(_ slot: Slot) async -> [String: Any]? {
         let css = EPUBStyle.css(prefs: prefs, size: size, fonts: fonts)
@@ -349,7 +413,13 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         guard let s = index.section(ofHref: locator.href.string) else { return nil }
         let n = await pageCount(in: s)
         let p = index.progression(of: locator)
-        return PageAddress(section: s, page: max(0, min(n - 1, Int((p * Double(n)).rounded(.down)))))
+        if let st = starts[s], st.count == n {
+            // The last page that starts at or before the saved spot in the text.
+            var page = 0
+            for i in 0..<n where st[i] <= p + 1e-6 { page = i }
+            return PageAddress(section: s, page: page)
+        }
+        return PageAddress(section: s, page: max(0, min(n - 1, Int((p * Double(n) + 1e-6).rounded(.down)))))
     }
 
     func address(for link: ReadiumShared.Link) async -> PageAddress? {
@@ -372,6 +442,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
 
     func locator(for a: PageAddress) -> Locator? {
         guard let n = counts[a.section] else { return index.locator(section: a.section, progression: 0) }
-        return index.locator(section: a.section, progression: Double(a.page) / Double(n))
+        let p = starts[a.section].flatMap { a.page < $0.count ? $0[a.page] : nil } ?? Double(a.page) / Double(n)
+        return index.locator(section: a.section, progression: p)
     }
 }
