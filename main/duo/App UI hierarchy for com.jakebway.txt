@@ -1,0 +1,114 @@
+Application, 0x1058248c0, pid: 15617, label: 'eLibrary' <App element pid: 15617>
+  Window (Main), 0x105826440, {{0.0, 0.0}, {466.0, 678.0}} <AX element pid: 15617, elementOrHash.elementID: 4368760832.4>
+    Other, 0x105826800, {{0.0, 0.0}, {466.0, 678.0}} <AX element pid: 15617, elementOrHash.elementID: 4379168512.5>
+      Other, 0x105826a80, {{0.0, 0.0}, {466.0, 678.0}} <AX element pid: 15617, elementOrHash.elementID: 4369858560.6>
+        Other, 0x105826bc0, {{0.0, 0.0}, {466.0, 678.0}} <AX element pid: 15617, elementOrHash.elementID: 4368828928.7>
+          Other, 0x105826940, {{0.0, 0.0}, {466.0, 678.0}} <AX element pid: 15617, elementOrHash.elementID: 4657431968.8>
+            ScrollView, 0x105826d00, {{0.0, 0.0}, {466.0, 678.0}} <AX element pid: 15617, elementOrHash.elementID: 4379223040.9>
+              Other, 0x105826f80, {{0.0, 0.0}, {466.0, 1846.7}} <AX element pid: 15617, elementOrHash.elementID: 4602695424.13>
+                StaticText, 0x1058270c0, {{20.0, 9.7}, {111.0, 40.7}}, label: 'Library' <AX element pid: 15617, elementOrHash.elementID: 4640455680.14>
+                Button, 0x105826e40, {{143.0, 8.0}, {44.0, 44.0}}, identifier: 'doc.badge.plus', label: 'Add from Files' <AX element pid: 15617, elementOrHash.elementID: 4640454720.15>
+                Button, 0x105827200, {{199.0, 8.0}, {44.0, 44.0}}, identifier: 'checkmark.circle', label: 'Select books', Selected <AX element pid: 15617, elementOrHash.elementID: 4640456000.16>
+                Image, 0x105827480, {{38.0, 87.7}, {16.3, 16.7}}, identifier: 'magnifyingglass', label: 'Search' <AX element pid: 15617, elementOrHash.elementID: 4640455840.17>
+                TextField, 0x1058275c0, {{66.3, 85.0}, {279.7, 22.0}}, placeholderValue: 'Search your library' <AX element pid: 15617, elementOrHash.elementID: 4368830208.18>
+                ScrollView, 0x105827340, {{20.0, 140.0}, {426.0, 34.7}} <AX element pid: 15617, elementOrHash.elementID: 4379216896.19>
+                  Other, 0x105827700, {{20.0, 140.0}, {551.7, 34.7}} <AX element pid: 15617, elementOrHash.elementID: 4602692864.22>
+                    Button, 0x105827980, {{20.0, 140.0}, {48.3, 34.7}}, label: 'Arrange and view' <AX element pid: 15617, elementOrHash.elementID: 4655743616.44>
+                      Button, 0x105827ac0, {{20.0, 140.0}, {48.3, 34.7}} <AX element pid: 15617, elementOrHash.elementID: 4379198336.113>
+                        Image, 0x105827840, {{35.7, 150.3}, {17.0, 14.0}}, identifier: 'arrow.up.arrow.down', label: 'Sort' <AX element pid: 15617, elementOrHash.elementID: 4655743296.117>
+                    Button, 0x105827c00, {{76.3, 140.3}, {46.7, 34.0}}, label: 'All' <AX element pid: 15617, elementOrHash.elementID: 4655743936.45>
+                    Button, 0x105827e80, {{131.0, 140.3}, {86.3, 34.0}}, label: 'Reading' <AX element pid: 15617, elementOrHash.elementID: 4655744096.46>
+                    Button, 0x105827d40, {{225.3, 140.3}, {80.3, 34.0}}, label: 'Unread' <AX element pid: 15617, elementOrHash.elementID: 4655744256.47>
+                    Button, 0x105824dc0, {{313.7, 140.3}, {88.3, 34.0}}, label: 'Finished' <AX element pid: 15617, elementOrHash.elementID: 4655744416.48>
+                    Button, 0x105824a00, {{410.0, 140.3}, {72.0, 34.0}}, label: 'Books' <AX element pid: 15617, elementOrHash.elementID: 4655744576.49>
+                    Button, 0x102a97840, {{490.0, 140.3}, {81.7, 34.0}}, label: 'Comics' <AX element pid: 15617, elementOrHash.elementID: 4655744736.50>
+                ScrollView, 0x102a97980, {{20.0, 184.7}, {426.0, 34.0}} <AX element pid: 15617, elementOrHash.elementID: 4379219968.20>
+                  Other, 0x102a97ac0, {{20.0, 184.7}, {179.7, 34.0}} <AX element pid: 15617, elementOrHash.elementID: 4602694144.23>
+                    Image, 0x102a97d40, {{21.7, 195.0}, {16.0, 13.0}}, identifier: 'folder', label: 'Move' <AX element pid: 15617, elementOrHash.elementID: 4655745056.51>
+                    Button, 0x102a97e80, {{47.3, 184.7}, {152.3, 34.0}}, label: 'New collection' <AX element pid: 15617, elementOrHash.elementID: 4655745536.52>
+                      Image, 0x102a97c00, {{62.7, 196.7}, {10.3, 10.3}}, identifier: 'plus', label: 'Add' <AX element pid: 15617, elementOrHash.elementID: 4655745216.114>
+                      StaticText, 0x102a95540, {{80.3, 192.7}, {105.3, 18.0}}, label: 'New collection' <AX element pid: 15617, elementOrHash.elementID: 4655745376.115>
+                Other, 0x102a95400, {{19.8, 240.4}, {426.5, 1120.3}} <AX element pid: 15617, elementOrHash.elementID: 4657431168.21>
+                  Button, 0x106a24000, {{19.8, 240.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655747776.24>
+                    Image, 0x106a24140, {{20.0, 240.7}, {96.0, 144.0}} <AX element pid: 15617, elementOrHash.elementID: 4655747136.53>
+                    StaticText, 0x106a24280, {{20.0, 392.7}, {87.3, 33.7}}, label: 'UITest Comic #1' <AX element pid: 15617, elementOrHash.elementID: 4655747456.54>
+                    StaticText, 0x106a243c0, {{20.0, 434.3}, {62.0, 14.3}}, label: 'Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655747616.55>
+                  Button, 0x106a24500, {{129.8, 240.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655748416.25>
+                    Image, 0x106a24640, {{130.0, 240.7}, {96.0, 144.0}} <AX element pid: 15617, elementOrHash.elementID: 4655747936.56>
+                    StaticText, 0x106a24780, {{130.0, 392.7}, {87.3, 33.7}}, label: 'UITest Comic #1' <AX element pid: 15617, elementOrHash.elementID: 4655748096.57>
+                    StaticText, 0x106a248c0, {{130.0, 434.3}, {62.0, 14.3}}, label: 'Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655748256.58>
+                  Button, 0x106a24a00, {{239.8, 240.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655749056.26>
+                    Image, 0x106a24b40, {{240.0, 240.7}, {96.0, 144.0}} <AX element pid: 15617, elementOrHash.elementID: 4655748576.59>
+                    StaticText, 0x106a24c80, {{240.0, 392.7}, {87.3, 33.7}}, label: 'UITest Comic #1' <AX element pid: 15617, elementOrHash.elementID: 4655748736.60>
+                    StaticText, 0x106a24dc0, {{240.0, 434.3}, {62.0, 14.3}}, label: 'Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655748896.61>
+                  Button, 0x106a24f00, {{349.8, 240.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655749696.27>
+                    Image, 0x106a25040, {{350.0, 240.7}, {96.0, 144.0}} <AX element pid: 15617, elementOrHash.elementID: 4655749216.62>
+                    StaticText, 0x106a25180, {{350.0, 392.7}, {87.3, 33.7}}, label: 'UITest Comic #1' <AX element pid: 15617, elementOrHash.elementID: 4655749376.63>
+                    StaticText, 0x106a252c0, {{350.0, 434.3}, {62.0, 14.3}}, label: 'Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655749536.64>
+                  Button, 0x106a25400, {{19.8, 468.4}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655750336.28>
+                    Image, 0x106a25540, {{20.0, 468.7}, {96.0, 144.0}} <AX element pid: 15617, elementOrHash.elementID: 4655749856.65>
+                    StaticText, 0x106a25680, {{20.0, 620.7}, {87.3, 33.7}}, label: 'UITest Comic #1' <AX element pid: 15617, elementOrHash.elementID: 4655750016.66>
+                    StaticText, 0x106a257c0, {{20.0, 662.3}, {62.0, 14.3}}, label: 'Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655750176.67>
+                  Button, 0x106a25900, {{129.8, 468.4}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655750976.29>
+                    Image, 0x106a25a40, {{130.0, 468.7}, {96.0, 144.0}} <AX element pid: 15617, elementOrHash.elementID: 4655750496.68>
+                    StaticText, 0x106a25b80, {{130.0, 620.7}, {87.3, 33.7}}, label: 'UITest Comic #1' <AX element pid: 15617, elementOrHash.elementID: 4655750656.69>
+                    StaticText, 0x106a25cc0, {{130.0, 662.3}, {62.0, 14.3}}, label: 'Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655750816.70>
+                  Button, 0x106a25e00, {{239.8, 468.4}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655751616.30>
+                    Image, 0x106a25f40, {{240.0, 468.7}, {96.0, 144.0}} <AX element pid: 15617, elementOrHash.elementID: 4655751136.71>
+                    StaticText, 0x106a26080, {{240.0, 620.7}, {87.3, 33.7}}, label: 'UITest Comic #1' <AX element pid: 15617, elementOrHash.elementID: 4655751296.72>
+                    StaticText, 0x106a261c0, {{240.0, 662.3}, {62.0, 14.3}}, label: 'Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655751456.73>
+                  Button, 0x106a26300, {{349.8, 468.4}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655752256.31>
+                    Image, 0x106a26440, {{350.0, 468.7}, {96.0, 144.0}} <AX element pid: 15617, elementOrHash.elementID: 4655751776.74>
+                    StaticText, 0x106a26580, {{350.0, 620.7}, {87.3, 33.7}}, label: 'UITest Comic #1' <AX element pid: 15617, elementOrHash.elementID: 4655751936.75>
+                    StaticText, 0x106a266c0, {{350.0, 662.3}, {62.0, 14.3}}, label: 'Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655752096.76>
+                  Button, 0x106a26800, {{19.8, 696.4}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655752896.32>
+                    Image, 0x106a26940, {{20.0, 696.7}, {96.0, 144.0}} <AX element pid: 15617, elementOrHash.elementID: 4655752416.77>
+                    StaticText, 0x106a26a80, {{20.0, 848.7}, {87.3, 33.7}}, label: 'UITest Comic #1' <AX element pid: 15617, elementOrHash.elementID: 4655752576.78>
+                    StaticText, 0x106a26bc0, {{20.0, 890.3}, {62.0, 14.3}}, label: 'Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655752736.79>
+                  Button, 0x106a26d00, {{129.8, 696.4}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655753536.35>
+                    Image, 0x106a26e40, {{130.0, 696.7}, {96.0, 144.0}} <AX element pid: 15617, elementOrHash.elementID: 4655753056.80>
+                    StaticText, 0x106a26f80, {{130.0, 848.7}, {87.3, 33.7}}, label: 'UITest Comic #1' <AX element pid: 15617, elementOrHash.elementID: 4655753216.81>
+                    StaticText, 0x106a270c0, {{130.0, 890.3}, {62.0, 14.3}}, label: 'Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655753376.82>
+                  Button, 0x106a27200, {{239.8, 696.4}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655754176.38>
+                    Image, 0x106a27340, {{240.0, 696.7}, {96.0, 144.0}} <AX element pid: 15617, elementOrHash.elementID: 4655753696.83>
+                    StaticText, 0x106a27480, {{240.0, 848.7}, {87.3, 33.7}}, label: 'UITest Comic #1' <AX element pid: 15617, elementOrHash.elementID: 4655753856.84>
+                    StaticText, 0x106a275c0, {{240.0, 890.3}, {62.0, 14.3}}, label: 'Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655754016.85>
+                  Button, 0x106a27700, {{349.8, 696.4}, {96.5, 208.2}}, label: 'UITest Comic #1, Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655754816.41>
+                    Image, 0x106a27840, {{350.0, 696.7}, {96.0, 144.0}} <AX element pid: 15617, elementOrHash.elementID: 4655754336.86>
+                    StaticText, 0x106a27980, {{350.0, 848.7}, {87.3, 33.7}}, label: 'UITest Comic #1' <AX element pid: 15617, elementOrHash.elementID: 4655754496.87>
+                    StaticText, 0x106a27ac0, {{350.0, 890.3}, {62.0, 14.3}}, label: 'Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655754656.88>
+                  Button, 0x106a27c00, {{19.8, 924.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655755456.33>
+                    Image, 0x106a27d40, {{20.0, 924.7}, {96.0, 144.0}} <AX element pid: 15617, elementOrHash.elementID: 4655754976.89>
+                    StaticText, 0x106a27e80, {{20.0, 1076.7}, {87.3, 33.7}}, label: 'UITest Comic #1' <AX element pid: 15617, elementOrHash.elementID: 4655755136.90>
+                    StaticText, 0x106a2c000, {{20.0, 1118.3}, {62.0, 14.3}}, label: 'Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655755296.91>
+                  Button, 0x106a2c140, {{129.8, 924.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655756096.36>
+                    Image, 0x106a2c280, {{130.0, 924.7}, {96.0, 144.0}} <AX element pid: 15617, elementOrHash.elementID: 4655755616.92>
+                    StaticText, 0x106a2c3c0, {{130.0, 1076.7}, {87.3, 33.7}}, label: 'UITest Comic #1' <AX element pid: 15617, elementOrHash.elementID: 4655755776.93>
+                    StaticText, 0x106a2c500, {{130.0, 1118.3}, {62.0, 14.3}}, label: 'Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655755936.94>
+                  Button, 0x106a2c640, {{239.8, 924.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655756736.39>
+                    Image, 0x106a2c780, {{240.0, 924.7}, {96.0, 144.0}} <AX element pid: 15617, elementOrHash.elementID: 4655756256.95>
+                    StaticText, 0x106a2c8c0, {{240.0, 1076.7}, {87.3, 33.7}}, label: 'UITest Comic #1' <AX element pid: 15617, elementOrHash.elementID: 4655756416.96>
+                    StaticText, 0x106a2ca00, {{240.0, 1118.3}, {62.0, 14.3}}, label: 'Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655756576.97>
+                  Button, 0x106a2cb40, {{349.8, 924.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655757376.42>
+                    Image, 0x106a2cc80, {{350.0, 924.7}, {96.0, 144.0}} <AX element pid: 15617, elementOrHash.elementID: 4655756896.98>
+                    StaticText, 0x106a2cdc0, {{350.0, 1076.7}, {87.3, 33.7}}, label: 'UITest Comic #1' <AX element pid: 15617, elementOrHash.elementID: 4655757056.99>
+                    StaticText, 0x106a2cf00, {{350.0, 1118.3}, {62.0, 14.3}}, label: 'Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655757216.100>
+                  Button, 0x106a2d040, {{19.8, 1152.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655758016.34>
+                    Image, 0x106a2d180, {{20.0, 1152.7}, {96.0, 144.0}} <AX element pid: 15617, elementOrHash.elementID: 4655757536.101>
+                    StaticText, 0x106a2d2c0, {{20.0, 1304.7}, {87.3, 33.7}}, label: 'UITest Comic #1' <AX element pid: 15617, elementOrHash.elementID: 4655757696.102>
+                    StaticText, 0x106a2d400, {{20.0, 1346.3}, {62.0, 14.3}}, label: 'Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655757856.103>
+                  Button, 0x106a2d540, {{129.8, 1152.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655758656.37>
+                    Image, 0x106a2d680, {{130.0, 1152.7}, {96.0, 144.0}} <AX element pid: 15617, elementOrHash.elementID: 4655758176.104>
+                    StaticText, 0x106a2d7c0, {{130.0, 1304.7}, {87.3, 33.7}}, label: 'UITest Comic #1' <AX element pid: 15617, elementOrHash.elementID: 4655758336.105>
+                    StaticText, 0x106a2d900, {{130.0, 1346.3}, {62.0, 14.3}}, label: 'Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655758496.106>
+                  Button, 0x106a2da40, {{239.8, 1152.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4640453440.40>
+                    Image, 0x106a2db80, {{240.0, 1152.7}, {96.0, 144.0}} <AX element pid: 15617, elementOrHash.elementID: 4655758816.107>
+                    StaticText, 0x106a2dcc0, {{240.0, 1304.7}, {87.3, 33.7}}, label: 'UITest Comic #1' <AX element pid: 15617, elementOrHash.elementID: 4655758976.108>
+                    StaticText, 0x106a2de00, {{240.0, 1346.3}, {62.0, 14.3}}, label: 'Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4655759136.109>
+                  Button, 0x106a2df40, {{349.8, 1152.4}, {96.5, 208.3}}, label: 'UITest Comic #1, Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4657431008.43>
+                    Image, 0x106a2e080, {{350.0, 1152.7}, {96.0, 144.0}} <AX element pid: 15617, elementOrHash.elementID: 4657430528.110>
+                    StaticText, 0x106a2e1c0, {{350.0, 1304.7}, {87.3, 33.7}}, label: 'UITest Comic #1' <AX element pid: 15617, elementOrHash.elementID: 4657430688.111>
+                    StaticText, 0x106a2e300, {{350.0, 1346.3}, {62.0, 14.3}}, label: 'Test Writer' <AX element pid: 15617, elementOrHash.elementID: 4657430848.112>
+            Button, 0x106a2e440, {{400.0, 470.0}, {48.0, 48.0}}, identifier: 'books.vertical.fill', label: 'Library', Selected <AX element pid: 15617, elementOrHash.elementID: 4657431488.10>
+            Button, 0x106a2e580, {{400.0, 524.0}, {48.0, 48.0}}, identifier: 'magnifyingglass', label: 'Discover' <AX element pid: 15617, elementOrHash.elementID: 4657431648.11>
+            Button, 0x106a2e6c0, {{400.0, 578.0}, {48.0, 48.0}}, identifier: 'slider.horizontal.3', label: 'Settings' <AX element pid: 15617, elementOrHash.elementID: 4657431808.12>
