@@ -95,7 +95,12 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     /// Called each time another chapter has been measured, so page totals can be refreshed.
     var onMeasured: (() -> Void)?
     private var measureTask: Task<Void, Never>?
+    private var saveTask: Task<Void, Never>?
     private var cacheSig = ""
+    /// A web view of its own for measuring chapters in the background, so it never pushes out the chapters being read.
+    private var measurer: Slot?
+    /// Jobs waiting in the queue. Background measuring only runs while this is zero, so turning pages always comes first.
+    private var queued = 0
     private let images = NSCache<NSString, UIImage>()
     private var linkRects: [String: [LinkRect]] = [:]
 
@@ -126,7 +131,8 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         loadCache()
         linkRects = [:]
         images.removeAllObjects()
-        for slot in slots { slot.web.frame = CGRect(origin: .zero, size: self.size) }
+        for slot in slots + [measurer].compactMap({ $0 }) { slot.web.frame = CGRect(origin: .zero, size: self.size) }
+        measurer?.section = nil
     }
 
     // MARK: Web views
@@ -161,8 +167,10 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
 
     private func serialized<T>(_ work: @escaping () async -> T) async -> T {
         let previous = queueTail
+        queued += 1
         let job = Task { () -> T in
             await previous.value
+            defer { queued -= 1 }
             return await work()
         }
         queueTail = Task { _ = await job.value }
@@ -187,7 +195,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { finish(webView, false) }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { finish(webView, false) }
     private func finish(_ web: WKWebView, _ ok: Bool) {
-        guard let slot = slots.first(where: { $0.web === web }) else { return }
+        guard let slot = slots.first(where: { $0.web === web }) ?? (measurer?.web === web ? measurer : nil) else { return }
         slot.navigation?.resume(returning: ok)
         slot.navigation = nil
     }
@@ -255,23 +263,40 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         let slot = slot(for: section)
         if slot.section == section, slot.generation == generation, counts[section] != nil { return slot }
         let gen = generation
+        let result: [String: Any]?
         if slot.section != section {
             slot.section = nil
-            guard let url = chapterURL(section, html: false), await navigate(slot, url) else { counts[section] = 1; return nil }
+            let r = await load(section, into: slot)
+            guard r.loaded else { counts[section] = counts[section] ?? 1; return nil }
             slot.section = section
-        }
-        var result = await style(slot)
-        if (result?["parseError"] as? Bool) == true, let url = chapterURL(section, html: true), await navigate(slot, url) {
-            result = await style(slot)      // chapter wasn't valid XHTML; read it as plain HTML instead
+            result = r.result
+        } else {
+            result = await style(slot)
         }
         guard gen == generation else { return nil }
-        let n = max(1, (result?["count"] as? Int) ?? 1)
-        counts[section] = n
-        starts[section] = Self.cleanStarts(result?["starts"] as? [Any], count: n)
+        record(section, result)
         slot.generation = gen
-        saveCache()
-        onMeasured?()
         return slot
+    }
+
+    /// Loads and styles a chapter in `slot`, falling back to plain HTML when the chapter isn't valid XHTML.
+    /// Returns false when the chapter couldn't be loaded at all; otherwise the measurement (nil if the page's script failed).
+    private func load(_ section: Int, into slot: Slot) async -> (loaded: Bool, result: [String: Any]?) {
+        guard let url = chapterURL(section, html: false), await navigate(slot, url) else { return (false, nil) }
+        var result = await style(slot)
+        if (result?["parseError"] as? Bool) == true, let url = chapterURL(section, html: true), await navigate(slot, url) {
+            result = await style(slot)
+        }
+        return (true, result)
+    }
+
+    private func record(_ section: Int, _ result: [String: Any]?) {
+        let n = max(1, (result?["count"] as? Int) ?? 1)
+        let st = Self.cleanStarts(result?["starts"] as? [Any], count: n)
+        let changed = counts[section] != n || starts[section] != st
+        counts[section] = n
+        starts[section] = st
+        if changed { scheduleSave(); onMeasured?() }
     }
 
     /// Page starts from the page, made strictly increasing; pages the page couldn't place get an even share.
@@ -301,8 +326,10 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     /// Everything that changes where pages break: the text settings and the page size.
     private func currentSig() -> String {
         let enc = JSONEncoder(); enc.outputFormatting = [.sortedKeys]
-        let p = (try? enc.encode(prefs)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
-        return "v2|\(Int(size.width))x\(Int(size.height))|\(sectionCount)|\(p)"
+        var layoutOnly = prefs
+        layoutOnly.look = .oled; layoutOnly.turn = nil      // colours and turn style don't move page breaks
+        let p = (try? enc.encode(layoutOnly)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        return "v3|\(Int(size.width))x\(Int(size.height))|\(sectionCount)|\(p)"
     }
 
     private func loadCache() {
@@ -314,6 +341,14 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         for i in counts.keys where starts[i] == nil { counts[i] = nil }
     }
 
+    private func scheduleSave() {
+        saveTask?.cancel()
+        saveTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            if !Task.isCancelled { self?.saveCache() }
+        }
+    }
+
     private func saveCache() {
         guard let url = cacheURL else { return }
         let f = CacheFile(sig: cacheSig,
@@ -322,16 +357,31 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         if let d = try? JSONEncoder().encode(f) { try? d.write(to: url, options: .atomic) }
     }
 
-    /// Measures every chapter in the background so the page total is exact, not an estimate.
-    func measureAll() {
-        guard measureTask == nil else { return }
+    /// True once every chapter has a measured page count, so page numbers are exact rather than estimates.
+    var fullyMeasured: Bool { counts.count >= sectionCount }
+
+    /// Measures every chapter in the background so page numbers and the total are exact, not estimates. Chapters
+    /// before `from` go first (they decide the current page's number), then the rest. Runs in its own web view and
+    /// only while nothing else is waiting, so it never slows a page turn.
+    func measureAll(from current: Int = 0) {
+        guard measureTask == nil, !fullyMeasured else { return }
         let gen = generation
+        let order = Array((0..<min(current, sectionCount)).reversed()) + Array(min(current, sectionCount)..<sectionCount)
         measureTask = Task { [weak self] in
-            guard let self else { return }
-            for s in 0..<self.sectionCount {
-                if Task.isCancelled || gen != self.generation { return }
-                if self.counts[s] == nil { _ = await self.layout(s, speculativeEpoch: nil) }
-                try? await Task.sleep(nanoseconds: 30_000_000)
+            for s in order {
+                guard let self, !Task.isCancelled, gen == self.generation else { return }
+                if self.counts[s] != nil { continue }
+                while self.queued > 0 {
+                    try? await Task.sleep(nanoseconds: 60_000_000)
+                    if Task.isCancelled || gen != self.generation { return }
+                }
+                let slot = self.measurer ?? { let m = self.makeSlot(); self.measurer = m; return m }()
+                slot.section = nil
+                let r = await self.load(s, into: slot)
+                guard gen == self.generation, !Task.isCancelled else { return }
+                if self.counts[s] == nil {
+                    if r.loaded { self.record(s, r.result) } else { self.counts[s] = 1 }
+                }
             }
         }
     }

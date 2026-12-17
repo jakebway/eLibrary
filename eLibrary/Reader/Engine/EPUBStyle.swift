@@ -42,19 +42,27 @@ enum EPUBStyle {
             img,svg,video,image{max-width:100%!important;height:auto;object-fit:contain;}\n
             """
         } else {
+            // Every number here is whole points, so page N starts at exactly N screens across. (Rounding the margin and
+            // column width separately used to make each page a point or so short, and the error grew through a chapter
+            // until pages showed up off centre with the next page peeking in.) The columns stretch to fill the body, so
+            // with the body exactly one gap narrower than the screen, every page is exactly one screen wide.
             let w = Int(size.width), h = Int(size.height)
-            let cols = CGFloat(columns(for: p, width: size.width))
-            let gap = margin * 2
-            let colW = size.width / cols - gap
-            let bodyW = cols * colW + (cols - 1) * gap
+            let cols = columns(for: p, width: size.width)
+            let m = Int(margin.rounded())
+            let gap = 2 * m
+            let bodyW = w - gap
+            let colW = max(40, (bodyW - (cols - 1) * gap) / cols)
             let textH = Int(size.height - topInset - bottomInset)
             s += """
             html{margin:0!important;padding:0!important;width:\(w)px!important;height:\(h)px!important;overflow:hidden!important;\
-            background:\(bg)!important;-webkit-text-size-adjust:100%!important;font-size:\(size100)%!important;}
-            body{margin:\(Int(topInset))px 0 0 \(Int(margin))px!important;padding:0!important;max-width:none!important;\
-            width:\(Int(bodyW))px!important;height:\(textH)px!important;column-width:\(Int(colW))px!important;\
-            column-gap:\(Int(gap))px!important;column-fill:auto!important;background:transparent!important;orphans:2;widows:2;}
+            background:\(bg)!important;-webkit-text-size-adjust:100%!important;font-size:\(size100)%!important;\
+            -webkit-line-box-contain:block glyphs replaced;}
+            body{margin:\(Int(topInset))px 0 0 \(m)px!important;padding:0!important;max-width:none!important;min-width:0!important;\
+            width:\(bodyW)px!important;height:\(textH)px!important;column-count:\(cols)!important;column-width:\(colW)px!important;\
+            column-gap:\(gap)px!important;column-fill:auto!important;background:transparent!important;orphans:2;widows:2;\
+            overflow-wrap:break-word;box-sizing:content-box!important;position:static!important;}
             img,svg,video,image{max-width:100%!important;max-height:\(textH)px!important;object-fit:contain;break-inside:avoid;}
+            table{max-width:100%!important;} pre{white-space:pre-wrap!important;}
             h1,h2,h3,h4,h5,h6{break-after:avoid;}\n
             """
         }

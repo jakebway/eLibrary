@@ -20,13 +20,20 @@ final class PageImageViewController: UIViewController {
         super.viewDidLoad()
         imageView.frame = view.bounds
         imageView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        imageView.contentMode = .topLeft        // drawn 1:1 at its own size: never stretched by a fraction of a point, so text stays sharp
         view.addSubview(imageView)
         if let img = source.cachedImage(address) { imageView.image = img; return }
         spinner.color = .gray
         spinner.center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
         spinner.autoresizingMask = [.flexibleLeftMargin, .flexibleRightMargin, .flexibleTopMargin, .flexibleBottomMargin]
+        spinner.hidesWhenStopped = true
         view.addSubview(spinner)
-        spinner.startAnimating()
+        Task { [weak self] in
+            // Most pages arrive in a blink; only show the spinner if this one is genuinely slow, so it never flashes.
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            guard let self, self.imageView.image == nil else { return }
+            self.spinner.startAnimating()
+        }
         Task { [weak self] in
             guard let self else { return }
             // A render can be dropped when the layout changes underneath it, so ask again a few times.
@@ -37,14 +44,18 @@ final class PageImageViewController: UIViewController {
                 try? await Task.sleep(nanoseconds: 400_000_000)
                 img = await source.render(address)
             }
-            imageView.image = img
             spinner.stopAnimating()
+            imageView.alpha = 0
+            imageView.image = img
+            UIView.animate(withDuration: 0.12) { self.imageView.alpha = 1 }
         }
     }
 }
 
 /// The reading surface. Pages are pictures inside a `UIPageViewController`, so turning is Apple's own page curl
 /// (or a slide), dragged by finger, and works the same for EPUB, PDF and comics.
+///
+/// Turn styles follow Apple Books: Page curl, Slide, Fade (a quick cross-fade) and, elsewhere, Scroll.
 ///
 /// Gestures follow Apple Books, Kindle and Kobo:
 /// - tap a link to follow it; tap the right quarter: next page; the left quarter: previous page; the middle: show or hide the menus
@@ -62,6 +73,10 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
     private var configuredPrefs: ReaderPrefs?
     private var layoutTask: Task<Void, Never>?
     private var busyTurning = false
+    /// Taps that arrived while a page was still turning (+ forward, - back). They run straight after, like Apple Books,
+    /// instead of being dropped, so tapping quickly through pages never feels ignored.
+    private var pendingTurns = 0
+    private var swipes: [UISwipeGestureRecognizer] = []
     private var prefetchTask: Task<Void, Never>?
 
     init(source: PageSource, prefs: ReaderPrefs, start: Locator?) {
@@ -80,6 +95,14 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         let press = UILongPressGestureRecognizer(target: self, action: #selector(pressed(_:)))
         press.minimumPressDuration = 0.45
         view.addGestureRecognizer(press)
+        // Fade mode has no drag to follow, so a flick turns the page instead.
+        for dir in [UISwipeGestureRecognizer.Direction.left, .right] {
+            let sw = UISwipeGestureRecognizer(target: self, action: #selector(swiped(_:)))
+            sw.direction = dir
+            sw.isEnabled = false
+            view.addGestureRecognizer(sw)
+            swipes.append(sw)
+        }
         installCommonGestures()
     }
 
@@ -88,6 +111,16 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         let size = view.bounds.size
         // The hidden web views only draw once they are inside a window, so wait until the reader is on screen.
         guard view.window != nil, size.width > 0, size.height > 0, size != configuredSize || configuredPrefs != prefs else { return }
+        // Only the turn style changed: swap the page controller in place, nothing needs laying out again.
+        if size == configuredSize, var old = configuredPrefs, let a = current, pageVC != nil {
+            old.turn = prefs.turn
+            if old == prefs {
+                configuredPrefs = prefs
+                rebuildPageController()
+                pageVC?.setViewControllers([makePage(a)], direction: .forward, animated: false)
+                return
+            }
+        }
         configuredSize = size
         configuredPrefs = prefs
         relayout()
@@ -129,11 +162,13 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         if let old = pageVC {
             old.willMove(toParent: nil); old.view.removeFromSuperview(); old.removeFromParent()
         }
-        let curl = prefs.pageTurn != .slide
+        let curl = prefs.pageTurn == .curl
+        let fade = prefs.pageTurn == .fade
         let vc = UIPageViewController(transitionStyle: curl ? .pageCurl : .scroll, navigationOrientation: .horizontal,
                                       options: [.interPageSpacing: 0])
         vc.isDoubleSided = false
-        vc.dataSource = self
+        vc.dataSource = fade ? nil : self          // no data source: nothing to drag, pages change by fading
+        for sw in swipes { sw.isEnabled = fade }
         vc.delegate = self
         addChild(vc)
         vc.view.frame = view.bounds
@@ -174,6 +209,7 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
     private func settle(on a: PageAddress) {
         current = a
         busyTurning = false
+        defer { runPendingTurn() }
         if let l = source.locator(for: a) {
             lastLocator = l
             delegate?.surface(self, didSettleOn: l)
@@ -258,6 +294,15 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
 
     // MARK: Gestures
 
+    @objc private func swiped(_ g: UISwipeGestureRecognizer) { turn(forward: g.direction == .left) }
+
+    private func runPendingTurn() {
+        guard pendingTurns != 0, !busyTurning else { return }
+        let forward = pendingTurns > 0
+        pendingTurns += forward ? -1 : 1
+        turn(forward: forward)
+    }
+
     @objc private func tapped(_ g: UITapGestureRecognizer) {
         let point = g.location(in: view)
         if let a = current, let link = source.link(at: point, on: a) { follow(link); return }
@@ -279,15 +324,46 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
     }
 
     private func turn(forward: Bool) {
-        guard !busyTurning, let a = current, let pageVC else { return }
+        if busyTurning {
+            // Remember a few quick taps; a tap the other way cancels them.
+            if (pendingTurns > 0) != forward { pendingTurns = 0 }
+            pendingTurns = max(-3, min(3, pendingTurns + (forward ? 1 : -1)))
+            return
+        }
+        guard let a = current, let pageVC else { return }
         busyTurning = true
         Task { [weak self] in
             guard let self else { return }
             // The next chapter may still be laying out; wait for it rather than ignoring the tap.
-            guard let target = await (forward ? resolveNextNow(a) : resolvePreviousNow(a)) else { busyTurning = false; return }
+            guard let target = await (forward ? resolveNextNow(a) : resolvePreviousNow(a)) else {
+                busyTurning = false; pendingTurns = 0
+                bump(forward: forward)
+                return
+            }
             _ = await source.render(target)
-            pageVC.setViewControllers([makePage(target)], direction: forward ? .forward : .reverse, animated: true) { [weak self] _ in
-                self?.settle(on: target)
+            let page = makePage(target)
+            if prefs.pageTurn == .fade {
+                UIView.transition(with: pageVC.view, duration: 0.16, options: [.transitionCrossDissolve, .allowUserInteraction]) {
+                    pageVC.setViewControllers([page], direction: .forward, animated: false)
+                } completion: { [weak self] _ in self?.settle(on: target) }
+            } else {
+                pageVC.setViewControllers([page], direction: forward ? .forward : .reverse, animated: true) { [weak self] _ in
+                    self?.settle(on: target)
+                }
+            }
+        }
+    }
+
+    /// At the first or last page: a small nudge, so a tap there visibly did something.
+    private func bump(forward: Bool) {
+        guard let v = pageVC?.view else { return }
+        UISelectionFeedbackGenerator().selectionChanged()
+        let dx: CGFloat = forward ? -14 : 14
+        UIView.animate(withDuration: 0.12, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+            v.transform = CGAffineTransform(translationX: dx, y: 0)
+        } completion: { _ in
+            UIView.animate(withDuration: 0.35, delay: 0, usingSpringWithDamping: 0.6, initialSpringVelocity: 0, options: [.allowUserInteraction]) {
+                v.transform = .identity
             }
         }
     }

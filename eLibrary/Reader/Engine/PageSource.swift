@@ -95,8 +95,10 @@ struct PositionIndex {
 
 extension UIImage {
     /// Draws the image centred and scaled to fit inside a canvas of `size`, on a solid background.
-    static func fitted(_ image: UIImage, in size: CGSize, background: UIColor) -> UIImage {
+    /// Safe to call off the main thread (pass `scale`, since the screen can't be asked there).
+    static func fitted(_ image: UIImage, in size: CGSize, background: UIColor, scale: CGFloat? = nil) -> UIImage {
         let fmt = UIGraphicsImageRendererFormat(); fmt.opaque = true
+        if let scale { fmt.scale = scale }
         return UIGraphicsImageRenderer(size: size, format: fmt).image { ctx in
             background.setFill(); ctx.fill(CGRect(origin: .zero, size: size))
             let s = min(size.width / image.size.width, size.height / image.size.height)

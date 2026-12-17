@@ -137,7 +137,7 @@ struct SettingsView: View {
                 }
             }
             Picker("Page turn", selection: Binding(get: { prefs.pageTurn }, set: { prefs.turn = $0; prefs.save() })) {
-                ForEach(ReaderPrefs.Turn.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                ForEach(ReaderPrefs.Turn.allCases, id: \.self) { Text($0.label).tag($0) }
             }.pickerStyle(.segmented)
             Text("Open a book and tap the Aa button for size, fonts, spacing, margins and more.").font(.caption).foregroundStyle(Theme.text3)
         }

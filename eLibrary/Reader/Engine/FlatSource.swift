@@ -15,6 +15,8 @@ final class FlatSource: PageSource {
     private var size = CGSize(width: 390, height: 844)
     private var background = UIColor.black
     private let cache = NSCache<NSNumber, UIImage>()
+    private var inFlight: [Int: Task<UIImage?, Never>] = [:]
+    private var generation = 0
 
     init(kind: Kind, index: PositionIndex) {
         self.kind = kind
@@ -35,6 +37,8 @@ final class FlatSource: PageSource {
     func configure(prefs: ReaderPrefs, size: CGSize) {
         self.size = size
         background = prefs.look.bg
+        generation += 1
+        inFlight = [:]
         cache.removeAllObjects()
     }
 
@@ -46,32 +50,43 @@ final class FlatSource: PageSource {
     func link(at point: CGPoint, on a: PageAddress) -> BookLink? { nil }
     func cachedImage(_ a: PageAddress) -> UIImage? { cache.object(forKey: NSNumber(value: a.page)) }
 
+    /// Pages are drawn off the main thread, so turning never stutters while the next page is being prepared, and a page
+    /// asked for twice at once (prefetch, then the turn itself) is only drawn once.
     func render(_ a: PageAddress) async -> UIImage? {
         guard a.page >= 0, a.page < count else { return nil }
         let key = NSNumber(value: a.page)
         if let c = cache.object(forKey: key) { return c }
-        let img: UIImage?
+        if let running = inFlight[a.page] { return await running.value }
+        let gen = generation
+        let size = size, bg = background, scale = UIScreen.main.scale
+        let job: Task<UIImage?, Never>
         switch kind {
-        case .pdf(let doc): img = doc.page(at: a.page).map(renderPDF)
-        case .images(let pub): img = await renderImage(pub, a.page)
+        case .pdf(let doc):
+            guard let page = doc.page(at: a.page) else { return nil }
+            let box = Unchecked(page)
+            job = Task.detached(priority: .userInitiated) { Self.renderPDF(box.value, size: size, background: bg, scale: scale) }
+        case .images(let pub):
+            let link = index.readingOrder[a.page]
+            guard let res = pub.get(link), let data = try? await res.read().get() else { return nil }
+            job = Task.detached(priority: .userInitiated) {
+                guard let img = UIImage(data: data) else { return nil }
+                return UIImage.fitted(img, in: size, background: bg, scale: scale)
+            }
         }
-        if let img { cache.setObject(img, forKey: key) }
+        inFlight[a.page] = job
+        let img = await job.value
+        inFlight[a.page] = nil
+        if let img, gen == generation { cache.setObject(img, forKey: key) }
         return img
     }
 
-    private func renderPDF(_ page: PDFPage) -> UIImage {
+    private nonisolated static func renderPDF(_ page: PDFPage, size: CGSize, background: UIColor, scale: CGFloat) -> UIImage {
         var box = page.bounds(for: .cropBox)
         if page.rotation % 180 != 0 { box = CGRect(x: 0, y: 0, width: box.height, height: box.width) }
         let s = min(size.width / box.width, size.height / box.height)
-        let scale = UIScreen.main.scale
         let px = CGSize(width: box.width * s * scale, height: box.height * s * scale)
         let thumb = page.thumbnail(of: px, for: .cropBox)
-        return UIImage.fitted(thumb, in: size, background: background)
-    }
-
-    private func renderImage(_ pub: Publication, _ i: Int) async -> UIImage? {
-        guard let res = pub.get(index.readingOrder[i]), let data = try? await res.read().get(), let img = UIImage(data: data) else { return nil }
-        return UIImage.fitted(img, in: size, background: background)
+        return UIImage.fitted(thumb, in: size, background: background, scale: scale)
     }
 
     // MARK: Locations
@@ -97,4 +112,10 @@ final class FlatSource: PageSource {
         if a.page < index.positions.count { return index.positions[a.page] }
         return index.positions.last
     }
+}
+
+/// Hands a non-Sendable value (a PDF page) to a background drawing task. Only ever read there, never changed.
+private struct Unchecked<T>: @unchecked Sendable {
+    let value: T
+    init(_ value: T) { self.value = value }
 }

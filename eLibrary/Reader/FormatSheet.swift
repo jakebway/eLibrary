@@ -71,7 +71,7 @@ struct FormatSheet: View {
                 }
             }
             segmented("Page turn", selection: Binding(get: { model.prefs.pageTurn }, set: { model.prefs.turn = $0 }),
-                      options: ReaderPrefs.Turn.allCases.map { ($0, $0.rawValue) })
+                      options: ReaderPrefs.Turn.allCases.map { ($0, $0.label) })
             segmented("Columns", selection: Binding(get: { model.prefs.columns ?? .auto }, set: { model.prefs.columns = $0 == .auto ? nil : $0 }),
                       options: [(.auto, "Auto"), (.one, "One"), (.two, "Two")])
             Text("Two columns only show when the screen is wide enough, such as unfolded or in landscape.").font(.caption).foregroundStyle(Theme.text3)

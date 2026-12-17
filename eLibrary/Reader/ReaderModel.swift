@@ -35,6 +35,11 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
     @Published private(set) var previewTitle = ""
     @Published private(set) var previewImage: UIImage?
     @Published private(set) var returnPage: Int?
+    /// False while an EPUB's chapters are still being measured: book-wide page numbers are estimates until then, so
+    /// the reader shows the page within the chapter instead (always exact).
+    @Published private(set) var pagesExact = true
+    @Published private(set) var chapterPage = 0
+    @Published private(set) var chapterPages = 0
 
     // Bookmarks, look-up and time left
     @Published private(set) var bookmarks: [PageMark] = []
@@ -58,6 +63,9 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
     private var basePositions: [Locator] = []
     private var epubSource: EPUBSource?
     private var tableSig = ""
+    /// For each chapter: the index of its first page in `positions`, and how many pages it has.
+    private var sectionFirst: [Int] = []
+    private var sectionCounts: [Int] = []
     private var index: PositionIndex?
     private var chapterMarks: [(order: Int, title: String)] = []
     private var pdfChapterMarks: [(page: Int, title: String)] = []
@@ -129,6 +137,7 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
         let vc: ReaderSurfaceViewController
         if wantsScroll {
             if epubSource != nil { epubSource = nil; positions = basePositions; totalPages = positions.count; tableSig = "" }
+            pagesExact = true
             vc = ScrollReaderViewController(publication: pub, index: index, fonts: fonts.files(), prefs: prefs, start: start)
         } else {
             let src: PageSource = source ?? EPUBSource(publication: pub, index: index, fonts: fonts.files())
@@ -218,6 +227,10 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
         let sections = index.readingOrder.count
         let counts = (0..<sections).map { snap.counts[$0] ?? max(1, Int((Double(max(1, weight[$0] ?? 1)) * k).rounded())) }
         let total = max(1, counts.reduce(0, +))
+        sectionCounts = counts
+        var first = 0
+        sectionFirst = counts.map { c in defer { first += c }; return first }
+        pagesExact = snap.counts.count >= sections
         var list: [Locator] = []
         list.reserveCapacity(total)
         for s in 0..<sections {
@@ -233,9 +246,18 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
         totalPages = list.count
     }
 
+    /// The page within its chapter, for the footer while book-wide numbers are still estimates.
+    private func updateChapterPage(_ page: Int) {
+        guard epubSource != nil, page >= 1, page <= positions.count, let s = index?.section(ofHref: positions[page - 1].href.string),
+              s < sectionFirst.count else { chapterPage = 0; chapterPages = 0; return }
+        chapterPage = page - sectionFirst[s]
+        chapterPages = sectionCounts[s]
+    }
+
     private func updatePage(for l: Locator) {
         let p = page(for: l)
         if p != currentPage { currentPage = p }
+        updateChapterPage(p)
     }
 
     // MARK: Scrubbing
@@ -322,7 +344,7 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
         let p = locator.locations.totalProgression ?? progress
         progress = p
         refreshPageTable()
-        epubSource?.measureAll()
+        if let e = epubSource, let s = index?.section(ofHref: locator.href.string) { e.measureAll(from: s) }
         updatePage(for: locator)
         if let t = locator.title, !t.isEmpty { chapter = t }
         if currentPage > 0 { let c = chapterTitle(forPage: currentPage); if !c.isEmpty { chapter = c } }

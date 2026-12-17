@@ -92,7 +92,7 @@ struct ReaderScreen: View {
         switch model.progressMode {
         case 1: return chapter + model.timeLeftInChapter
         case 2: return model.timeLeftInBook
-        default: return chapter + "Page \(max(model.currentPage, 1)) of \(model.totalPages)"
+        default: return chapter + pageText
         }
     }
 
@@ -205,10 +205,16 @@ struct ReaderScreen: View {
         return model.progressMode == 1 ? model.timeLeftInChapter : model.timeLeftInBook
     }
 
+    /// "Page N of M" once every chapter is measured; until then the page within the chapter, which is always exact.
+    private var pageText: String {
+        if !model.pagesExact, model.chapterPages > 0 { return "\(model.chapterPage) of \(model.chapterPages) in chapter" }
+        return "Page \(max(model.currentPage, 1)) of \(model.totalPages)"
+    }
+
     private var pageLabel: String {
         if model.totalPages > 0 {
-            let p = model.scrubbing ? model.scrubPage : max(model.currentPage, 1)
-            return "Page \(p) of \(model.totalPages)"
+            if model.scrubbing { return "Page \(model.scrubPage) of \(model.totalPages)" }
+            return pageText
         }
         return "\(Int(model.progress * 100))%"
     }
