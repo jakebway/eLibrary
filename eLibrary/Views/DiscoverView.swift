@@ -18,6 +18,13 @@ struct DiscoverView: View {
     @State private var refilter: Task<Void, Never>?
     @State private var suggestions: [ZBook] = []
     @State private var suggestTask: Task<Void, Never>?
+    /// Your last few searches, newest first (Apple Books, Kindle and the App Store all keep these).
+    @AppStorage("recentSearches") private var recentRaw = ""
+    private var recents: [String] { recentRaw.split(separator: "\n").map(String.init) }
+    private func remember(_ q: String) {
+        let list = [q] + recents.filter { $0.caseInsensitiveCompare(q) != .orderedSame }
+        recentRaw = list.prefix(8).joined(separator: "\n")
+    }
     @Environment(\.stripInset) private var strip
 
     var body: some View {
@@ -41,6 +48,8 @@ struct DiscoverView: View {
 
                 if showSuggestions {
                     suggestionList
+                } else if showRecents {
+                    recentList
                 } else if store.searched {
                     resultsList
                 } else {
@@ -98,6 +107,31 @@ struct DiscoverView: View {
 
     private var trimmedQuery: String { store.query.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var showSuggestions: Bool { focused && trimmedQuery.count >= 2 && account.signedIn }
+    private var showRecents: Bool { focused && trimmedQuery.isEmpty && !recents.isEmpty }
+
+    private var recentList: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                SectionTitle(text: "Recent")
+                Spacer()
+                Button("Clear") { withAnimation(.snappy) { recentRaw = "" } }
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
+            }
+            ForEach(recents, id: \.self) { q in
+                Button { store.query = q; Task { await runSearch(reset: true) } } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "clock.arrow.circlepath").foregroundStyle(Theme.text3).frame(width: 40)
+                        Text(q).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
+                        Spacer(minLength: 0)
+                        Image(systemName: "arrow.up.left").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.text3)
+                    }
+                    .padding(.vertical, 8).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.trailing, strip)
+    }
 
     /// While you type: look the text up (after a short pause) and keep the books whose title or author starts with it.
     private func updateSuggestions() {
@@ -276,6 +310,7 @@ struct DiscoverView: View {
         guard !q.isEmpty, !loading, reset || store.hasMore else { return }
         guard account.signedIn else { showSignIn = true; return }
         focused = false
+        if reset { remember(q) }
         loading = true; error = nil; defer { loading = false }
         if reset { store.page = 1; store.results = []; store.hasMore = false }
         store.searched = true
