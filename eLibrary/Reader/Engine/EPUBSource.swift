@@ -278,7 +278,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         }
       }
     } catch (e) {}
-    return { count: count, starts: starts, parseError: !!document.querySelector('parsererror') };
+    return { count: count, w: w, starts: starts, parseError: !!document.querySelector('parsererror') };
     """
 
     private func run(_ slot: Slot, _ js: String, _ args: [String: Any] = [:]) async -> Any? {
@@ -325,7 +325,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         await serialized { [self] in
             guard gen == generation, force || !verified.contains(section) else { return }
             if let slot = slots.first(where: { $0.section == section && $0.generation == generation }) {
-                let r = await run(slot, Self.measureJS) as? [String: Any]
+                let r = await measureAgreed(slot)
                 guard gen == generation, r?["count"] != nil else { return }
                 record(section, r)
                 verified.insert(section)
@@ -458,7 +458,28 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         if (!s) { s = d.createElement('style'); s.id = 'eb-style'; h.appendChild(s); }
         s.textContent = css;
         """, ["css": css])
-        return await run(slot, Self.measureJS) as? [String: Any]
+        return await measureAgreed(slot)
+    }
+
+    /// Measures until two readings in a row agree, and only when the page is as wide as the screen. A reading taken
+    /// while the web view was still settling (the cause of the same chapter counting 7 pages one time and 14 the next)
+    /// can then never be recorded. Returns nil when no stable reading came, which callers treat as "not measured".
+    private func measureAgreed(_ slot: Slot) async -> [String: Any]? {
+        var previous: [String: Any]?, loose: [String: Any]?, looseAgreed: [String: Any]?
+        for _ in 0..<5 {
+            guard let r = await run(slot, Self.measureJS) as? [String: Any], let n = r["count"] as? Int else { return nil }
+            let wide = (r["w"] as? NSNumber)?.doubleValue ?? 0
+            if abs(wide - Double(size.width)) <= 1.5 {
+                if let p = previous, (p["count"] as? Int) == n, (p["parseError"] as? Bool) == (r["parseError"] as? Bool) { return r }
+                previous = r
+            } else {
+                previous = nil
+                if let l = loose, (l["count"] as? Int) == n { looseAgreed = r }
+                loose = r
+            }
+            try? await Task.sleep(nanoseconds: 60_000_000)
+        }
+        return previous ?? looseAgreed        // a page that is never exactly screen-wide still gets its (agreed) count
     }
 
     /// Scrolls the web view to `page`, photographs it, and notes where its links are.
