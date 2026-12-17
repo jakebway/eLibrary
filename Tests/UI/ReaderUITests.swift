@@ -57,8 +57,11 @@ final class ReaderUITests: XCTestCase {
     // MARK: tests
 
     func pageNumber() -> (page: Int, total: Int)? {
-        let e = app.staticTexts.matching(NSPredicate(format: "label MATCHES '.*Page [0-9]+ of [0-9]+.*'")).firstMatch
-        guard e.waitForExistence(timeout: 5) else { return nil }
+        at(0.5, 0.5).tap(); settle(0.8)           // show the bars
+        defer { at(0.5, 0.5).tap(); settle(0.6) }  // and hide them again
+        let pred = NSPredicate(format: "label MATCHES '.*Page [0-9]+ of [0-9]+.*'")
+        let e = app.descendants(matching: .any).matching(pred).firstMatch
+        guard e.waitForExistence(timeout: 4) else { return nil }
         let nums = e.label.components(separatedBy: CharacterSet.decimalDigits.inverted).filter { !$0.isEmpty }.compactMap { Int($0) }
         guard nums.count >= 2 else { return nil }
         return (nums[nums.count - 2], nums[nums.count - 1])
@@ -68,15 +71,18 @@ final class ReaderUITests: XCTestCase {
     func testPageNumbers() {
         openBook()
         var seen: [Int] = []
+        var totals: [Int] = []
         let first = pageNumber()
         print("PAGETEST start: \(String(describing: first))")
         if let f = first { seen.append(f.page) }
-        for _ in 0..<14 {
+        for _ in 0..<10 {
             at(0.93, 0.5).tap(); settle(1.3)
-            if let p = pageNumber() { seen.append(p.page) }
+            if let p = pageNumber() { seen.append(p.page); totals.append(p.total) }
         }
         print("PAGETEST pages: \(seen)")
         shot("pg-before-leaving")
+        XCTAssertGreaterThan(seen.count, 5, "couldn't read the page number")
+        XCTAssertEqual(Set(totals).count, 1, "total changed while reading: \(totals)")
         for i in 1..<max(seen.count, 1) { XCTAssertEqual(seen[i] - seen[i - 1], 1, "turn \(i) moved \(seen[i] - seen[i - 1]) pages: \(seen)") }
         let before = pageNumber()
         // Leave the app and come back (a full relaunch, so the saved place is what counts).
@@ -88,6 +94,7 @@ final class ReaderUITests: XCTestCase {
         shot("pg-after-return")
         let after = pageNumber()
         print("PAGETEST before=\(String(describing: before)) after=\(String(describing: after))")
+        XCTAssertEqual(after?.total, before?.total, "total changed after reopening")
         XCTAssertEqual(after?.page, before?.page, "came back to page \(String(describing: after?.page)) instead of \(String(describing: before?.page))")
     }
 
