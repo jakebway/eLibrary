@@ -1,0 +1,8 @@
+Test Case '-[eLibraryUITests.ReaderUITests testPageNumbers]' started.
+PAGETEST start: nil
+PAGETEST pages: []
+PAGETEST before=nil after=nil
+Test Case '-[eLibraryUITests.ReaderUITests testPageNumbers]' passed (250.377 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 250.377 (250.405) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 250.377 (250.406) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 250.377 (250.413) seconds
