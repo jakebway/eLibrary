@@ -50,11 +50,10 @@ final class ReaderUITests: XCTestCase {
         settle(3)
         shot("01-library")
         let title = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'UITest Book'")).firstMatch
-        for _ in 0..<3 where !title.exists {
-            let books = app.buttons["Books"].firstMatch
-            if books.waitForExistence(timeout: 4) { books.tap(); settle(1.5) }   // the shelf is full of test comics; show only books
-            _ = title.waitForExistence(timeout: 4)
-        }
+        // The shelf is full of test comics, so search for the book (the filter chips sit under the status widget).
+        let field = app.textFields.firstMatch
+        if field.waitForExistence(timeout: 5) { field.tap(); field.typeText("UITest Book"); settle(1.5) }
+        _ = title.waitForExistence(timeout: 6)
         XCTAssertTrue(title.exists, "could not find the test book on the shelf")
         title.tap()
         settle(20)                                  // first launch: the web engine can take a while to start
