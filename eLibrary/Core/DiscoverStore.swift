@@ -19,8 +19,6 @@ final class DiscoverStore: ObservableObject {
     @Published var searched = false
     @Published var page = 1
     @Published var hasMore = false
-    /// True when these results came from Z-Library's website because it was limiting app search.
-    @Published var viaWebsite = false
 
     private var lastRefresh: Date?
     private let keep = 40

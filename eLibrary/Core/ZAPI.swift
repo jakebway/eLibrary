@@ -589,8 +589,7 @@ final class ZAPI {
     /// 2026-12-17, and switched it off 2026-11-23 to 11-26) its website search keeps working, and the zlibrary plugin's
     /// own advice is to search there with the same account.
     func websiteSearchURL(_ query: String) -> URL? {
-        guard let host = UserDefaults.standard.string(forKey: "zlib.webhost") ?? base?.host
-                ?? UserDefaults.standard.string(forKey: "zlib.host") else { return nil }
+        guard let host = base?.host ?? UserDefaults.standard.string(forKey: "zlib.host") else { return nil }
         var allowed = CharacterSet.urlPathAllowed
         allowed.remove(charactersIn: "/?#")
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines).addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
@@ -665,13 +664,6 @@ final class ZAPI {
                 lines.append("\(label): failed, \((error as NSError).localizedDescription)")
             }
         }
-        let t0 = Date()
-        do {
-            let r = try await WebsiteFetcher.shared.search(path: "/s/warm%20bodies")
-            lines.append("Website search: \(r.books.count) books on \(r.host), \(Int(Date().timeIntervalSince(t0) * 1000)) ms")
-        } catch {
-            lines.append("Website search: " + ((error as? LocalizedError)?.errorDescription ?? error.localizedDescription))
-        }
         if cookie == nil { lines.append("Not signed in, so Search is expected to be refused.") }
         return lines
     }
@@ -722,55 +714,6 @@ final class ZAPI {
         let d = try checked(try object(try await send("/eapi/book/search", method: "POST", form: form)))
         let books = J.books(d["books"] ?? (d["exactMatch"] as? [String: Any])?["books"])
         return Page(items: books, hasMore: books.count >= pageSize)
-    }
-
-    /// Where a search was answered. `viaWebsite` is true when Z-Library was limiting app search and the site answered.
-    struct SearchOutcome { var page: Page<ZBook>; var viaWebsite: Bool }
-
-    /// After Z-Library limits app search, searches go to the website for a few minutes instead of asking again.
-    private var appSearchPausedUntil: Date?
-    var appSearchPaused: Bool { (appSearchPausedUntil ?? .distantPast) > Date() }
-
-    /// The normal search; when Z-Library limits app search, the same search on its website with the same account,
-    /// shown as the same list of books. Only if the website can't answer either is `APIError.busy` thrown.
-    func searchAnywhere(_ query: String, page: Int, filters: SearchFilters) async throws -> SearchOutcome {
-        if !appSearchPaused {
-            do { return SearchOutcome(page: try await search(query, page: page, filters: filters), viaWebsite: false) }
-            catch let e as APIError { guard case .busy = e else { throw e }; appSearchPausedUntil = Date().addingTimeInterval(300) }
-        }
-        do { return SearchOutcome(page: try await websiteSearch(query, page: page, filters: filters), viaWebsite: true) }
-        catch is CancellationError { throw CancellationError() }
-        catch {
-            if websiteIssue == nil { websiteIssue = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
-            throw APIError.busy
-        }
-    }
-
-    /// Why the last website search couldn't be used (shown under the "limiting search" card).
-    var websiteIssue: String?
-
-    /// The website's search page for `query`, read into books.
-    func websiteSearch(_ query: String, page: Int, filters: SearchFilters) async throws -> Page<ZBook> {
-        var allowed = CharacterSet.urlPathAllowed
-        allowed.remove(charactersIn: "/?#")
-        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
-        var opts: [String] = []
-        for l in filters.languages { opts.append("languages%5B%5D=\(l)") }
-        for e in filters.formats { opts.append("extensions%5B%5D=\(e)") }
-        if !filters.order.isEmpty, filters.order != "bestmatch" { opts.append("order=\(filters.order)") }
-        if page > 1 { opts.append("page=\(page)") }
-        websiteIssue = nil
-        let path = "/s/\(q)" + (opts.isEmpty ? "" : "?" + opts.joined(separator: "&"))
-        var books: [ZBook]
-        do { books = try await WebsiteFetcher.shared.search(path: path).books }
-        catch is CancellationError { throw CancellationError() }
-        catch {
-            websiteIssue = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-            throw error
-        }
-        let wanted = Set(filters.formats.map { $0.lowercased() })
-        if !wanted.isEmpty { books = books.filter { $0.format.map(wanted.contains) ?? true } }
-        return Page(items: books, hasMore: books.count >= 20)
     }
 
     /// The books you've downloaded on Z-Library (the plugin's "Downloaded" list).
