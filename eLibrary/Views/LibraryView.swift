@@ -135,11 +135,12 @@ struct LibraryView: View {
         ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
+                // Files and Cloud sit beside the title (the leading side, clear of the Duo's camera), so the books start higher.
                 PageHeader(title: "Library") {
+                    sourceButtons
                     if library.importing > 0 { ProgressView().tint(Theme.accent) }
                 }
                 .id(scrollTopID)
-                sourcesRow.padding(.trailing, strip)
 
                 if library.books.isEmpty {
                     emptyState
@@ -300,28 +301,21 @@ struct LibraryView: View {
         }
     }
 
-    /// Where books come from: this device's Files, your Z-Library account, and (if connected) your Readest cloud.
-    private var sourcesRow: some View {
-        HStack(spacing: 10) {
-            Button { addFromFiles() } label: { chipLabel("Files", icon: "doc.badge.plus") }
-                .buttonStyle(.plain).accessibilityLabel("Add from Files")
-            // One cloud button: choose where to get books from.
+    /// Where books come from: this device's Files, and the cloud (your Z-Library account, and Readest if connected).
+    private var sourceButtons: some View {
+        HStack(spacing: 8) {
+            GlassIconButton(icon: "doc.badge.plus", size: 40) { addFromFiles() }
+                .accessibilityLabel("Add from Files")
             Menu {
                 Button { showZLibrary = true } label: { Label("Z-Library", systemImage: "books.vertical") }
                 if readest.signedIn { Button { showReadest = true } label: { Label("Readest", systemImage: "book") } }
-            } label: { chipLabel("Cloud", icon: "icloud.and.arrow.down") }
-            .buttonStyle(.plain).accessibilityLabel("Get books from the cloud")
+            } label: {
+                Image(systemName: "icloud.and.arrow.down").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: 40, height: 40).contentShape(Circle())
+            }
+            .glass(Circle(), interactive: true)
+            .accessibilityLabel("Get books from the cloud")
         }
-    }
-
-    private func chipLabel(_ title: String, icon: String) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: icon).font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.accent)
-            Text(title).font(.footnote.weight(.semibold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
-        }
-        .frame(maxWidth: .infinity).frame(height: Theme.controlHeight)
-        .background(Theme.card, in: Capsule())
-        .contentShape(Capsule())
     }
 
     /// "Books" and "Comics" only show up once there are comics on the shelf.
@@ -349,18 +343,16 @@ struct LibraryView: View {
                     ForEach(Filter.allCases.filter { ($0 != .comics && $0 != .books) || library.books.contains(where: \.isComic) }, id: \.self) { f in
                         Button { withAnimation(.snappy) { filter = f; collectionID = nil } } label: { Chip(text: f.rawValue, selected: collectionID == nil && filter == f) }.buttonStyle(.plain)
                     }
+                    collectionChips
                 }
             }
             .scrollIndicators(.hidden)
-            collectionsRow
         }
     }
 
-    /// Your collections get a row of their own so they are always one tap away.
-    private var collectionsRow: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                Image(systemName: "folder").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text3)
+    /// Your collections, in the same row as the filters after a thin divider, so they are always one tap away.
+    @ViewBuilder private var collectionChips: some View {
+                Rectangle().fill(Theme.line).frame(width: 1, height: 22).padding(.horizontal, 2)
                 ForEach(library.collections) { c in
                     Button { withAnimation(.snappy) { collectionID = collectionID == c.id ? nil : c.id; filter = .all } } label: {
                         Chip(text: c.name, selected: collectionID == c.id)
@@ -387,9 +379,6 @@ struct LibraryView: View {
                 }
                 Button { nameTarget = .new(nil); nameText = ""; showNameAlert = true } label: { Chip(text: library.collections.isEmpty ? "New collection" : "New", icon: "plus") }
                     .buttonStyle(.plain).accessibilityLabel("New collection")
-            }
-        }
-        .scrollIndicators(.hidden)
     }
 
     // MARK: Selecting

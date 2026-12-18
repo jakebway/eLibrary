@@ -60,6 +60,17 @@ private final class FileFetcher: NSObject, URLSessionDownloadDelegate {
 @MainActor
 final class Downloads: ObservableObject {
     @Published private(set) var states: [String: DownloadState] = [:]
+    /// The books being downloaded (id → book), for the downloads list.
+    @Published private(set) var books: [String: ZBook] = [:]
+    /// Downloads still running (failed ones wait on their own Retry button).
+    var active: [ZBook] {
+        states.compactMap { id, s in if case .failed = s { return nil }; return books[id] }.sorted { $0.title < $1.title }
+    }
+    /// 0...1 across everything downloading, or nil while none report progress yet.
+    var overallProgress: Double? {
+        let p = states.values.compactMap { s -> Double? in if case .downloading(let v) = s { return v }; return nil }
+        return p.isEmpty ? nil : p.reduce(0, +) / Double(p.count)
+    }
     private var tasks: [String: Task<Void, Never>] = [:]
 
     func state(for b: ZBook) -> DownloadState? { states[b.id] }
@@ -67,9 +78,10 @@ final class Downloads: ObservableObject {
     /// Downloads `b`; with `convertTo`, converts it on the phone before it goes on the shelf.
     func start(_ b: ZBook, library: LibraryStore, account: Account, convertTo: String? = nil, onDone: ((LocalBook) -> Void)? = nil) {
         guard tasks[b.id] == nil else { return }
+        books[b.id] = b
         states[b.id] = .preparing
         tasks[b.id] = Task {
-            defer { tasks[b.id] = nil }
+            defer { tasks[b.id] = nil; if states[b.id] == nil { books[b.id] = nil } }
             do {
                 var (file, ext) = try await fetch(b)
                 var meta = b
@@ -126,7 +138,8 @@ final class Downloads: ObservableObject {
         tasks[b.id]?.cancel()
         tasks[b.id] = nil
         states[b.id] = nil
+        books[b.id] = nil
     }
 
-    func dismissError(_ b: ZBook) { if case .failed = states[b.id] { states[b.id] = nil } }
+    func dismissError(_ b: ZBook) { if case .failed = states[b.id] { states[b.id] = nil; books[b.id] = nil } }
 }
