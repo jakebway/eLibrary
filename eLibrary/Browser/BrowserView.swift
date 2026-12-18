@@ -14,6 +14,8 @@ struct BrowserView: View {
     @ObservedObject private var model = BrowserModel.shared
     @ObservedObject private var shield = BrowserShield.shared
     @EnvironmentObject var library: LibraryStore
+    @EnvironmentObject var downloads: Downloads
+    @EnvironmentObject var account: Account
     let close: () -> Void
     /// Hands a Z-Library book from the website to Discover's book page (Get, formats, read).
     var onBook: ((ZBook) -> Void)? = nil
@@ -35,6 +37,7 @@ struct BrowserView: View {
         .preferredColorScheme(.dark)
         .task {
             model.attach(library)
+            model.onZLibraryDownload = { id, hash in sendToLibrary(id: id, hash: hash) }
             await model.prepare()
         }
         .sheet(isPresented: $showBookmarks) {
@@ -93,6 +96,32 @@ struct BrowserView: View {
     private var bookOnPage: (id: String, hash: String)? {
         guard onBook != nil, let u = model.currentURL, ZAPI.shared.isZLibraryHost(u.host) else { return nil }
         return ZAPI.bookRef(from: u)
+    }
+
+    /// The site's own Download button: the app fetches the book with your account and puts it on the shelf.
+    private func sendToLibrary(id: String, hash: String) {
+        Task {
+            func say(_ text: String, clearAfter: Double? = nil) {
+                let n = BrowserNotice(text: text)
+                model.notice = n
+                if let t = clearAfter { Task { try? await Task.sleep(nanoseconds: UInt64(t * 1e9)); if model.notice?.id == n.id { model.notice = nil } } }
+            }
+            guard account.signedIn else { say("Sign in to Z-Library in Settings to download books.", clearAfter: 5); return }
+            say("Getting this book…")
+            guard let b = try? await ZAPI.shared.book(id: id, hash: hash) else {
+                say("Couldn't get this book. Try the Get in eLibrary button.", clearAfter: 6); return
+            }
+            downloads.start(b, library: library, account: account, onDone: { _ in say("Added “\(b.title)” to your library.", clearAfter: 5) })
+            while let st = downloads.states[b.id] {
+                switch st {
+                case .failed(let m): say(m, clearAfter: 6); downloads.dismissError(b); return
+                case .downloading(let p): say("Downloading “\(b.title)” \(Int(p * 100))%")
+                case .converting: say("Converting “\(b.title)”…")
+                case .preparing: say("Getting “\(b.title)”…")
+                }
+                try? await Task.sleep(nanoseconds: 400_000_000)
+            }
+        }
     }
 
     private func getBook(_ ref: (id: String, hash: String)) {

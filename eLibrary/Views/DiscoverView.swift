@@ -2,6 +2,7 @@ import SwiftUI
 
 struct DiscoverView: View {
     @EnvironmentObject var account: Account
+    @EnvironmentObject var downloads: Downloads
     @EnvironmentObject var library: LibraryStore
     let openBook: (LocalBook) -> Void
 
@@ -93,7 +94,7 @@ struct DiscoverView: View {
                 // Leave the browser on its page (it's kept for next time) and show the book here.
                 showBrowser = false
                 Task { try? await Task.sleep(nanoseconds: 450_000_000); detail = b }
-            }).environmentObject(library)
+            }).environmentObject(library).environmentObject(downloads).environmentObject(account)
         }
         .sheet(isPresented: $showFilters) {
             FiltersView().presentationDetents([.large]).presentationBackground(Theme.bg)

@@ -268,6 +268,18 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
 
     // MARK: Which responses are comics
 
+    /// Set by the browser screen: Z-Library's own Download button (a /dl/<id>/<hash> link) was tapped. The book is then
+    /// fetched by the app and put straight on the shelf, instead of relying on the site's download page.
+    var onZLibraryDownload: ((String, String) -> Void)?
+
+    private func zlibraryDownload(_ url: URL) -> Bool {
+        let parts = url.path.split(separator: "/").map(String.init)
+        guard let handler = onZLibraryDownload, parts.count >= 3, parts[0] == "dl", parts[1].allSatisfy(\.isNumber),
+              !parts[2].isEmpty, parts[2].allSatisfy({ $0.isLetter || $0.isNumber }), ZAPI.shared.isZLibraryHost(url.host) else { return false }
+        handler(parts[1], parts[2])
+        return true
+    }
+
     private static func isComicURL(_ url: URL) -> Bool {
         let ext = url.pathExtension.lowercased()
         return ext != "" && Self.keptExtensions.contains(ext)
@@ -283,6 +295,7 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
             decisionHandler(.cancel)
             return
         }
+        if zlibraryDownload(url) { decisionHandler(.cancel); return }
         if navigationAction.shouldPerformDownload || (scheme != "about" && Self.isComicURL(url)) {
             decisionHandler(.download)
             return
@@ -321,6 +334,7 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         guard let url = navigationAction.request.url else { return nil }
+        if zlibraryDownload(url) { return nil }
         if navigationAction.navigationType == .linkActivated {
             let here = webView.url?.host?.replacingOccurrences(of: "www.", with: "")
             let there = url.host?.replacingOccurrences(of: "www.", with: "")
