@@ -195,9 +195,36 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         if let url = webView?.url, url.scheme?.hasPrefix("http") == true { homeURL = url.absoluteString }
     }
 
+    /// Runs on every page. On a Z-Library page it takes over the Download button: a tap on any link or button that points at
+    /// /dl/<id>/<hash> (or is the site's "addDownloadedBook" button on a /book/<id>/<hash> page) is stopped and reported,
+    /// and the same for the site's own script opening, fetching or clicking such an address.
+    static let zDownloadScript = #"""
+    (function(){
+      if (window.__zdl) return; window.__zdl = 1;
+      function ref(u){ try{ var m = new URL(u, location.href).pathname.match(/^\/dl\/(\d+)\/([A-Za-z0-9]+)/); return m?{id:m[1],hash:m[2]}:null }catch(e){ return null } }
+      function page(){ var m = location.pathname.match(/^\/book\/(\d+)\/([A-Za-z0-9]+)/); return m?{id:m[1],hash:m[2]}:null }
+      function send(r){ try{ window.webkit.messageHandlers.zdl.postMessage(r) }catch(e){} }
+      document.addEventListener('click', function(e){
+        var el = e.target && e.target.closest ? e.target.closest('a,button,[class*="ownload"]') : null;
+        if(!el) return;
+        var r = ref(el.getAttribute('href') || el.getAttribute('data-href') || '');
+        if(!r){ var a = el.closest('a[href]'); if(a) r = ref(a.getAttribute('href')) }
+        if(!r && (el.classList.contains('addDownloadedBook') || /download/i.test(el.className||'')) ) r = page();
+        if(r){ e.preventDefault(); e.stopImmediatePropagation(); send(r); }
+      }, true);
+      var open = window.open; window.open = function(u){ var r = ref(u); if(r){ send(r); return null } return open.apply(this, arguments) };
+      var click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function(){ var r = ref(this.href); if(r){ send(r); return } return click.apply(this, arguments) };
+      var f = window.fetch; if(f) window.fetch = function(u){ var x = ref(typeof u === 'string' ? u : (u && u.url)); if(x){ send(x); return Promise.reject(new Error('handled by eLibrary')) } return f.apply(this, arguments) };
+      var xo = XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open = function(m,u){ var x = ref(u); if(x){ send(x); u = 'about:blank' } return xo.apply(this, [m,u].concat([].slice.call(arguments,2))) };
+    })();
+    """#
+
     private func build() {
         let cfg = WKWebViewConfiguration()
         for list in BrowserShield.shared.lists { cfg.userContentController.add(list) }
+        // Z-Library's Download button: caught inside the page (however the site's own script handles it) and handed to the app.
+        cfg.userContentController.add(ZDownloadBridge(self), name: "zdl")
+        cfg.userContentController.addUserScript(WKUserScript(source: Self.zDownloadScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         cfg.preferences.javaScriptCanOpenWindowsAutomatically = false      // no pop-ups without a real tap
         cfg.allowsInlineMediaPlayback = true
         cfg.mediaTypesRequiringUserActionForPlayback = .all                // no autoplaying video ads
@@ -653,5 +680,17 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         if b.starts(with: [0x37, 0x7A, 0xBC, 0xAF]) { return "cb7" }
         if b.starts(with: [0x25, 0x50, 0x44, 0x46]) { return "pdf" }
         return nil
+    }
+}
+
+
+/// Passes the page's "download this Z-Library book" message to the browser model (weakly, so the web view can go away).
+private final class ZDownloadBridge: NSObject, WKScriptMessageHandler {
+    weak var model: BrowserModel?
+    init(_ model: BrowserModel) { self.model = model }
+    func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let d = message.body as? [String: String], let id = d["id"], let hash = d["hash"],
+              ZAPI.shared.isZLibraryHost(message.frameInfo.request.url?.host) else { return }
+        Task { @MainActor in self.model?.onZLibraryDownload?(id, hash) }
     }
 }
