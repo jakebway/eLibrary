@@ -17,8 +17,8 @@ struct DiscoverView: View {
     @State private var showBrowser = false
     @FocusState private var focused: Bool
     @State private var refilter: Task<Void, Never>?
-    @State private var suggestions: [ZBook] = []
-    @State private var suggestTask: Task<Void, Never>?
+    /// Bumped by every new search, so a slower, older one can never overwrite it.
+    @State private var searchGen = 0
     /// Your last few searches, newest first (Apple Books, Kindle and the App Store all keep these).
     @AppStorage("recentSearches") private var recentRaw = ""
     private var recents: [String] { recentRaw.split(separator: "\n").map(String.init) }
@@ -64,8 +64,6 @@ struct DiscoverView: View {
         .scrollIndicators(.hidden)
         .hidesChromeOnScroll()
         .scrollDismissesKeyboard(.immediately)
-        .onChange(of: store.query) { _, _ in updateSuggestions() }
-        .onChange(of: focused) { _, on in if on { updateSuggestions() } }
         // Changing a filter while a search is showing runs it again, so the results reorder or narrow on the spot.
         .onChange(of: account.filters) { _, _ in
             guard store.searched, !store.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
@@ -136,25 +134,11 @@ struct DiscoverView: View {
         .padding(.trailing, strip)
     }
 
-    /// While you type: look the text up (after a short pause) and keep the books whose title or author starts with it.
-    private func updateSuggestions() {
-        suggestTask?.cancel()
-        let q = trimmedQuery
-        guard focused, q.count >= 2, account.signedIn else { suggestions = []; return }
-        suggestTask = Task {
-            try? await Task.sleep(nanoseconds: 300_000_000)
-            guard !Task.isCancelled else { return }
-            guard let page = try? await ZAPI.shared.search(q, page: 1, filters: account.filters), !Task.isCancelled else { return }
-            let low = q.lowercased()
-            func starts(_ b: ZBook) -> Bool {
-                b.title.lowercased().hasPrefix(low) || b.author.lowercased().hasPrefix(low)
-                    || b.title.lowercased().split(separator: " ").contains { $0.hasPrefix(low) }
-            }
-            var seen = Set<String>()
-            let unique = page.items.filter { seen.insert($0.title.lowercased() + $0.author.lowercased()).inserted }
-            let best = unique.filter(starts) + unique.filter { !starts($0) }
-            suggestions = Array(best.prefix(7))
-        }
+    /// While you type, suggestions come from your own recent searches only. Searching Z-Library on every pause used
+    /// up the app API's search allowance (the same limit that answers 429), so nothing is sent until you search.
+    private var suggestions: [String] {
+        let low = trimmedQuery.lowercased()
+        return recents.filter { $0.lowercased().contains(low) && $0.lowercased() != low }.prefix(6).map { $0 }
     }
 
     private var suggestionList: some View {
@@ -168,17 +152,14 @@ struct DiscoverView: View {
                 }
                 .padding(.vertical, 8).contentShape(Rectangle())
             }.buttonStyle(.plain)
-            ForEach(suggestions) { b in
-                Button { focused = false; detail = b } label: {
+            ForEach(suggestions, id: \.self) { q in
+                Button { store.query = q; Task { await runSearch(reset: true) } } label: {
                     HStack(spacing: 12) {
-                        RemoteCover(book: b).frame(width: 40)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(b.title).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.leading)
-                            Text(b.author).font(.caption).foregroundStyle(Theme.text3).lineLimit(1)
-                        }
+                        Image(systemName: "clock.arrow.circlepath").foregroundStyle(Theme.text3).frame(width: 40)
+                        Text(q).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
                         Spacer(minLength: 0)
                     }
-                    .padding(.vertical, 4).contentShape(Rectangle())
+                    .padding(.vertical, 8).contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }
         }
@@ -272,7 +253,7 @@ struct DiscoverView: View {
                     ForEach(books) { b in
                         Button { detail = b; Task { _ = await BookInfoCache.shared.details(for: b) } } label: {
                             VStack(alignment: .leading, spacing: 8) {
-                                RemoteCover(book: b).frame(width: 118).onAppear { BookInfoCache.shared.prefetch([b]) }
+                                RemoteCover(book: b).frame(width: 118)
                                 Text(b.title).font(.footnote.weight(.semibold)).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.leading)
                                 Text(b.author).font(.caption).foregroundStyle(Theme.text3).lineLimit(1)
                             }
@@ -299,7 +280,7 @@ struct DiscoverView: View {
             HStack(alignment: .center, spacing: 14) {
                 Button { detail = b } label: {
                     HStack(spacing: 14) {
-                        RemoteCover(book: b).frame(width: 58).onAppear { BookInfoCache.shared.prefetch([b]) }
+                        RemoteCover(book: b).frame(width: 58)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(b.title).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.leading)
                             Text(b.author).font(.footnote).foregroundStyle(Theme.text2).lineLimit(1)
@@ -327,20 +308,25 @@ struct DiscoverView: View {
 
     private func runSearch(reset: Bool) async {
         let q = store.query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty, !loading, reset || store.hasMore else { return }
+        guard !q.isEmpty, reset || (store.hasMore && !loading) else { return }
         guard account.signedIn else { showSignIn = true; return }
         focused = false
         if reset { remember(q) }
-        loading = true; error = nil; limited = nil; defer { loading = false }
+        searchGen += 1
+        let gen = searchGen
+        loading = true; error = nil; limited = nil
+        defer { if gen == searchGen { loading = false } }
         if reset { store.page = 1; store.results = []; store.hasMore = false }
         store.searched = true
         do {
             let p = try await ZAPI.shared.search(q, page: store.page, filters: account.filters)
+            guard gen == searchGen else { return }          // a newer search started meanwhile
             let known = Set(store.results.map(\.id))
             store.results += p.items.filter { !known.contains($0.id) }
             store.hasMore = p.hasMore
             store.page += 1
         } catch {
+            guard gen == searchGen else { return }
             if let e = error as? APIError, case .busy = e { limited = q; store.searched = true } else { handle(error) }
         }
     }

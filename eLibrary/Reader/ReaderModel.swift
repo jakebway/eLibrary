@@ -97,7 +97,9 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
 
     func load() async {
         do {
-            let url = library.fileURL(for: book)
+            var url = library.fileURL(for: book)
+            // Plain text has no reader of its own: it is turned into an EPUB once (kept in Caches) and read as one.
+            if book.format.lowercased() == "txt" { url = try await Self.epubCopy(ofText: url, book: book) }
             let pub = try await ReadiumEnv.shared.open(url)
             positions = (try? await pub.positions().get()) ?? []
             basePositions = positions
@@ -111,8 +113,6 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
                 guard let doc = PDFKit.PDFDocument(url: url) else { throw ReadiumError.unsupported }
                 pdf = doc
                 source = FlatSource(kind: .pdf(doc), index: index)
-            case "cbz":
-                source = FlatSource(kind: .images(pub), index: index)
             default:
                 loadedFamilies = Set(fonts.installed.map(\.family))
                 isEPUB = true
@@ -129,6 +129,19 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
         } catch {
             self.error = (error as? LocalizedError)?.errorDescription ?? "Couldn't open this book. The file may be damaged or protected."
         }
+    }
+
+    private static func epubCopy(ofText url: URL, book: LocalBook) async throws -> URL {
+        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("text-books", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let out = dir.appendingPathComponent(book.id + ".epub")
+        let srcDate = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+        let outDate = (try? out.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+        if FileManager.default.fileExists(atPath: out.path), outDate >= srcDate { return out }
+        let made = try await Converter.convert(url, from: "txt", to: "epub", title: book.title, author: book.author)
+        try? FileManager.default.removeItem(at: out)
+        try FileManager.default.moveItem(at: made, to: out)
+        return out
     }
 
     private var wantsScroll: Bool { isEPUB && prefs.pageTurn == .scroll }
@@ -419,6 +432,15 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
             UserDefaults.standard.set(secondsPerPage, forKey: "readerSecondsPerPage")
         }
         library.addReading(book.id, seconds: min(dt, 180), left: totalPages > 0 ? secondsLeftInBook : nil)
+    }
+
+    /// Leaving the book or the app: count the time on the page you're on, which no turn has counted yet.
+    func pause() {
+        guard let last = lastTurn else { return }
+        let dt = Date().timeIntervalSince(last.date)
+        if dt > 1 { library.addReading(book.id, seconds: min(dt, 180), left: nil) }
+        lastTurn = (Date(), currentPage)
+        library.flush()
     }
 
     private var secondsLeftInBook: Double { Double(max(0, totalPages - max(currentPage, 1))) * secondsPerPage }

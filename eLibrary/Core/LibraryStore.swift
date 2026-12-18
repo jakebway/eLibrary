@@ -98,8 +98,10 @@ final class LibraryStore: ObservableObject {
         for d in [defaultBooksDir, supportDir, coversDir] { try? fm.createDirectory(at: d, withIntermediateDirectories: true) }
         restoreChosenFolder()
         if let data = try? Data(contentsOf: indexURL), let list = try? JSONDecoder().decode([LocalBook].self, from: data) { books = list }
-        books.removeAll { !fm.fileExists(atPath: booksDir.appendingPathComponent($0.fileName).path) }
-        Task { await rescan() }
+        books.removeAll {
+            !fm.fileExists(atPath: booksDir.appendingPathComponent($0.fileName).path)
+                && !fm.fileExists(atPath: booksDir.appendingPathComponent("." + $0.fileName + ".icloud").path)
+        }
     }
 
     func fileURL(for b: LocalBook) -> URL { booksDir.appendingPathComponent(b.fileName) }
@@ -337,15 +339,48 @@ final class LibraryStore: ObservableObject {
         return (await registerComic(dest, optimized: shrunk), saved)
     }
 
-    /// Picks up books dropped into the Books folder with the Files app.
+    private var scanning: Task<Void, Never>?
+
+    /// Picks up books dropped into the Books folder with the Files app, and lets go of ones deleted there.
+    /// Only one scan runs at a time (launch, foreground and the store itself all ask), so a file is never added twice.
     func rescan() async {
-        let known = Set(books.map(\.fileName))
-        let files = (try? fm.contentsOfDirectory(at: booksDir, includingPropertiesForKeys: nil)) ?? []
+        if let running = scanning { await running.value; return }
+        let t = Task { await scanNow() }
+        scanning = t
+        await t.value
+        scanning = nil
+    }
+
+    private func scanNow() async {
+        guard let files = try? fm.contentsOfDirectory(at: booksDir, includingPropertiesForKeys: nil) else { return }
+        let names = Set(files.map(\.lastPathComponent))
+        // A book whose file is gone (deleted in the Files app) leaves the shelf. A file iCloud has offloaded shows up
+        // as ".name.icloud" and still counts as there.
+        let gone = books.filter { !names.contains($0.fileName) && !names.contains("." + $0.fileName + ".icloud") }
+        for b in gone where b.id != openID { forget(b) }
         let bookTypes: Set<String> = ["epub", "pdf", "mobi", "azw3", "fb2", "txt", "cbz", "cbr", "cb7", "djvu"]
-        for f in files where !known.contains(f.lastPathComponent) && !f.lastPathComponent.hasPrefix(".") && bookTypes.contains(f.pathExtension.lowercased()) {
+        for f in files where !f.lastPathComponent.hasPrefix(".") && bookTypes.contains(f.pathExtension.lowercased()) {
+            guard !books.contains(where: { $0.fileName == f.lastPathComponent }) else { continue }
             _ = await register(f, meta: nil)
         }
         ComicOptimizer.shared.catchUp(self)
+    }
+
+    /// Takes a book off the shelf whose file is already gone.
+    private func forget(_ b: LocalBook) {
+        try? fm.removeItem(at: PanelCache.fileURL(for: b.id))
+        try? fm.removeItem(at: coverURL(b.id))
+        coverCache.removeObject(forKey: b.id as NSString)
+        books.removeAll { $0.id == b.id }
+        for i in collections.indices { collections[i].bookIDs.removeAll { $0 == b.id } }
+        saveCollections()
+        persist()
+    }
+
+    /// Writes the shelf right now (the app is going to the background), instead of waiting for the usual pause.
+    func flush() {
+        saveTask?.cancel()
+        if let data = try? JSONEncoder().encode(books) { try? data.write(to: indexURL, options: .atomic) }
     }
 
     // MARK: - Changes
@@ -496,8 +531,6 @@ final class LibraryStore: ObservableObject {
         if collections.first(where: { $0.id == id })?.bookIDs.contains(bookID) == true { removeFromCollection(bookID, id) }
         else { addToCollection(bookID, id) }
     }
-
-    func move(from: IndexSet, to: Int) { books.move(fromOffsets: from, toOffset: to); persist() }
 
     private func update(_ id: String, _ change: (inout LocalBook) -> Void) {
         guard let i = books.firstIndex(where: { $0.id == id }) else { return }

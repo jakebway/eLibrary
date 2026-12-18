@@ -23,7 +23,6 @@ struct SettingsView: View {
     @State private var showOwn = false
     @State private var showFilters = false
     @State private var pendingStorage: StorageChange?
-    @AppStorage("comicSpaceSaver") private var spaceSaver = true
     @AppStorage("comicSnapPanels") private var snapPanels = true
 
     var body: some View {
@@ -151,9 +150,7 @@ struct SettingsView: View {
             Toggle("Panel Zoom", isOn: $snapPanels).tint(Theme.accent).foregroundStyle(.white)
             Text("Tap the edges to move panel by panel. Each comic can change this from its own menu.")
                 .font(.caption).foregroundStyle(Theme.text3)
-            Toggle("Space Saver", isOn: $spaceSaver).tint(Theme.accent).foregroundStyle(.white)
-                .onChange(of: spaceSaver) { _, on in if on { ComicOptimizer.shared.catchUp(library) } }
-            Text("Comics are stored as HEIC pages sized for this screen, usually a third of the size. Applies to downloads and anything you add.")
+            Text("Space Saver: every comic is stored with pages sized for this device's biggest screen, usually a third of the size with no visible loss.")
                 .font(.caption).foregroundStyle(Theme.text3)
         }
     }

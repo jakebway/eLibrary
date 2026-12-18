@@ -191,7 +191,7 @@ struct BookDetailView: View {
                     ForEach(similar) { b in
                         Button { book = BookInfoCache.shared.best(b); expanded = false; similar = BookInfoCache.shared.cachedSimilar(b); Task { async let sim = BookInfoCache.shared.similar(for: b); book = await BookInfoCache.shared.details(for: b); similar = await sim } } label: {
                             VStack(alignment: .leading, spacing: 6) {
-                                RemoteCover(book: b).frame(width: 100).onAppear { BookInfoCache.shared.prefetch([b]) }
+                                RemoteCover(book: b).frame(width: 100)
                                 Text(b.title).font(.caption.weight(.semibold)).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.leading)
                             }.frame(width: 100, alignment: .leading)
                         }.buttonStyle(.plain)

@@ -9,15 +9,18 @@ enum ComicCompressor {
     static let quality: CGFloat = 0.62
     static let markerName = "elibrary.json"
 
-    static var enabled: Bool { UserDefaults.standard.object(forKey: "comicSpaceSaver") as? Bool ?? true }
+    /// Always on: every comic is stored sized for this device.
+    static let enabled = true
 
-    /// Longest side of a stored page, in pixels: this device's biggest screen, remembered in case it is folded now.
+    /// Longest side of a stored page, in pixels: this device's biggest screen (the unfolded one on the iPhone Duo,
+    /// remembered while folded), so a page is exactly as sharp as this device can show it. A bigger screen keeps more
+    /// detail, a smaller one less.
     @MainActor static var targetPixel: CGFloat {
         let b = UIScreen.main.nativeBounds
         let d = UserDefaults.standard
         let biggest = max(max(b.width, b.height), CGFloat(d.double(forKey: "largestScreenPixel")))
         d.set(Double(biggest), forKey: "largestScreenPixel")
-        return min(3200, max(1600, biggest))
+        return min(4096, max(960, biggest))
     }
 
     struct Outcome {

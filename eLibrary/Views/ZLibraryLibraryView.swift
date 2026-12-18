@@ -107,7 +107,7 @@ struct ZLibraryLibraryView: View {
         HStack(spacing: 14) {
             Button { detail = b } label: {
                 HStack(spacing: 14) {
-                    RemoteCover(book: b).frame(width: 58).onAppear { BookInfoCache.shared.prefetch([b]) }
+                    RemoteCover(book: b).frame(width: 58)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(b.title).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.leading)
                         Text(b.author).font(.footnote).foregroundStyle(Theme.text2).lineLimit(1)

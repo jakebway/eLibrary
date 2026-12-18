@@ -11,6 +11,7 @@ struct NavigatorHost: UIViewControllerRepresentable {
 struct ReaderScreen: View {
     @StateObject private var model: ReaderModel
     @EnvironmentObject var fonts: FontStore
+    @Environment(\.scenePhase) private var scenePhase
     let close: () -> Void
     @State private var showTOC = false
     @State private var indexTab: ReaderIndexSheet.Tab = .contents
@@ -48,6 +49,8 @@ struct ReaderScreen: View {
         .persistentSystemOverlays(model.chrome ? .automatic : .hidden)
         .preferredColorScheme(model.prefs.look.isDark ? .dark : .light)
         .task { await model.load() }
+        .onDisappear { model.pause() }
+        .onChange(of: scenePhase) { _, p in if p != .active { model.pause() } }
         .sheet(isPresented: $showTOC) {
             ReaderIndexSheet(model: model, tab: indexTab) { showTOC = false }
                 .presentationDetents([.medium, .large]).presentationBackground(Theme.bg)

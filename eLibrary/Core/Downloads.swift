@@ -12,6 +12,7 @@ private final class FileFetcher: NSObject, URLSessionDownloadDelegate {
     private var continuation: CheckedContinuation<(URL, HTTPURLResponse), Error>?
     private var session: URLSession?
     private var movedTo: URL?
+    private var lastSent = -1.0
 
     func fetch(_ req: URLRequest, onProgress: @escaping (Double) -> Void) async throws -> (URL, HTTPURLResponse) {
         self.onProgress = onProgress
@@ -32,7 +33,10 @@ private final class FileFetcher: NSObject, URLSessionDownloadDelegate {
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
                     totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
         guard totalBytesExpectedToWrite > 0 else { return }
-        onProgress?(Double(totalBytesWritten) / Double(totalBytesExpectedToWrite))
+        let p = Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)
+        guard p - lastSent >= 0.01 || p >= 1 else { return }
+        lastSent = p
+        onProgress?(p)
     }
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {

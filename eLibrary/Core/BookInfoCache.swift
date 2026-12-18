@@ -9,21 +9,37 @@ final class BookInfoCache {
     private var full: [String: ZBook] = [:]
     private var similarOf: [String: [ZBook]] = [:]
     private var inflight: [String: Task<ZBook?, Never>] = [:]
-    private var failed: Set<String> = []
-    private var queue: [ZBook] = []
-    private var running = 0
-    private let maxRunning = 3
+    /// Ids, oldest first, so trimming keeps the books looked at most recently.
+    private var order: [String] = []
+    private var saveTask: Task<Void, Never>?
+    private static let keep = 400
 
     private var file: URL { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("book-details.json") }
 
     private init() {
-        if let d = try? Data(contentsOf: file), let s = try? JSONDecoder().decode([String: ZBook].self, from: d) { full = s }
+        if let d = try? Data(contentsOf: file), let s = try? JSONDecoder().decode(Saved.self, from: d) {
+            order = s.order.filter { s.books[$0] != nil }
+            full = s.books
+        }
     }
 
-    private func save() {
-        let snapshot = Dictionary(uniqueKeysWithValues: full.suffix(400).map { ($0.key, $0.value) })
-        let url = file
-        Task.detached(priority: .utility) { if let d = try? JSONEncoder().encode(snapshot) { try? d.write(to: url, options: .atomic) } }
+    private struct Saved: Codable { var order: [String]; var books: [String: ZBook] }
+
+    private func remember(_ b: ZBook) {
+        full[b.id] = b
+        order.removeAll { $0 == b.id }
+        order.append(b.id)
+        if order.count > Self.keep {
+            for id in order.prefix(order.count - Self.keep) { full[id] = nil }
+            order.removeFirst(order.count - Self.keep)
+        }
+        saveTask?.cancel()
+        saveTask = Task {
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard !Task.isCancelled else { return }
+            let s = Saved(order: order, books: full), url = file
+            Task.detached(priority: .utility) { if let d = try? JSONEncoder().encode(s) { try? d.write(to: url, options: .atomic) } }
+        }
     }
 
     /// The best version of this book we already have, instantly.
@@ -38,7 +54,7 @@ final class BookInfoCache {
         inflight[b.id] = t
         let r = await t.value
         inflight[b.id] = nil
-        if let r { full[b.id] = r; save(); return Self.merge(b, r) }
+        if let r { remember(r); return Self.merge(b, r) }
         return b
     }
 
@@ -47,29 +63,6 @@ final class BookInfoCache {
         let s = (try? await ZAPI.shared.similar(b)) ?? []
         if !s.isEmpty { similarOf[b.id] = s }
         return s
-    }
-
-    /// Low-priority warm-up for books that are visible or likely to be tapped.
-    func prefetch(_ books: [ZBook]) {
-        for b in books where full[b.id] == nil && inflight[b.id] == nil && !failed.contains(b.id) && !queue.contains(where: { $0.id == b.id }) {
-            queue.append(b)
-        }
-        pump()
-    }
-
-    private func pump() {
-        while running < maxRunning, !queue.isEmpty {
-            let b = queue.removeFirst()
-            guard full[b.id] == nil else { continue }
-            running += 1
-            Task {
-                let r = await details(for: b)
-                if full[b.id] == nil { failed.insert(b.id) }
-                _ = r
-                running -= 1
-                pump()
-            }
-        }
     }
 
     /// Details win for facts, but never lose a cover or summary the list already had.
