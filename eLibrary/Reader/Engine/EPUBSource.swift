@@ -626,13 +626,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         const marks = [];
         if (hl.length) {
           const T = __ebText();
-          for (const h of hl) {
-            const rg = __ebRange(h.s, h.e, T);
-            if (!rg) continue;
-            for (const r of rg.getClientRects()) {
-              if (r.width > 1 && r.right > 0 && r.left < window.innerWidth) marks.push({ x: r.left, y: r.top, w: r.width, h: r.height, id: h.id });
-            }
-          }
+          for (const h of hl) for (const r of __ebRects(h.s, h.e, T)) marks.push({ x: r.x, y: r.y, w: r.w, h: r.h, id: h.id });
         }
         return { links: out, marks: marks };
         """, ["page": page, "hl": hl]) as? [String: Any]
@@ -692,24 +686,25 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     document.body.style.transform = 'translateX(' + (-page * window.innerWidth) + 'px)';
     await new Promise(r => requestAnimationFrame(r));
     const T = __ebText();
-    const at = (x, y) => { const r = document.caretRangeFromPoint(x, y); return r ? __ebIndexOf(r.startContainer, r.startOffset, T) : null; };
-    let a = at(x1, y1);
+    const at = (x, y, dir) => { const r = __ebCaret(x, y, dir); return r ? __ebIndexOf(r.startContainer, r.startOffset, T) : null; };
+    let a = at(x1, y1, 1);
     if (a === null) return null;
-    let b = x2 >= 0 ? at(x2, y2) : a;
+    let b = x2 >= 0 ? at(x2, y2, -1) : a;
     if (b === null) b = a;
+    const a0 = a;
     if (b < a) { const t = a; a = b; b = t; }
     const full = T.nodes.map(i => i.n.nodeValue).join('');
     const isW = c => /[\\p{L}\\p{N}'’-]/u.test(c);
-    while (a > 0 && isW(full[a - 1])) a--;
-    while (b < full.length && isW(full[b])) b++;
-    while (a < b && /\\s/.test(full[a])) a++;
-    while (b > a && /\\s/.test(full[b - 1])) b--;
+    const tidy = () => {
+      while (a > 0 && isW(full[a - 1])) a--;
+      while (b < full.length && isW(full[b])) b++;
+      while (a < b && /\\s/.test(full[a])) a++;
+      while (b > a && /\\s/.test(full[b - 1])) b--;
+    };
+    tidy();
+    if (b <= a) { a = a0; while (a < full.length && !isW(full[a])) a++; b = a; tidy(); }          // nothing but space between the two points: just the word pressed
     if (b <= a) return null;
-    const range = __ebRange(a, b, T);
-    if (!range) return null;
-    const w = window.innerWidth, rects = [];
-    for (const r of range.getClientRects()) if (r.width > 0.5 && r.right > 0 && r.left < w) rects.push({ x: r.left, y: r.top, w: r.width, h: r.height });
-    return { s: a, e: b, text: full.slice(a, b), total: T.total, rects: rects };
+    return { s: a, e: b, text: full.slice(a, b), total: T.total, rects: __ebRects(a, b, T) };
     """
 
     func select(on a: PageAddress, from: CGPoint, to: CGPoint?) async -> TextSelection? {
@@ -843,10 +838,10 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         }
     }
 
-    private static let wordJS = """
+    private static let wordJS = EPUBStyle.textJS + """
     document.body.style.transform = 'translateX(' + (-page * window.innerWidth) + 'px)';
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-    const r = document.caretRangeFromPoint(x, y);
+    const r = __ebCaret(x, y, 1);
     if (!r || !r.startContainer || r.startContainer.nodeType !== 3) return '';
     const t = r.startContainer.textContent;
     const isW = c => /[\\p{L}\\p{N}'’-]/u.test(c);

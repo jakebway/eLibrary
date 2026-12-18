@@ -43,6 +43,36 @@ enum EPUBStyle {
       try { r.setStart(p[0], p[1]); r.setEnd(q[0], q[1]); } catch (e) { return null; }
       return r;
     };
+    // The text position under a point on the visible page. A point in a gap between paragraphs can resolve to text in
+    // another column (off screen, under the page transform), so look a little above and below for text that is really
+    // on this page: below first for the start of a selection (dir 1), above first for its end (dir -1).
+    const __ebCaret = (x, y, dir) => {
+      const w = window.innerWidth;
+      for (let k = 0; k <= 72; k += 6) {
+        for (const dy of (k === 0 ? [0] : [dir * k, -dir * k])) {
+          const c = document.caretRangeFromPoint(x, y + dy);
+          if (!c || c.startContainer.nodeType !== 3 || !c.startContainer.nodeValue.trim()) continue;
+          const n = c.startContainer, o = Math.min(c.startOffset, n.nodeValue.length);
+          const r = document.createRange();
+          r.setStart(n, Math.max(0, Math.min(o, n.nodeValue.length - 1))); r.setEnd(n, Math.min(Math.max(o, 1), n.nodeValue.length));
+          const rc = r.getClientRects()[0] || r.getBoundingClientRect();
+          if (rc && rc.right > 0 && rc.left < w) return c;
+        }
+      }
+      return null;
+    };
+    // The on-screen boxes of text a...b, line by line (never whole paragraph boxes).
+    const __ebRects = (a, b, T) => {
+      const w = window.innerWidth, out = [];
+      for (const it of T.nodes) {
+        const s0 = it.start, len = it.n.nodeValue.length;
+        if (s0 + len <= a || s0 >= b) continue;
+        const r = document.createRange();
+        r.setStart(it.n, Math.max(0, a - s0)); r.setEnd(it.n, Math.min(len, b - s0));
+        for (const q of r.getClientRects()) if (q.width > 0.5 && q.right > 0 && q.left < w) out.push({ x: q.left, y: q.top, w: q.width, h: q.height });
+      }
+      return out;
+    };
     const __ebIndexOf = (node, off, T) => {
       for (const it of T.nodes) if (it.n === node) return it.start + Math.min(off, it.n.nodeValue.length);
       if (node.nodeType === 1 && node.childNodes[off]) node = node.childNodes[off];
