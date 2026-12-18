@@ -361,6 +361,47 @@ final class ZAPI {
         return found
     }
 
+    /// App launch: checks the current server, the best-scored ones and a few others (at most `maxProbes`, four at a time,
+    /// not the whole list) and moves to the fastest, but only if it is clearly better than the current one (30% faster),
+    /// so a server that is fine is never swapped for a marginal gain. Returns the server in use afterwards.
+    @discardableResult
+    func pickFastest(maxProbes: Int = 10) async -> String? {
+        if Self.customOrigin != nil { return base?.host }
+        await refreshDomainsIfStale()
+        var wanted: [String] = []
+        if let h = base?.host { wanted.append(h) }
+        wanted += preferredHosts(limit: 5)
+        wanted += seedHosts(includingCurrent: false)
+        var seen = Set<String>()
+        let hosts = Array(wanted.map { $0.lowercased() }.filter { seen.insert($0).inserted }.prefix(maxProbes))
+        var results: [ServerResult] = []
+        await withTaskGroup(of: ServerResult.self) { group in
+            var next = 0
+            func addNext() { if next < hosts.count { let h = hosts[next]; next += 1; group.addTask { await Self.healthCheck(h) } } }
+            for _ in 0..<4 { addNext() }
+            for await r in group { results.append(r); if Task.isCancelled { group.cancelAll() } else { addNext() } }
+        }
+        let live = Self.ranked(results).filter { $0.ms != nil }
+        guard let best = live.first else { return base?.host }
+        let current = base?.host?.lowercased()
+        if let current, let mine = live.first(where: { $0.host.lowercased() == current })?.ms, let top = best.ms, Double(top) > Double(mine) * 0.7 {
+            return current                                                   // current is fine and close enough: stay
+        }
+        pin(host: best.host)
+        return best.host
+    }
+
+    /// Opening Discover: one health check of the current server (retried once after a second, so a single blip doesn't
+    /// cause a switch). Only if it is really down does it move to another server. Returns the new host if it switched.
+    func verifyCurrent() async -> String? {
+        if Self.customOrigin != nil { return nil }
+        guard let h = base?.host else { return try? await failOver() }
+        if await Self.healthCheck(h).ms != nil { return nil }
+        try? await Task.sleep(nanoseconds: 1_000_000_000)
+        if await Self.healthCheck(h).ms != nil { return nil }
+        return try? await failOver()
+    }
+
     /// Starts the best candidate, then another every 0.6 s while none has answered (at most three in flight, a new one
     /// whenever one fails). The first to answer wins and the rest are cancelled: fast when the best server is fine,
     /// and never more than a few requests at once.

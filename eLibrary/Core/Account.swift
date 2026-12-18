@@ -86,6 +86,22 @@ final class Account: ObservableObject {
         }
     }
 
+    private var lastVerify = Date.distantPast
+
+    /// App launch: pick the fastest server, quietly (a server you chose yourself is left alone).
+    func pickOnLaunch() async {
+        guard customServer.isEmpty, !testing else { return }
+        if let h = await api.pickFastest() { host = h }
+        lastVerify = Date()
+    }
+
+    /// Opening Discover: make sure the current server still answers, and change only if it doesn't (at most every 3 minutes).
+    func verifyForDiscover() async {
+        guard customServer.isEmpty, !testing, Date().timeIntervalSince(lastVerify) > 180 else { return }
+        lastVerify = Date()
+        if let new = await api.verifyCurrent() { host = new }
+    }
+
     /// Shows what the current server answers for the health check, Popular and a search, exactly as received.
     func runDiagnosis() async {
         guard !diagnosing else { return }

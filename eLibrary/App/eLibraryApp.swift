@@ -30,7 +30,8 @@ struct eLibraryApp: App {
                 .task {
                     MLPanelDetector.warmUp()
                     BrowserModel.shared.attach(library)
-                    // Like the plugin, no server test at launch: the saved server is used, and a dead one is replaced on first use.
+                    // Pick the fastest server in the background, and fetch the quota alongside.
+                    Task { await account.pickOnLaunch() }
                     Task { await account.refreshQuota() }
                     await library.rescan()
                 }

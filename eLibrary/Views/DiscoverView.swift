@@ -79,6 +79,7 @@ struct DiscoverView: View {
         .onChange(of: store.searched) { _, on in if on { withAnimation { proxy.scrollTo("top", anchor: .top) } } }
         .scrollsToTopOnReselect(proxy, id: "top")
         .task { await store.refresh(signedIn: account.signedIn, force: false) }
+        .onAppear { Task { await account.verifyForDiscover() } }
         .refreshable { await store.refresh(signedIn: account.signedIn, force: true) }
         .onChange(of: account.signedIn) { _, v in Task { await store.refresh(signedIn: v, force: true) } }
         .fullScreenCover(item: $detail) { b in

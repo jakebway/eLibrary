@@ -303,24 +303,25 @@ struct LibraryView: View {
     /// Where books come from: this device's Files, your Z-Library account, and (if connected) your Readest cloud.
     private var sourcesRow: some View {
         HStack(spacing: 10) {
-            sourceChip("Files", icon: "doc.badge.plus") { addFromFiles() }
-            sourceChip("Z-Library", icon: "books.vertical") { showZLibrary = true }
-            if readest.signedIn { sourceChip("Readest", icon: "arrow.down.circle") { showReadest = true } }
+            Button { addFromFiles() } label: { chipLabel("Files", icon: "doc.badge.plus") }
+                .buttonStyle(.plain).accessibilityLabel("Add from Files")
+            // One cloud button: choose where to get books from.
+            Menu {
+                Button { showZLibrary = true } label: { Label("Z-Library", systemImage: "books.vertical") }
+                if readest.signedIn { Button { showReadest = true } label: { Label("Readest", systemImage: "arrow.down.circle") } }
+            } label: { chipLabel("Cloud", icon: "icloud.and.arrow.down") }
+            .buttonStyle(.plain).accessibilityLabel("Get books from the cloud")
         }
     }
 
-    private func sourceChip(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: icon).font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.accent)
-                Text(title).font(.footnote.weight(.semibold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
-            }
-            .frame(maxWidth: .infinity).frame(height: Theme.controlHeight)
-            .background(Theme.card, in: Capsule())
-            .contentShape(Capsule())
+    private func chipLabel(_ title: String, icon: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon).font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.accent)
+            Text(title).font(.footnote.weight(.semibold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title == "Files" ? "Add from Files" : "Get books from \(title)")
+        .frame(maxWidth: .infinity).frame(height: Theme.controlHeight)
+        .background(Theme.card, in: Capsule())
+        .contentShape(Capsule())
     }
 
     /// "Books" and "Comics" only show up once there are comics on the shelf.
