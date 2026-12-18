@@ -97,6 +97,29 @@ final class ReaderUITests: XCTestCase {
         return e.exists ? e.label : "(no debug)"
     }
 
+    /// Press, drag and Highlight: the passage is tinted on the page and listed in the Notes tab.
+    func testHighlight() {
+        openBook()
+        at(0.93, 0.5).tap(); settle(1.5)              // a page that is all text
+        shot("hl-01-page")
+        at(0.25, 0.35).press(forDuration: 0.9, thenDragTo: at(0.75, 0.45)); settle(1.5)
+        shot("hl-02-picked")
+        let item = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Highlight'")).firstMatch
+        let menu = item.waitForExistence(timeout: 4)
+        print("HLTEST menu shown: \(menu)")
+        if menu { item.tap(); settle(2) }
+        shot("hl-03-highlighted")
+        at(0.5, 0.5).tap(); settle(1)
+        let contents = app.buttons["Contents and bookmarks"]
+        if contents.waitForExistence(timeout: 3) { contents.tap(); settle(1.2) }
+        let notes = app.buttons["Notes"]
+        if notes.waitForExistence(timeout: 3) { notes.tap(); settle(1.2) }
+        shot("hl-04-notes")
+        let count = app.staticTexts.matching(NSPredicate(format: "label MATCHES '[0-9]+ highlights?'")).firstMatch
+        print("HLTEST notes: \(count.waitForExistence(timeout: 3) ? count.label : "none")")
+        XCTAssertTrue(count.exists, "the highlight didn't reach the Notes tab")
+    }
+
     func testPageNumbers() {
         app.terminate()
         app = XCUIApplication()
