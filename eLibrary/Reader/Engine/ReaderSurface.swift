@@ -24,6 +24,10 @@ protocol ReaderSurfaceDelegate: AnyObject {
     func surfaceWillFollowLink(_ s: ReaderSurfaceViewController)
     /// A long press landed on a word: look it up.
     func surface(_ s: ReaderSurfaceViewController, lookUp word: String)
+    /// Text was picked and Highlight (or Note, `note` true) chosen from its menu.
+    func surface(_ s: ReaderSurfaceViewController, highlight selection: TextSelection, note: Bool)
+    /// A highlight on the page was tapped.
+    func surface(_ s: ReaderSurfaceViewController, didTapHighlight id: String)
 }
 
 /// What every way of reading shares: where to go, how to restyle, and the gestures that work the same everywhere
@@ -39,6 +43,11 @@ class ReaderSurfaceViewController: UIViewController, UIGestureRecognizerDelegate
     func apply(_ prefs: ReaderPrefs) {}
     func go(to locator: Locator) async {}
     func go(to link: ReadiumShared.Link) async {}
+    func setHighlights(_ list: [BookHighlight]) {}
+    /// Goes to a highlight's exact page where the surface can, else to `fallback`.
+    func go(toHighlight h: BookHighlight, fallback: Locator?) async { if let fallback { await go(to: fallback) } }
+    /// Goes to the page of a search match, marking it, where the surface can.
+    func go(toSearch query: String, near l: Locator) async { await go(to: l) }
 
     func installCommonGestures() {
         view.addGestureRecognizer(UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:))))

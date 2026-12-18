@@ -19,6 +19,11 @@ final class ScrollReaderViewController: ReaderSurfaceViewController, WKNavigatio
     private var loading = false
     private var reportTask: Task<Void, Never>?
     private let haptic = UIImpactFeedbackGenerator(style: .light)
+    /// Where you are, as a share of the chapter's TEXT (the same measure page mode uses), so folding, unfolding or
+    /// switching between scrolling and pages keeps the same words at the top.
+    private var lastProg: Double = 0
+    private var lastWidth: CGFloat = 0
+    private var highlights: [BookHighlight] = []
 
     init(publication: Publication, index: PositionIndex, fonts: [FontFile], prefs: ReaderPrefs, start: Locator?) {
         self.publication = publication
@@ -55,6 +60,16 @@ final class ScrollReaderViewController: ReaderSurfaceViewController, WKNavigatio
         if let b = brightnessGesture { web.scrollView.panGestureRecognizer.require(toFail: b) }
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let w = view.bounds.width
+        defer { lastWidth = w }
+        guard lastWidth > 0, abs(w - lastWidth) > 1, pending == nil, !loading else { return }
+        // Folded or unfolded: lay the chapter out for the new width and put the same words back at the top.
+        let p = lastProg
+        Task { await restyle(); await scroll(to: p, fragment: nil) }
+    }
+
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         if let p = pending { pending = nil; Task { await open(p.section, progression: p.progression, fragment: p.fragment) } }
@@ -71,6 +86,7 @@ final class ScrollReaderViewController: ReaderSurfaceViewController, WKNavigatio
         _ = await navigate(url)
         await restyle()
         await scroll(to: progression, fragment: fragment)
+        lastProg = progression
         report()
     }
 
@@ -104,6 +120,15 @@ final class ScrollReaderViewController: ReaderSurfaceViewController, WKNavigatio
         await Promise.all(Array.from(document.images).map(i => i.decode ? i.decode().catch(() => {}) : null));
         await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
         """, ["css": css])
+        let mine = highlights.filter { index.section(ofHref: $0.href) == section }
+        _ = await run(EPUBStyle.marksJS, ["marks": EPUBStyle.marks(mine)])
+    }
+
+    override func setHighlights(_ list: [BookHighlight]) {
+        highlights = list
+        guard isViewLoaded, !loading else { return }
+        let mine = list.filter { index.section(ofHref: $0.href) == section }
+        Task { _ = await run(EPUBStyle.marksJS, ["marks": EPUBStyle.marks(mine)]) }
     }
 
     private func scroll(to progression: Double, fragment: String?) async {
@@ -113,9 +138,16 @@ final class ScrollReaderViewController: ReaderSurfaceViewController, WKNavigatio
             if (el) el.scrollIntoView({ block: 'start' });
             """, ["id": fragment.removingPercentEncoding ?? fragment])
         } else {
-            _ = await run("""
+            _ = await run(EPUBStyle.textJS + """
             const el = document.scrollingElement || document.documentElement;
-            window.scrollTo(0, p * Math.max(0, el.scrollHeight - window.innerHeight));
+            const bottom = Math.max(0, el.scrollHeight - window.innerHeight);
+            if (p <= 0) { window.scrollTo(0, 0); return; }
+            if (p >= 0.9999) { window.scrollTo(0, bottom); return; }
+            const T = __ebText();
+            const i = Math.round(p * T.total);
+            const r = __ebRange(i, Math.min(i + 1, T.total), T);
+            const rc = r && r.getClientRects()[0];
+            window.scrollTo(0, rc ? Math.max(0, Math.min(bottom, rc.top + window.scrollY - 14)) : p * bottom);
             """, ["p": progression])
         }
     }
@@ -136,21 +168,41 @@ final class ScrollReaderViewController: ReaderSurfaceViewController, WKNavigatio
         prefs = newPrefs
         view.backgroundColor = prefs.look.bg
         web.scrollView.backgroundColor = prefs.look.bg
-        let p = progression()
+        let p = lastProg
         Task { await restyle(); await scroll(to: p, fragment: nil); releasePinch() }
     }
 
     // MARK: Position
 
-    private func progression() -> Double {
+    /// The first words on screen, as a share of the chapter's text.
+    private func progression() async -> Double {
         let sv = web.scrollView
         let range = sv.contentSize.height - sv.bounds.height
-        return range > 1 ? min(1, max(0, Double(sv.contentOffset.y / range))) : 0
+        if sv.contentOffset.y <= 1 { return 0 }
+        if range > 1, sv.contentOffset.y >= range - 1 { return 1 }
+        let r = await run(EPUBStyle.textJS + """
+        const T = __ebText();
+        if (!T.total) return 0;
+        const w = window.innerWidth;
+        for (const y of [16, 40, 80, 140]) {
+          for (const x of [w * 0.5, w * 0.25, w * 0.75]) {
+            const c = document.caretRangeFromPoint(x, y);
+            if (c) return __ebIndexOf(c.startContainer, c.startOffset, T) / T.total;
+          }
+        }
+        return null;
+        """) as? NSNumber
+        return r?.doubleValue ?? (range > 1 ? min(1, max(0, Double(sv.contentOffset.y / range))) : 0)
     }
 
     private func report() {
-        guard let l = index.locator(section: section, progression: progression()) else { return }
-        delegate?.surface(self, didSettleOn: l)
+        Task { [weak self] in
+            guard let self else { return }
+            let p = await progression()
+            lastProg = p
+            guard let l = index.locator(section: section, progression: p) else { return }
+            delegate?.surface(self, didSettleOn: l)
+        }
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {

@@ -63,7 +63,7 @@ final class PageImageViewController: UIViewController {
 /// - pinch to change the text size
 /// - swipe up or down along the left edge for brightness
 @MainActor
-final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
+final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewControllerDataSource, UIPageViewControllerDelegate, UIEditMenuInteractionDelegate {
     private let source: PageSource
     private var prefs: ReaderPrefs
     private var pageVC: UIPageViewController?
@@ -78,6 +78,17 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
     private var pendingTurns = 0
     private var swipes: [UISwipeGestureRecognizer] = []
     private var prefetchTask: Task<Void, Never>?
+
+    // Picking text: press and hold on a word, drag to extend, let go for the menu (Highlight, Note, Copy, Look Up).
+    private let selectionView = SelectionOverlay()
+    private var selection: TextSelection?
+    private var selectFrom: CGPoint?
+    private var selectBusy = false
+    private var selectPending: CGPoint?
+    private var menuWanted = false
+    private var editMenu: UIEditMenuInteraction?
+    /// The page a search jump marked; leaving it clears the mark.
+    private var searchPage: PageAddress?
 
     init(source: PageSource, prefs: ReaderPrefs, start: Locator?) {
         self.source = source
@@ -113,6 +124,13 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
             swipes.append(sw)
         }
         installCommonGestures()
+        selectionView.frame = view.bounds
+        selectionView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        selectionView.isUserInteractionEnabled = false
+        view.addSubview(selectionView)
+        let menu = UIEditMenuInteraction(delegate: self)
+        view.addInteraction(menu)
+        editMenu = menu
     }
 
     override func viewDidLayoutSubviews() {
@@ -186,6 +204,7 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         vc.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(vc.view)
         vc.didMove(toParent: self)
+        view.bringSubviewToFront(selectionView)
         // Taps are handled by this class (so the middle shows the menus); the page controller keeps only its drag.
         for g in vc.gestureRecognizers where g is UITapGestureRecognizer { g.isEnabled = false }
         pageVC = vc
@@ -205,6 +224,34 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         await show(a)
     }
 
+    override func setHighlights(_ list: [BookHighlight]) {
+        source.setHighlights(list)
+        refreshCurrentPage()
+    }
+
+    /// Draws the page on screen again (its highlights changed).
+    private func refreshCurrentPage() {
+        guard let a = current, pageVC != nil, !busyTurning else { return }
+        Task { [weak self] in
+            guard let self else { return }
+            _ = await source.render(a)
+            guard current == a, !busyTurning, let pageVC else { return }
+            pageVC.setViewControllers([makePage(a)], direction: .forward, animated: false)
+        }
+    }
+
+    override func go(toHighlight h: BookHighlight, fallback: Locator?) async {
+        prefetchTask?.cancel(); source.cancelSpeculative()
+        if let a = await source.address(forTextOffset: h.start, href: h.href) { await show(a); return }
+        if let fallback { await go(to: fallback) }
+    }
+
+    override func go(toSearch query: String, near l: Locator) async {
+        prefetchTask?.cancel(); source.cancelSpeculative()
+        if let a = await source.address(forSearch: query, near: l) { searchPage = a; await show(a); return }
+        await go(to: l)
+    }
+
     private func makePage(_ a: PageAddress) -> PageImageViewController {
         PageImageViewController(address: a, source: source, background: prefs.look.bg)
     }
@@ -218,6 +265,8 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
     }
 
     private func settle(on a: PageAddress) {
+        if let sp = searchPage, sp != a { searchPage = nil; source.clearSearchMark() }
+        if a != current { clearSelection() }
         current = a
         busyTurning = false
         defer { runPendingTurn() }
@@ -319,21 +368,113 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
 
     @objc private func tapped(_ g: UITapGestureRecognizer) {
         let point = g.location(in: view)
+        if selection != nil { clearSelection(); return }          // a tap away from picked text just lets it go
         if let a = current, let link = source.link(at: point, on: a) { follow(link); return }
+        if let a = current, let id = source.highlight(at: point, on: a) { delegate?.surface(self, didTapHighlight: id); return }
         let x = point.x / max(view.bounds.width, 1)
         if x > 0.75 { turn(forward: true) }
         else if x < 0.25 { turn(forward: false) }
         else { delegate?.surfaceDidTapCenter(self) }
     }
 
-    /// Press and hold a word to look it up, like Kindle and Kobo.
+    /// Press and hold a word to pick it, drag to pick more, and let go for Highlight, Note, Copy and Look Up
+    /// (Apple Books and Kindle). Books without selectable text just look the word up.
     @objc private func pressed(_ g: UILongPressGestureRecognizer) {
+        if source.supportsSelection { picking(g); return }
         guard g.state == .began, let a = current else { return }
         let point = g.location(in: view)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         Task { [weak self] in
             guard let self, let w = await source.word(at: point, on: a) else { return }
             delegate?.surface(self, lookUp: w)
+        }
+    }
+
+    // MARK: Picking text
+
+    private func picking(_ g: UILongPressGestureRecognizer) {
+        let point = g.location(in: view)
+        switch g.state {
+        case .began:
+            guard current != nil else { return }
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            setPaging(false)                         // dragging now picks text instead of turning the page
+            selectFrom = point
+            menuWanted = false
+            updateSelection(to: nil)
+        case .changed:
+            updateSelection(to: point)
+        case .ended:
+            setPaging(true)
+            menuWanted = true
+            if !selectBusy { showMenuIfWanted() }
+        default:
+            setPaging(true)
+            clearSelection()
+        }
+    }
+
+    /// Asks the page for the words between the press and the finger; one question at a time, the newest point wins.
+    private func updateSelection(to point: CGPoint?) {
+        guard let a = current, let from = selectFrom else { return }
+        if selectBusy { selectPending = point; return }
+        selectBusy = true
+        Task { [weak self] in
+            guard let self else { return }
+            let sel = await source.select(on: a, from: from, to: point)
+            selectBusy = false
+            guard current == a, selectFrom != nil else { return }
+            if let sel { selection = sel; selectionView.show(sel.rects) }
+            if let next = selectPending { selectPending = nil; updateSelection(to: next) }
+            else { showMenuIfWanted() }
+        }
+    }
+
+    private func showMenuIfWanted() {
+        guard menuWanted else { return }
+        menuWanted = false
+        guard let sel = selection, let r = sel.rects.first else { clearSelection(); return }
+        let box = sel.rects.dropFirst().reduce(r) { $0.union($1) }
+        editMenu?.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: CGPoint(x: box.midX, y: box.minY)))
+    }
+
+    private func clearSelection() {
+        selection = nil; selectFrom = nil; selectPending = nil; menuWanted = false
+        selectionView.show([])
+    }
+
+    private func setPaging(_ on: Bool) {
+        guard let pageVC else { return }
+        for g in pageVC.gestureRecognizers where !(g is UITapGestureRecognizer) { g.isEnabled = on }
+        for case let sv as UIScrollView in pageVC.view.subviews { sv.panGestureRecognizer.isEnabled = on }
+    }
+
+    func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration,
+                             suggestedActions: [UIMenuElement]) -> UIMenu? {
+        guard let sel = selection else { return nil }
+        let highlight = UIAction(title: "Highlight", image: UIImage(systemName: "highlighter")) { [weak self] _ in
+            guard let self else { return }
+            delegate?.surface(self, highlight: sel, note: false); clearSelection()
+        }
+        let note = UIAction(title: "Note", image: UIImage(systemName: "square.and.pencil")) { [weak self] _ in
+            guard let self else { return }
+            delegate?.surface(self, highlight: sel, note: true); clearSelection()
+        }
+        let copy = UIAction(title: "Copy", image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in
+            UIPasteboard.general.string = sel.text; self?.clearSelection()
+        }
+        let look = UIAction(title: "Look Up", image: UIImage(systemName: "character.book.closed")) { [weak self] _ in
+            guard let self else { return }
+            delegate?.surface(self, lookUp: sel.text); clearSelection()
+        }
+        return UIMenu(children: [highlight, note, copy, look])
+    }
+
+    func editMenuInteraction(_ interaction: UIEditMenuInteraction, willDismissMenuFor configuration: UIEditMenuConfiguration,
+                             animator: any UIEditMenuInteractionAnimating) {
+        animator.addCompletion { [weak self] in
+            // Dismissed without choosing anything: let the picked text go.
+            if self?.selectFrom != nil, self?.menuWanted == false { self?.clearSelection() }
         }
     }
 
@@ -400,5 +541,24 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         if let p = previous(before: a) { return p }
         if a.section > 0 { _ = await source.pageCount(in: a.section - 1) }
         return previous(before: a)
+    }
+}
+
+
+/// The tint over text you're picking, drawn above the page picture.
+final class SelectionOverlay: UIView {
+    private let shape = CAShapeLayer()
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        shape.fillColor = UIColor(red: 1, green: 0.42, blue: 0.17, alpha: 0.32).cgColor
+        layer.addSublayer(shape)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    func show(_ rects: [CGRect]) {
+        let path = UIBezierPath()
+        for r in rects { path.append(UIBezierPath(roundedRect: r.insetBy(dx: -1, dy: -1), cornerRadius: 3)) }
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        shape.path = path.cgPath
+        CATransaction.commit()
     }
 }

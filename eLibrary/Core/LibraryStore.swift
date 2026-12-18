@@ -27,6 +27,7 @@ struct LocalBook: Identifiable, Codable, Hashable {
 
     // Reading life (optional for the same reason)
     var bookmarks: [PageMark]?
+    var highlights: [BookHighlight]?
     var readSeconds: Double?        // time spent reading this book
     var secondsLeft: Double?        // estimated from your reading speed, refreshed on every page
 
@@ -45,6 +46,23 @@ struct PageMark: Codable, Hashable, Identifiable {
     var page: Int
     var chapter: String
     var date = Date()
+}
+
+/// A passage you highlighted, with an optional note. Its place is the chapter and the character range in that
+/// chapter's text, so it lands on the same words whatever the screen size or text settings.
+struct BookHighlight: Codable, Hashable, Identifiable {
+    var id = UUID().uuidString
+    var href: String
+    var start: Int
+    var end: Int
+    var text: String
+    var note: String?
+    var color: String = "yellow"
+    /// How far through the chapter it starts (0...1), for page numbers and as a fallback.
+    var progression: Double
+    var date = Date()
+
+    static let colors = ["yellow", "green", "blue", "pink"]
 }
 
 /// "2 h 5 min", "12 min", "under a minute".
@@ -389,6 +407,7 @@ final class LibraryStore: ObservableObject {
     func hideFromRecents(_ id: String) { update(id) { $0.hiddenFromRecents = true } }
 
     func setBookmarks(_ id: String, _ marks: [PageMark]) { update(id) { $0.bookmarks = marks.isEmpty ? nil : marks } }
+    func setHighlights(_ id: String, _ list: [BookHighlight]) { update(id) { $0.highlights = list.isEmpty ? nil : list } }
 
     /// Adds reading time and the latest "time left" estimate.
     func addReading(_ id: String, seconds: Double, left: Double?) {

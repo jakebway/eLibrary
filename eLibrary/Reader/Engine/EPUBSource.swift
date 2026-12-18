@@ -71,6 +71,8 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         var navigation: CheckedContinuation<Bool, Never>?
         /// The anchor split applied to this chapter's page (nil: the chapter is as the book has it).
         var anchorKey: Double?
+        /// Which version of the highlights this page has painted (-1: none yet).
+        var marksVersion = -1
         init(web: WKWebView) { self.web = web }
     }
 
@@ -115,6 +117,12 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     private var pendingAnchor: (section: Int, progression: Double)?
     /// The page the anchor landed on, per chapter.
     private var anchorPages: [Int: Int] = [:]
+    /// Highlights by chapter, the search match to mark, and where highlights sit on each photographed page.
+    private var highlightsBySection: [Int: [BookHighlight]] = [:]
+    private var searchMark: (section: Int, start: Int, end: Int)?
+    private var marksVersion = 0
+    private struct MarkRect { let rect: CGRect; let id: String }
+    private var markRects: [String: [MarkRect]] = [:]
 
     private static let maxSlots = 3
 
@@ -358,6 +366,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     /// Returns false when the chapter couldn't be loaded at all; otherwise the measurement (nil if the page's script failed).
     private func load(_ section: Int, into slot: Slot) async -> (loaded: Bool, result: [String: Any]?) {
         slot.anchorKey = nil
+        slot.marksVersion = -1
         guard let url = chapterURL(section, html: false), await navigate(slot, url) else { return (false, nil) }
         var result = await style(slot, section: section)
         if (result?["parseError"] as? Bool) == true, let url = chapterURL(section, html: true), await navigate(slot, url) {
@@ -595,7 +604,14 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
 
     /// Scrolls the web view to `page`, photographs it, and notes where its links are.
     private func snapshot(_ slot: Slot, page: Int, key: String) async -> UIImage? {
-        let found = await run(slot, """
+        let sec = slot.section ?? -1
+        if slot.marksVersion != marksVersion {
+            let mark = searchMark.flatMap { $0.section == sec ? (start: $0.start, end: $0.end) : nil }
+            _ = await run(slot, EPUBStyle.marksJS, ["marks": EPUBStyle.marks(highlightsBySection[sec] ?? [], search: mark)])
+            slot.marksVersion = marksVersion
+        }
+        let hl: [[String: Any]] = (highlightsBySection[sec] ?? []).map { ["id": $0.id, "s": $0.start, "e": $0.end] }
+        let found = await run(slot, EPUBStyle.textJS + """
         const el = document.scrollingElement || document.documentElement;
         // Slide the page into view with a transform: unlike scrollLeft it can never be clamped short on the last page.
         el.scrollLeft = 0;
@@ -607,9 +623,24 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
             if (r.width > 2 && r.right > 0 && r.left < window.innerWidth) out.push({ x: r.left, y: r.top, w: r.width, h: r.height, href: a.href });
           }
         }
-        return out;
-        """, ["page": page])
-        linkRects[key] = (found as? [[String: Any]] ?? []).compactMap { d in
+        const marks = [];
+        if (hl.length) {
+          const T = __ebText();
+          for (const h of hl) {
+            const rg = __ebRange(h.s, h.e, T);
+            if (!rg) continue;
+            for (const r of rg.getClientRects()) {
+              if (r.width > 1 && r.right > 0 && r.left < window.innerWidth) marks.push({ x: r.left, y: r.top, w: r.width, h: r.height, id: h.id });
+            }
+          }
+        }
+        return { links: out, marks: marks };
+        """, ["page": page, "hl": hl]) as? [String: Any]
+        markRects[key] = (found?["marks"] as? [[String: Any]] ?? []).compactMap { d in
+            guard let r = Self.rect(d), let id = d["id"] as? String else { return nil }
+            return MarkRect(rect: r, id: id)
+        }
+        linkRects[key] = (found?["links"] as? [[String: Any]] ?? []).compactMap { d in
             guard let x = (d["x"] as? NSNumber)?.doubleValue, let y = (d["y"] as? NSNumber)?.doubleValue,
                   let w = (d["w"] as? NSNumber)?.doubleValue, let h = (d["h"] as? NSNumber)?.doubleValue,
                   let href = d["href"] as? String else { return nil }
@@ -619,6 +650,142 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         cfg.rect = CGRect(origin: .zero, size: size)
         cfg.snapshotWidth = NSNumber(value: Double(size.width))
         return try? await slot.web.takeSnapshot(configuration: cfg)
+    }
+
+    private static func rect(_ d: [String: Any]) -> CGRect? {
+        guard let x = (d["x"] as? NSNumber)?.doubleValue, let y = (d["y"] as? NSNumber)?.doubleValue,
+              let w = (d["w"] as? NSNumber)?.doubleValue, let h = (d["h"] as? NSNumber)?.doubleValue else { return nil }
+        return CGRect(x: x, y: y, width: w, height: h)
+    }
+
+    // MARK: Highlights and exact places
+
+    var supportsSelection: Bool { true }
+
+    private func href(of section: Int) -> String { PositionIndex.base(index.readingOrder[section].href) }
+
+    /// Repaints highlights: every page photo is dropped, and each page paints the new set before its next photo.
+    private func marksChanged() {
+        marksVersion += 1
+        images.removeAllObjects()
+    }
+
+    func setHighlights(_ list: [BookHighlight]) {
+        var by: [Int: [BookHighlight]] = [:]
+        for h in list { if let s = index.section(ofHref: h.href) { by[s, default: []].append(h) } }
+        guard by != highlightsBySection else { return }
+        highlightsBySection = by
+        marksChanged()
+    }
+
+    func clearSearchMark() {
+        guard searchMark != nil else { return }
+        searchMark = nil
+        marksChanged()
+    }
+
+    func highlight(at point: CGPoint, on a: PageAddress) -> String? {
+        markRects[key(a)]?.first { $0.rect.insetBy(dx: -4, dy: -4).contains(point) }?.id
+    }
+
+    private static let selectJS = EPUBStyle.textJS + """
+    document.body.style.transform = 'translateX(' + (-page * window.innerWidth) + 'px)';
+    await new Promise(r => requestAnimationFrame(r));
+    const T = __ebText();
+    const at = (x, y) => { const r = document.caretRangeFromPoint(x, y); return r ? __ebIndexOf(r.startContainer, r.startOffset, T) : null; };
+    let a = at(x1, y1);
+    if (a === null) return null;
+    let b = x2 >= 0 ? at(x2, y2) : a;
+    if (b === null) b = a;
+    if (b < a) { const t = a; a = b; b = t; }
+    const full = T.nodes.map(i => i.n.nodeValue).join('');
+    const isW = c => /[\\p{L}\\p{N}'’-]/u.test(c);
+    while (a > 0 && isW(full[a - 1])) a--;
+    while (b < full.length && isW(full[b])) b++;
+    while (a < b && /\\s/.test(full[a])) a++;
+    while (b > a && /\\s/.test(full[b - 1])) b--;
+    if (b <= a) return null;
+    const range = __ebRange(a, b, T);
+    if (!range) return null;
+    const w = window.innerWidth, rects = [];
+    for (const r of range.getClientRects()) if (r.width > 0.5 && r.right > 0 && r.left < w) rects.push({ x: r.left, y: r.top, w: r.width, h: r.height });
+    return { s: a, e: b, text: full.slice(a, b), total: T.total, rects: rects };
+    """
+
+    func select(on a: PageAddress, from: CGPoint, to: CGPoint?) async -> TextSelection? {
+        let gen = generation
+        return await serialized { [self] in
+            guard gen == generation, let slot = await prepare(a.section) else { return nil }
+            let page = min(a.page, (counts[a.section] ?? 1) - 1)
+            guard let r = await run(slot, Self.selectJS, ["page": page, "x1": Double(from.x), "y1": Double(from.y),
+                                                          "x2": Double(to?.x ?? -1), "y2": Double(to?.y ?? -1)]) as? [String: Any],
+                  let s = (r["s"] as? NSNumber)?.intValue, let e = (r["e"] as? NSNumber)?.intValue,
+                  let text = r["text"] as? String else { return nil }
+            let total = max(1, (r["total"] as? NSNumber)?.intValue ?? 1)
+            let rects = (r["rects"] as? [[String: Any]] ?? []).compactMap(Self.rect)
+            return TextSelection(href: href(of: a.section), start: s, end: e, text: text,
+                                 progression: Double(s) / Double(total), rects: rects)
+        }
+    }
+
+    /// The page a character sits on, read off the laid-out chapter.
+    private static let pageOfOffsetJS = EPUBStyle.textJS + """
+    document.body.style.transform = 'none';
+    const T = __ebText();
+    const r = __ebRange(off, Math.min(off + 1, T.total), T);
+    const rc = r && r.getClientRects()[0];
+    return rc ? Math.floor((rc.left + 1) / window.innerWidth) : null;
+    """
+
+    func address(forTextOffset offset: Int, href: String) async -> PageAddress? {
+        guard let s = index.section(ofHref: href) else { return nil }
+        let n = await pageCount(in: s)
+        let gen = generation
+        let page: Int? = await serialized { [self] in
+            guard gen == generation, let slot = await prepare(s) else { return nil }
+            return (await run(slot, Self.pageOfOffsetJS, ["off": offset]) as? NSNumber)?.intValue
+        }
+        guard let page else { return nil }
+        return PageAddress(section: s, page: max(0, min(n - 1, page)))
+    }
+
+    /// Finds every match in the chapter's text (ignoring case and accents) and takes the one nearest `frac`.
+    private static let findJS = EPUBStyle.textJS + """
+    document.body.style.transform = 'none';
+    const T = __ebText();
+    // One character in, one out, so positions in the folded text are positions in the real text.
+    const fold = t => t.split('').map(c => c.normalize('NFD').toLowerCase()[0] || c).join('');
+    const full = fold(T.nodes.map(i => i.n.nodeValue).join(''));
+    const want = fold(q);
+    if (!want) return null;
+    const target = frac * T.total;
+    let best = -1;
+    for (let i = full.indexOf(want); i >= 0; i = full.indexOf(want, i + 1)) {
+      if (best < 0 || Math.abs(i - target) < Math.abs(best - target)) best = i;
+      if (i > target && best >= 0) break;
+    }
+    if (best < 0) return null;
+    const r = __ebRange(best, Math.min(best + 1, T.total), T);
+    const rc = r && r.getClientRects()[0];
+    return rc ? { s: best, e: best + want.length, page: Math.floor((rc.left + 1) / window.innerWidth) } : null;
+    """
+
+    func address(forSearch query: String, near: Locator) async -> PageAddress? {
+        guard let s = index.section(ofHref: near.href.string) else { return nil }
+        let n = await pageCount(in: s)
+        let gen = generation
+        let frac = index.progression(of: near)
+        let found: (page: Int, start: Int, end: Int)? = await serialized { [self] in
+            guard gen == generation, let slot = await prepare(s),
+                  let r = await run(slot, Self.findJS, ["q": query, "frac": frac]) as? [String: Any],
+                  let p = (r["page"] as? NSNumber)?.intValue, let a = (r["s"] as? NSNumber)?.intValue,
+                  let b = (r["e"] as? NSNumber)?.intValue else { return nil }
+            return (p, a, b)
+        }
+        guard let found else { return nil }
+        searchMark = (s, found.start, found.end)
+        marksChanged()
+        return PageAddress(section: s, page: max(0, min(n - 1, found.page)))
     }
 
     // MARK: PageSource

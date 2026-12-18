@@ -45,6 +45,11 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
 
     // Bookmarks, look-up and time left
     @Published private(set) var bookmarks: [PageMark] = []
+    @Published private(set) var highlights: [BookHighlight] = []
+    /// The highlight whose note and colour are being edited.
+    @Published var editingHighlight: BookHighlight?
+    /// The editor was opened by Note (so it starts in the note field).
+    private(set) var editingHighlightWantsNote = false
     @Published var lookup: LookupWord?
     /// What the progress readout shows: 0 = page, 1 = time left in the chapter, 2 = time left in the book. Tap to change.
     @Published var progressMode = UserDefaults.standard.integer(forKey: "readerProgressMode") {
@@ -90,6 +95,7 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
         self.fonts = fonts
         progress = book.progress
         bookmarks = book.bookmarks ?? []
+        highlights = book.highlights ?? []
         super.init()
     }
 
@@ -166,6 +172,7 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
             vc = PagedReaderViewController(source: src, prefs: prefs, start: start)
         }
         vc.delegate = self
+        vc.setHighlights(highlights)
         surface = vc
         navigatorVC = vc
     }
@@ -486,11 +493,94 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
     }
 
     /// A jump that offers "Back to page N", for bookmarks and search results.
+    /// A search result: the exact match's page, with the match marked on it.
+    func jump(to hit: SearchHit) {
+        if returnLocator == nil || returnPage == nil { returnLocator = lastLocator; returnPage = currentPage > 0 ? currentPage : nil }
+        scheduleReturnExpiry()
+        suppressHide = true
+        if pdf != nil { Task { await surface?.go(to: hit.locator) }; return }
+        Task { await surface?.go(toSearch: hit.query, near: hit.locator) }
+    }
+
     func jump(to l: Locator) {
         if returnLocator == nil || returnPage == nil { returnLocator = lastLocator; returnPage = currentPage > 0 ? currentPage : nil }
         scheduleReturnExpiry()
         suppressHide = true
         Task { await surface?.go(to: l) }
+    }
+
+    // MARK: Highlights and notes
+
+    /// The colour new highlights get: the last one you picked.
+    private var highlightColor: String {
+        get { UserDefaults.standard.string(forKey: "highlightColor") ?? "yellow" }
+        set { UserDefaults.standard.set(newValue, forKey: "highlightColor") }
+    }
+
+    func surface(_ s: ReaderSurfaceViewController, highlight sel: TextSelection, note: Bool) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        // Picking text that overlaps a highlight replaces it, so highlights never pile up on the same words.
+        highlights.removeAll { $0.href == sel.href && $0.start < sel.end && sel.start < $0.end }
+        let h = BookHighlight(href: sel.href, start: sel.start, end: sel.end, text: sel.text, color: highlightColor, progression: sel.progression)
+        highlights.append(h)
+        sortHighlights()
+        saveHighlights()
+        if note { editingHighlightWantsNote = true; editingHighlight = h }
+    }
+
+    func surface(_ s: ReaderSurfaceViewController, didTapHighlight id: String) {
+        editingHighlightWantsNote = false
+        editingHighlight = highlights.first { $0.id == id }
+    }
+
+    func update(_ h: BookHighlight) {
+        guard let i = highlights.firstIndex(where: { $0.id == h.id }) else { return }
+        highlights[i] = h
+        highlightColor = h.color
+        saveHighlights()
+    }
+
+    func deleteHighlight(_ id: String) {
+        highlights.removeAll { $0.id == id }
+        if editingHighlight?.id == id { editingHighlight = nil }
+        saveHighlights()
+    }
+
+    private func sortHighlights() {
+        let order = { (h: BookHighlight) in self.index?.section(ofHref: h.href) ?? 0 }
+        highlights.sort { (order($0), $0.start) < (order($1), $1.start) }
+    }
+
+    private func saveHighlights() {
+        library.setHighlights(book.id, highlights)
+        surface?.setHighlights(highlights)
+    }
+
+    /// Page number and chapter for the Notes list.
+    func place(of h: BookHighlight) -> (page: Int, chapter: String) {
+        guard let s = index?.section(ofHref: h.href), let l = index?.locator(section: s, progression: h.progression) else { return (0, "") }
+        let p = page(for: l)
+        return (p, chapterTitle(forPage: p))
+    }
+
+    func go(to h: BookHighlight) {
+        if returnLocator == nil || returnPage == nil { returnLocator = lastLocator; returnPage = currentPage > 0 ? currentPage : nil }
+        scheduleReturnExpiry()
+        suppressHide = true
+        let fallback = index?.section(ofHref: h.href).flatMap { index?.locator(section: $0, progression: h.progression) }
+        Task { await surface?.go(toHighlight: h, fallback: fallback) }
+    }
+
+    /// Everything you highlighted, as text to share or paste elsewhere.
+    var notesExport: String {
+        var out = "\(book.title)\(book.author.isEmpty ? "" : " — " + book.author)\n\n"
+        for h in highlights {
+            let where_ = place(of: h)
+            out += "\u{201C}\(h.text)\u{201D}\n"
+            if let n = h.note, !n.isEmpty { out += "Note: \(n)\n" }
+            out += (where_.chapter.isEmpty ? "" : where_.chapter + ", ") + "page \(where_.page)\n\n"
+        }
+        return out
     }
 
     // MARK: Search in the book
@@ -511,7 +601,7 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
                 let text = (line?.string ?? sel.string ?? q).replacingOccurrences(of: "\n", with: " ")
                 let l = i < positions.count ? positions[i] : nil
                 guard let l else { continue }
-                hits.append(SearchHit(locator: l, page: i + 1, chapter: chapterTitle(forPage: i + 1), snippet: Self.snippet(text, q)))
+                hits.append(SearchHit(locator: l, page: i + 1, chapter: chapterTitle(forPage: i + 1), snippet: Self.snippet(text, q), query: q))
             }
             return hits
         }
@@ -524,7 +614,7 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
             for (prog, text) in found {
                 guard let l = index.locator(section: section, progression: prog) else { continue }
                 let page = self.page(for: l)
-                hits.append(SearchHit(locator: l, page: page, chapter: chapterTitle(forPage: page), snippet: Self.snippet(text, q)))
+                hits.append(SearchHit(locator: l, page: page, chapter: chapterTitle(forPage: page), snippet: Self.snippet(text, q), query: q))
             }
         }
         return hits
@@ -577,4 +667,5 @@ struct SearchHit: Identifiable {
     let page: Int
     let chapter: String
     let snippet: AttributedString
+    let query: String
 }

@@ -7,6 +7,16 @@ struct PageAddress: Hashable {
     var page: Int
 }
 
+/// Text picked on a page by pressing and dragging. `start`/`end` index the chapter's text (see `EPUBStyle.textJS`).
+struct TextSelection {
+    var href: String
+    var start: Int
+    var end: Int
+    var text: String
+    var progression: Double
+    var rects: [CGRect]
+}
+
 /// Something that can turn a book into page pictures. The reader (`PagedReaderViewController`) only knows this protocol,
 /// so EPUBs, PDFs and comics all get the same page curl, scrubber and progress saving.
 @MainActor
@@ -43,6 +53,19 @@ protocol PageSource: AnyObject {
     func locator(for a: PageAddress) -> Locator?
     /// The word under a long press, for the dictionary. Only sources with real text can answer.
     func word(at point: CGPoint, on a: PageAddress) async -> String?
+
+    // Highlights and exact places (EPUB only; the defaults do nothing).
+    var supportsSelection: Bool { get }
+    /// The words from `from` to `to` (just the word at `from` when `to` is nil).
+    func select(on a: PageAddress, from: CGPoint, to: CGPoint?) async -> TextSelection?
+    func setHighlights(_ list: [BookHighlight])
+    /// The highlight under a tap, if any.
+    func highlight(at point: CGPoint, on a: PageAddress) -> String?
+    /// The page holding character `offset` of a chapter.
+    func address(forTextOffset offset: Int, href: String) async -> PageAddress?
+    /// The page of the match for `query` closest to `near`; the match is marked until `clearSearchMark()`.
+    func address(forSearch query: String, near: Locator) async -> PageAddress?
+    func clearSearchMark()
 }
 
 extension PageSource {
@@ -50,6 +73,13 @@ extension PageSource {
     func confirmLength(of section: Int, force: Bool) async {}
     func confirmLength(of section: Int) async { await confirmLength(of: section, force: false) }
     func word(at point: CGPoint, on a: PageAddress) async -> String? { nil }
+    var supportsSelection: Bool { false }
+    func select(on a: PageAddress, from: CGPoint, to: CGPoint?) async -> TextSelection? { nil }
+    func setHighlights(_ list: [BookHighlight]) {}
+    func highlight(at point: CGPoint, on a: PageAddress) -> String? { nil }
+    func address(forTextOffset offset: Int, href: String) async -> PageAddress? { nil }
+    func address(forSearch query: String, near: Locator) async -> PageAddress? { nil }
+    func clearSearchMark() {}
 }
 
 /// Maps between pages and Readium "positions" (the numbering the scrubber and saved progress use), the same on every device.

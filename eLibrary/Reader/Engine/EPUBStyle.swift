@@ -17,6 +17,73 @@ enum EPUBStyle {
     static let topInset: CGFloat = 84
     static let bottomInset: CGFloat = 40
 
+    /// Helpers every script that works with text positions starts with. A position is an index into the chapter's text:
+    /// all text nodes in order, leaving out scripts, styles and whitespace-only nodes (the same count the page layout
+    /// uses for where pages start), so it stays the same whatever the screen size or text settings.
+    static let textJS = """
+    const __ebText = () => {
+      const nodes = []; let total = 0;
+      const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) {
+        const tag = n.parentElement ? n.parentElement.tagName : '';
+        if (tag === 'SCRIPT' || tag === 'STYLE' || !n.nodeValue.trim()) continue;
+        nodes.push({ n: n, start: total }); total += n.nodeValue.length;
+      }
+      return { nodes: nodes, total: total };
+    };
+    const __ebPoint = (i, T) => {
+      for (const it of T.nodes) if (i < it.start + it.n.nodeValue.length) return [it.n, Math.max(0, i - it.start)];
+      const l = T.nodes[T.nodes.length - 1];
+      return l ? [l.n, l.n.nodeValue.length] : null;
+    };
+    const __ebRange = (a, b, T) => {
+      const p = __ebPoint(a, T), q = __ebPoint(Math.max(a, b), T);
+      if (!p || !q) return null;
+      const r = document.createRange();
+      try { r.setStart(p[0], p[1]); r.setEnd(q[0], q[1]); } catch (e) { return null; }
+      return r;
+    };
+    const __ebIndexOf = (node, off, T) => {
+      for (const it of T.nodes) if (it.n === node) return it.start + Math.min(off, it.n.nodeValue.length);
+      if (node.nodeType === 1 && node.childNodes[off]) node = node.childNodes[off];
+      for (const it of T.nodes) if (it.n === node || (node.compareDocumentPosition(it.n) & 20)) return it.start;
+      return T.total;
+    };
+    """
+
+    /// Paints the highlights (`marks`: [{s, e, k}]) with the CSS Custom Highlight API, which never touches the page's
+    /// layout. iOS 17.0 and 17.1 don't have it; there the highlights are kept but not drawn.
+    static let marksJS = textJS + """
+    if (!window.CSS || !CSS.highlights || typeof Highlight === 'undefined') return false;
+    const T = __ebText();
+    const groups = {};
+    for (const x of marks) { const r = __ebRange(x.s, x.e, T); if (r) (groups[x.k] = groups[x.k] || new Highlight()).add(r); }
+    for (const k of ['eb-yellow', 'eb-green', 'eb-blue', 'eb-pink', 'eb-note', 'eb-search']) {
+      if (groups[k]) CSS.highlights.set(k, groups[k]); else CSS.highlights.delete(k);
+    }
+    return true;
+    """
+
+    /// The highlight list as the marks script wants it (a note also gets an underline).
+    static func marks(_ list: [BookHighlight], search: (start: Int, end: Int)? = nil) -> [[String: Any]] {
+        var out: [[String: Any]] = []
+        for h in list {
+            out.append(["s": h.start, "e": h.end, "k": "eb-" + h.color])
+            if let n = h.note, !n.isEmpty { out.append(["s": h.start, "e": h.end, "k": "eb-note"]) }
+        }
+        if let search { out.append(["s": search.start, "e": search.end, "k": "eb-search"]) }
+        return out
+    }
+
+    static let highlightCSS = """
+    ::highlight(eb-yellow){background-color:rgba(255,204,0,0.42);}
+    ::highlight(eb-green){background-color:rgba(52,199,89,0.38);}
+    ::highlight(eb-blue){background-color:rgba(10,132,255,0.36);}
+    ::highlight(eb-pink){background-color:rgba(255,55,95,0.34);}
+    ::highlight(eb-note){text-decoration:underline;text-decoration-color:#FF6B2B;text-decoration-thickness:2px;}
+    ::highlight(eb-search){background-color:rgba(255,107,43,0.5);}\n
+    """
+
     static func columns(for p: ReaderPrefs, width: CGFloat) -> Int {
         switch p.columns {
         case .one?: return 1
@@ -66,6 +133,7 @@ enum EPUBStyle {
             h1,h2,h3,h4,h5,h6{break-after:avoid;}\n
             """
         }
+        s += highlightCSS
         s += """
         body,body *{color:\(fg)!important;background-color:transparent!important;}
         a,a *{color:#F5B84A!important;}\n
