@@ -18,13 +18,15 @@ SwiftUI app, iOS 17+ (Liquid Glass on iOS 26+ with a material fallback). No Mac 
 
 ## Core classes, one line each
 
-- `Account` : Z-Library sign-in, search filters, server choice and speed test. `keepFastest(maxAge:)` re-tests all servers at launch, on returning to the app (10 min), every 15 min, after any failover and after a slow answer. `ZAPI.send` fails over on timeouts (12 s), 5xx, 429 and non-JSON answers.
+- `Account` : Z-Library sign-in, search filters and server choice. `pickOnLaunch()` checks up to 10 servers and moves only if one is 30% faster; `verifyForDiscover()` re-checks the current server on opening Discover (at most every 3 min) and changes only if it is down. `ZAPI.send` fails over on timeouts, unknown hosts and browser-check pages; 429 is `APIError.busy` and never causes a switch. Servers keep a running score (`zlib.stats`).
 - `ZAPI` : the Z-Library app API client (mirror failover, login, search, download links). Only `Account`, `Downloads`, `DiscoverStore` and a few views call it.
 - `LibraryStore` : the books on the shelf, covers, progress, and where files are stored (default folder or a user-picked one).
 - `Downloads` : Z-Library downloads into the library (optionally converted first; a network failure fails over to another server and retries once).
 - `Converter` : on-device format conversion (EPUB→PDF/TXT, PDF→EPUB/CBZ/TXT, TXT→EPUB/PDF, FB2→EPUB/PDF/TXT, comics→CBZ/PDF). Picked from the Format chip on a book's page.
 - `Readest` : Readest cloud sign-in, library listing and downloads (a second source of books).
 - `DiscoverStore` : remembers Discover shelves and the last search, merges new books in; also `CoverCache`.
+- `BookInfoCache` : full book details, fetched only when a book is opened (never for every cover on screen: that traffic counts against Z-Library's limits), kept for the 400 most recent.
+- Discover suggestions while typing come from recent searches only; nothing is sent to Z-Library until you search.
 - `FontStore` : Google Fonts search/install and the CSS font declarations handed to the reader.
 - `FilePicker` : the one UIKit document picker that works when sideloaded. **Never use SwiftUI `fileImporter`.**
 - `ReadiumEnv` : shared Readium objects (asset retriever, publication opener).
@@ -51,18 +53,20 @@ Readium is used only to open books (parse, table of contents, positions). Pages 
 - `EPUBSource` keeps a small pool (3) of web views so neighbouring chapters stay laid out and prefetch never reloads one. Page N is shown with a CSS `translateX` (never `scrollLeft`, which clamps on the last page). While photographing a page it also records where each link is, so a tap is a rectangle lookup (`link(at:on:)`).
 - `ReaderModel` is the delegate: it turns settled pages into Readium locators, saves progress, and drives the scrubber.
 
-- Long press asks `PageSource.word(at:on:)` for the word under the finger (EPUB: `caretRangeFromPoint` in the hidden web view) and shows iOS's dictionary (`DictionaryView`). Scroll mode has real text selection, so iOS's own Look Up works there.
-- `ReaderModel.search` reads each chapter's HTML off the main thread, strips it to text and turns each match into a locator (chapter + progression); PDFs use PDFKit's `findString`. Results, bookmarks (`PageMark` on `LocalBook`) and contents share `ReaderIndexSheet`.
+- Text positions: `EPUBStyle.textJS` indexes a chapter's text (all text nodes, minus scripts, styles and whitespace-only nodes, the same count `measureJS` uses for page starts). Highlights, the fold/unfold anchor, search marks and scroll-mode positions all use it, so they hold across screen sizes and settings.
+- Highlights: press and hold, drag, let go for the `UIEditMenuInteraction` menu (Highlight, Note, Copy, Look Up). `EPUBSource.select` returns a `TextSelection`; `BookHighlight` (on `LocalBook.highlights`) stores href + start/end. They are painted with the CSS Custom Highlight API (`EPUBStyle.marksJS`, iOS 17.2+) before each page photo, and their rectangles are recorded like links so a tap opens `HighlightEditor`. The Notes tab of `ReaderIndexSheet` lists them. PDFs keep the old press-to-look-up.
+- Fold/unfold: `EPUBSource.setAnchor` starts a page exactly at the first word that was on screen (the page before ends short, like Kindle). Scroll mode keeps its place by text position too.
+- `ReaderModel.search` reads each chapter's HTML off the main thread to list matches; tapping one finds the exact match in the laid-out chapter (`address(forSearch:near:)`) and marks it until you turn away. PDFs use PDFKit's `findString`. Results, bookmarks (`PageMark` on `LocalBook`) and contents share `ReaderIndexSheet`.
 - Time left: `ReaderModel` learns seconds per position from steady forward turns (shared by all books), adds capped reading time to `LocalBook.readSeconds`, and stores `secondsLeft` for the Library cards.
 
-Not supported by this engine: highlights and notes on paged text (pages are pictures; selection only exists in scroll mode), and the Readium-bundled dyslexia fonts (install Atkinson Hyperlegible or Lexend from Fonts instead).
+Not supported: making highlights in scroll mode (they are shown there), highlights in PDFs, and the Readium-bundled dyslexia fonts (install Atkinson Hyperlegible or Lexend from Fonts instead). TXT books are converted to an EPUB in Caches on first open.
 
 ## Look and controls
 
 `App/Theme.swift` holds the shared sizes, so every screen matches: `controlHeight` 44 (buttons, fields, round icon buttons, following Apple's minimum touch target), `smallControlHeight` 34 (pills inside rows), `tileRadius` 16, `cardRadius` 20, `panelRadius` 28 (reader glass panels). Use `PrimaryButtonStyle` / `SecondaryButtonStyle` (capsules), `GlassIconButton`, `SearchField`, `FieldIconButton`, `.fieldStyle()` and `SheetHeader` (close on the leading side) instead of one-off sizes. Nothing tappable in the top-right corner.
 
 ## Simulator UI test
-`.github/workflows/uitest.yml` (run by hand, optional input `only` = one test) builds for the simulator, opens `Scripts/make-test-epub.py`'s book, drives `Tests/UI/ReaderUITests.swift` and publishes screenshots to the `ci-report` branch under `<branch>/ui/`. The app flag `-freshReaderPrefs` makes it start from default settings at page 1.
+`.github/workflows/duo.yml` (run by hand; input `test`, e.g. `ReaderUITests/testHighlight`) runs one UI test on the iPhone Duo simulator and publishes screenshots to `ci-report` under `main/duo/`. `.github/workflows/uitest.yml` (run by hand, optional input `only` = one test) builds for the simulator, opens `Scripts/make-test-epub.py`'s book, drives `Tests/UI/ReaderUITests.swift` and publishes screenshots to the `ci-report` branch under `<branch>/ui/`. The app flag `-freshReaderPrefs` makes it start from default settings at page 1.
 
 ## Comics (`Comics/`, ported from PanelSnap)
 
