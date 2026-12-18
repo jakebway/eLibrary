@@ -34,6 +34,11 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
 
     @Published var webView: WKWebView?
     @Published var hasPage = false
+    /// The page's own background colour, so the space around the page matches it (the full-screen look).
+    @Published var pageColor: UIColor = .black
+    /// Scrolling down tucks the address bar and buttons away; scrolling up (or the very top) brings them back.
+    @Published var chromeHidden = false
+    private var lastY: CGFloat = 0, travel: CGFloat = 0
     @Published var addressText = ""
     /// The page showing now, so the browser can offer to open a Z-Library book in eLibrary.
     @Published var currentURL: URL?
@@ -126,6 +131,8 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        chromeHidden = false
+        samplePageColor(webView)
         guard let query = pendingSearch else { return }
         let home = URL(string: homeURL)?.host?.replacingOccurrences(of: "www.", with: "")
         guard let host = webView.url?.host?.replacingOccurrences(of: "www.", with: ""), host == home else { return }
@@ -199,6 +206,7 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         wv.uiDelegate = self
         wv.allowsBackForwardNavigationGestures = true
         wv.isOpaque = false
+        wv.scrollView.contentInsetAdjustmentBehavior = .never      // full screen: the page lays itself out, no safe-area push
         wv.backgroundColor = .black
         wv.scrollView.backgroundColor = .black
         observers = [
@@ -207,8 +215,34 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
             wv.observe(\.canGoBack) { [weak self] w, _ in DispatchQueue.main.async { self?.canGoBack = w.canGoBack } },
             wv.observe(\.canGoForward) { [weak self] w, _ in DispatchQueue.main.async { self?.canGoForward = w.canGoForward } },
             wv.observe(\.url) { [weak self] w, _ in DispatchQueue.main.async { self?.urlChanged(w.url) } },
+            wv.scrollView.observe(\.contentOffset) { [weak self] sv, _ in
+                let y = sv.contentOffset.y + sv.adjustedContentInset.top, moving = sv.isDragging || sv.isDecelerating
+                DispatchQueue.main.async { self?.scrolled(to: y, userMoving: moving) }
+            },
         ]
         webView = wv
+    }
+
+    private func scrolled(to y: CGFloat, userMoving: Bool) {
+        let dy = y - lastY
+        lastY = y
+        guard userMoving else { return }
+        if y < 12 { if chromeHidden { chromeHidden = false }; travel = 0; return }
+        if dy > 0 { travel = max(travel, 0) + dy; if travel > 70, !chromeHidden { chromeHidden = true } }
+        else if dy < 0 { travel = min(travel, 0) + dy; if travel < -28, chromeHidden { chromeHidden = false } }
+    }
+
+    /// Reads the page's background colour (body, then the page itself) and adopts it.
+    private func samplePageColor(_ wv: WKWebView) {
+        let js = "(function(){function c(e){return e?getComputedStyle(e).backgroundColor:''}var a=c(document.body),b=c(document.documentElement);"
+            + "function ok(x){return x&&x!=='rgba(0, 0, 0, 0)'&&x!=='transparent'}return ok(a)?a:(ok(b)?b:'')})()"
+        wv.evaluateJavaScript(js) { [weak self] r, _ in
+            guard let str = r as? String else { return }
+            let n = str.replacingOccurrences(of: "[^0-9.,]", with: "", options: .regularExpression).split(separator: ",").compactMap { Double($0) }
+            guard n.count >= 3 else { return }
+            let color = UIColor(red: n[0] / 255, green: n[1] / 255, blue: n[2] / 255, alpha: 1)
+            DispatchQueue.main.async { self?.pageColor = color }
+        }
     }
 
     private func urlChanged(_ url: URL?) {

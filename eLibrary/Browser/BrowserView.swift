@@ -26,14 +26,45 @@ struct BrowserView: View {
     @State private var showBookmarks = false
     @State private var homeText = ""
 
+    /// The address bar shares the status-bar row; the page starts right under it (and runs edge to edge when it tucks away).
+    private func band(_ top: CGFloat) -> CGFloat { max(top, 50) }
+
     var body: some View {
-        VStack(spacing: 0) {
-            topBar
-            content
-            downloadsList
-            toolbar
+        GeometryReader { geo in
+            let top = geo.safeAreaInsets.top, bottom = geo.safeAreaInsets.bottom
+            let hidden = model.chromeHidden && !focused && model.hasPage
+            ZStack(alignment: .top) {
+                Color(uiColor: model.hasPage ? model.pageColor : .black)
+                    .animation(.easeOut(duration: 0.25), value: model.pageColor)
+                content
+                    .padding(.top, hidden ? 0 : band(top))
+                // Tapping the very top edge brings the bars back.
+                if hidden {
+                    Color.clear.frame(height: 28).contentShape(Rectangle()).onTapGesture { model.chromeHidden = false }
+                }
+                topBar
+                    .frame(height: band(top))
+                    .padding(.top, 0)
+                    .opacity(hidden ? 0 : 1).allowsHitTesting(!hidden)
+                if model.isLoading && model.hasPage {
+                    ProgressView(value: model.progress).tint(Theme.accent).scaleEffect(x: 1, y: 0.6)
+                        .padding(.top, hidden ? 0 : band(top)).allowsHitTesting(false)
+                }
+                // Bottom left: what is downloading and notices. Bottom right: the floating controls, where the thumb is.
+                VStack(spacing: 8) {
+                    Spacer()
+                    HStack(alignment: .bottom, spacing: 12) {
+                        VStack(spacing: 8) { bookButton; downloadsList; noticeView }.frame(maxWidth: .infinity)
+                        if !hidden { toolbar.transition(.move(edge: .trailing).combined(with: .opacity)) }
+                        else { Color.clear.frame(width: 0) }
+                    }
+                }
+                .padding(.horizontal, 12).padding(.bottom, max(bottom, 10) + 4)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .animation(.easeOut(duration: 0.16), value: hidden)
         }
-        .background(Theme.bg.ignoresSafeArea())
+        .ignoresSafeArea()
         .preferredColorScheme(.dark)
         .task {
             model.attach(library)
@@ -61,7 +92,7 @@ struct BrowserView: View {
 
     private var topBar: some View {
         HStack(spacing: 10) {
-            GlassIconButton(icon: "xmark") { close() }.accessibilityLabel("Close browser")
+            GlassIconButton(icon: "xmark", size: 42) { close() }.accessibilityLabel("Close browser")
             HStack(spacing: 8) {
                 Image(systemName: "shield.lefthalf.filled")
                     .font(.system(size: 13, weight: .semibold))
@@ -78,16 +109,11 @@ struct BrowserView: View {
                         .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 14).frame(height: Theme.controlHeight)
-            .background(Theme.card, in: Capsule())
+            .padding(.horizontal, 14).frame(height: 42)
+            .glass(Capsule())
         }
-        .padding(.leading, 16).padding(.trailing, 70)        // the Duo's camera sits in the top-right corner
-        .padding(.top, 6).padding(.bottom, 8)
-        .overlay(alignment: .bottom) {
-            if model.isLoading && model.hasPage {
-                ProgressView(value: model.progress).tint(Theme.accent).scaleEffect(x: 1, y: 0.6)
-            }
-        }
+        .padding(.leading, 12).padding(.trailing, 76)        // the Duo's camera sits in the top-right corner
+        .frame(maxHeight: .infinity, alignment: .center)
     }
 
     // MARK: The page
@@ -138,39 +164,39 @@ struct BrowserView: View {
         ZStack {
             if let wv = model.webView { WebHost(webView: wv).opacity(model.hasPage ? 1 : 0) }
             if !model.hasPage { startPage }
-            if let ref = bookOnPage {
-                VStack {
-                    Spacer()
-                    Button { getBook(ref) } label: {
-                        HStack(spacing: 8) {
-                            if fetchingBook { ProgressView().tint(.black) } else { Image(systemName: "books.vertical.fill") }
-                            Text("Get in eLibrary").font(.subheadline.weight(.bold))
-                        }
-                        .foregroundStyle(.black).padding(.horizontal, 20).frame(height: Theme.controlHeight)
-                        .background(Theme.accent, in: Capsule())
-                    }
-                    .buttonStyle(.plain).padding(.bottom, 16)
-                }
-            }
-            if let n = model.notice {
-                VStack {
-                    Spacer()
-                    HStack(spacing: 12) {
-                        Text(n.text).font(.footnote.weight(.medium)).foregroundStyle(.white)
-                        if let url = n.openURL {
-                            Button("Open") { model.webView?.load(URLRequest(url: url)); model.notice = nil }
-                                .font(.footnote.weight(.bold)).foregroundStyle(Theme.accent)
-                        }
-                    }
-                    .padding(.horizontal, 16).frame(minHeight: 40)
-                    .glass(Capsule())
-                    .padding(.bottom, 12)
-                }
-                .transition(.opacity)
-            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(.easeInOut(duration: 0.2), value: model.notice?.id)
+    }
+
+    /// On a Z-Library book page: bring the book into eLibrary.
+    @ViewBuilder private var bookButton: some View {
+        if let ref = bookOnPage {
+            Button { getBook(ref) } label: {
+                HStack(spacing: 8) {
+                    if fetchingBook { ProgressView().tint(.black) } else { Image(systemName: "books.vertical.fill") }
+                    Text("Get in eLibrary").font(.subheadline.weight(.bold))
+                }
+                .foregroundStyle(.black).padding(.horizontal, 20).frame(height: Theme.controlHeight)
+                .background(Theme.accent, in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    @ViewBuilder private var noticeView: some View {
+        if let n = model.notice {
+            HStack(spacing: 12) {
+                Text(n.text).font(.footnote.weight(.medium)).foregroundStyle(.white).lineLimit(2)
+                if let url = n.openURL {
+                    Button("Open") { model.webView?.load(URLRequest(url: url)); model.notice = nil }
+                        .font(.footnote.weight(.bold)).foregroundStyle(Theme.accent)
+                }
+            }
+            .padding(.horizontal, 16).frame(minHeight: 40)
+            .glass(Capsule())
+            .transition(.opacity)
+            .animation(.easeInOut(duration: 0.2), value: model.notice?.id)
+        }
     }
 
     private var startPage: some View {
@@ -198,8 +224,6 @@ struct BrowserView: View {
         VStack(spacing: 6) {
             ForEach(shownDownloads) { downloadRow($0) }
         }
-        .padding(.horizontal, 14)
-        .padding(.top, model.downloads.isEmpty ? 0 : 8)
         .animation(.snappy, value: model.downloads.count)
     }
 
@@ -265,7 +289,7 @@ struct BrowserView: View {
     // MARK: Bottom toolbar
 
     private var toolbar: some View {
-        HStack(spacing: 0) {
+        VStack(spacing: 0) {
             tool("chevron.left", enabled: model.canGoBack) { model.webView?.goBack() }
             tool("chevron.right", enabled: model.canGoForward) { model.webView?.goForward() }
             tool(model.isLoading ? "xmark" : "arrow.clockwise", enabled: model.hasPage) { model.reloadOrStop() }
@@ -286,20 +310,19 @@ struct BrowserView: View {
                 }
                 Button { homeText = model.homeURL; askingHome = true } label: { Label("Set Home Address…", systemImage: "pencil") }
             } label: {
-                Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, minHeight: Theme.controlHeight).contentShape(Rectangle())
+                Image(systemName: "ellipsis").font(.system(size: 18, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: 50, height: 50).contentShape(Rectangle())
             }
         }
-        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
         .glass(Capsule())
-        .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 4)
     }
 
     private func tool(_ icon: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: icon).font(.system(size: 17, weight: .semibold))
+            Image(systemName: icon).font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(enabled ? Color.white : Theme.text3.opacity(0.6))
-                .frame(maxWidth: .infinity, minHeight: Theme.controlHeight).contentShape(Rectangle())
+                .frame(width: 50, height: 50).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
