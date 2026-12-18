@@ -258,6 +258,62 @@ final class ZAPI {
 
     /// Config.getSeedUrls: the plugin's list shuffled, then the downloaded list shuffled; the current server and
     /// duplicates left out; blocked servers only if nothing else is left.
+    // MARK: Server scores
+    //
+    // Each server keeps a running score from every check and real request: a smoothed response time, and a penalty
+    // for recent failures that fades over a few hours. Failover tries the best-scored servers first instead of a random
+    // shuffle, so after the first run it usually lands on a fast, working server in one try.
+
+    private struct Stat: Codable { var ms: Double; var fails: Double; var at: Date }
+    private static let statsKey = "zlib.stats"
+    private lazy var stats: [String: Stat] = {
+        guard let d = UserDefaults.standard.data(forKey: Self.statsKey),
+              let v = try? JSONDecoder().decode([String: Stat].self, from: d) else { return [:] }
+        return v
+    }()
+    private var statsDirty = false
+
+    private func saveStatsSoon() {
+        guard !statsDirty else { return }
+        statsDirty = true
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            statsDirty = false
+            if let d = try? JSONEncoder().encode(stats) { UserDefaults.standard.set(d, forKey: Self.statsKey) }
+        }
+    }
+
+    /// A failure counts less the longer ago it was (half-life two hours).
+    private func decayed(_ st: Stat) -> Double { st.fails * pow(0.5, Date().timeIntervalSince(st.at) / 7200) }
+
+    func record(_ host: String, ms: Int?) {
+        let h = host.lowercased()
+        var st = stats[h] ?? Stat(ms: Double(ms ?? 3000), fails: 0, at: Date())
+        let f = decayed(st)
+        if let ms {
+            st.ms = st.ms * 0.6 + Double(ms) * 0.4
+            st.fails = f * 0.5
+        } else {
+            st.fails = f + 1
+        }
+        st.at = Date()
+        stats[h] = st
+        saveStatsSoon()
+    }
+
+    /// Lower is better: smoothed time, doubled for each recent failure.
+    private func score(_ host: String) -> Double? {
+        guard let st = stats[host.lowercased()] else { return nil }
+        return st.ms * pow(2, decayed(st))
+    }
+
+    /// Known-good servers, best first (for the website search and failover).
+    func preferredHosts(limit: Int) -> [String] {
+        stats.keys.filter { !isBlocked($0) && (decayed(stats[$0]!) < 1) }
+            .sorted { (score($0) ?? .infinity) < (score($1) ?? .infinity) }
+            .prefix(limit).map { $0 }
+    }
+
     func seedHosts(includingCurrent: Bool = false) -> [String] {
         var seen = Set<String>()
         if !includingCurrent, let h = configured.host { seen.insert(h) }
@@ -272,6 +328,9 @@ final class ZAPI {
             }
             out += ok.shuffled(); blocked += bad.shuffled()
         }
+        // Servers with a history go first, best score first; new ones keep the plugin's shuffle after them.
+        let known = out.filter { score($0) != nil }.sorted { score($0)! < score($1)! }
+        out = known + out.filter { score($0) == nil }
         return out.isEmpty ? blocked : out
     }
 
@@ -292,16 +351,7 @@ final class ZAPI {
         let task = Task<String?, Never> { [self] in
             await refreshDomainsIfStale()
             let hosts = seedHosts()
-            var next = 0
-            return await withTaskGroup(of: String?.self) { group -> String? in
-                func addNext() { if next < hosts.count { let h = hosts[next]; next += 1; group.addTask { await Self.healthCheck(h).ms != nil ? h : nil } } }
-                for _ in 0..<3 { addNext() }
-                for await r in group {
-                    if let r { group.cancelAll(); return r }
-                    addNext()
-                }
-                return nil
-            }
+            return await Self.race(hosts)
         }
         discovering = task
         let found = await task.value
@@ -309,6 +359,34 @@ final class ZAPI {
         guard let found else { throw APIError.noServer }
         pin(host: found)
         return found
+    }
+
+    /// Starts the best candidate, then another every 0.6 s while none has answered (at most three in flight, a new one
+    /// whenever one fails). The first to answer wins and the rest are cancelled: fast when the best server is fine,
+    /// and never more than a few requests at once.
+    private static func race(_ hosts: [String]) async -> String? {
+        await withTaskGroup(of: String?.self) { group -> String? in
+            var next = 0, inFlight = 0
+            func addNext() -> Bool {
+                guard next < hosts.count else { return false }
+                let h = hosts[next]; next += 1; inFlight += 1
+                group.addTask { await healthCheck(h).ms != nil ? h : nil }
+                return true
+            }
+            _ = addNext()
+            group.addTask { try? await Task.sleep(nanoseconds: 600_000_000); return "" }      // stagger tick
+            for await r in group {
+                if r == "" {
+                    if inFlight < 3, addNext() { group.addTask { try? await Task.sleep(nanoseconds: 600_000_000); return "" } }
+                    continue
+                }
+                inFlight -= 1
+                if let r { group.cancelAll(); return r }
+                _ = addNext()
+                if inFlight == 0 && next >= hosts.count { group.cancelAll(); return nil }
+            }
+            return nil
+        }
     }
 
     /// Discovery.run, interactive (Settings): probes every server, three at a time, reporting as results come in, then
@@ -328,8 +406,11 @@ final class ZAPI {
             }
         }
         let ranked = Self.ranked(results)
-        let fastest = ranked.filter { $0.ms != nil }.prefix(5)
-        let chosen = fastest.randomElement()?.host
+        // The best scored (history plus this run), picking at random only among servers within 25% of the best, so
+        // load still spreads a little like the plugin's "random of the fastest five" without choosing a slow one.
+        let live = ranked.filter { $0.ms != nil }.map(\.host).sorted { (score($0) ?? .infinity) < (score($1) ?? .infinity) }
+        let best = live.first.flatMap { score($0) } ?? 0
+        let chosen = live.filter { (score($0) ?? .infinity) <= best * 1.25 }.randomElement() ?? live.first
         if let chosen { pin(host: chosen) }
         return (ranked, chosen)
     }
@@ -359,6 +440,12 @@ final class ZAPI {
     /// Api.healthCheck: GET /eapi/info/ok; working when it answers 200 with {"success":1}. A redirect to another host is
     /// checked there instead. A browser check marks the server blocked. Returns the time it took.
     nonisolated static func healthCheck(_ host: String, hops: Int = 0) async -> ServerResult {
+        let r = await probe(host, hops: hops)
+        if hops == 0, !Task.isCancelled { await MainActor.run { ZAPI.shared.record(host, ms: r.ms) } }
+        return r
+    }
+
+    private nonisolated static func probe(_ host: String, hops: Int) async -> ServerResult {
         guard let url = URL(string: "https://\(host)/eapi/info/ok") else { return ServerResult(host: host, ms: nil) }
         var req = URLRequest(url: url, timeoutInterval: 10)
         req.cachePolicy = .reloadIgnoringLocalCacheData
@@ -432,6 +519,7 @@ final class ZAPI {
             }
         }
         let data: Data, http: HTTPURLResponse
+        let t0 = Date()
         do {
             let (d, r) = try await session.data(for: req)
             guard let h = r as? HTTPURLResponse else { throw APIError.badResponse }
@@ -446,6 +534,7 @@ final class ZAPI {
             let discoverable: Set<URLError.Code> = [.timedOut, .cannotFindHost, .dnsLookupFailed, .cannotConnectToHost,
                                                     .networkConnectionLost, .secureConnectionFailed, .httpTooManyRedirects]
             if movedTo?.url.host == base.host { movedTo = nil }           // Config.clearCacheRealUrlIfPinned
+            if discoverable.contains(e.code), let h = base.host { record(h, ms: nil) }
             guard !retried, Self.customOrigin == nil, discoverable.contains(e.code) else { throw e }
             try await failOver()
             return try await send(path, method: method, form: form, authed: authed, accept: accept, retried: true)
@@ -473,6 +562,9 @@ final class ZAPI {
             }
         }
         if http.statusCode == 429 { throw APIError.busy }
+        // A real answer counts toward the server's score (only small calls, so a big page doesn't look like a slow server).
+        if http.statusCode < 500, data.count < 200_000, let h = base.host { record(h, ms: Int(Date().timeIntervalSince(t0) * 1000)) }
+        else if http.statusCode >= 500, let h = base.host { record(h, ms: nil) }
         return Resp(data: data, status: http.statusCode, url: url, headers: http.allHeaderFields)
     }
 
@@ -497,7 +589,8 @@ final class ZAPI {
     /// 2026-12-17, and switched it off 2026-11-23 to 11-26) its website search keeps working, and the zlibrary plugin's
     /// own advice is to search there with the same account.
     func websiteSearchURL(_ query: String) -> URL? {
-        guard let host = base?.host ?? UserDefaults.standard.string(forKey: "zlib.host") else { return nil }
+        guard let host = UserDefaults.standard.string(forKey: "zlib.webhost") ?? base?.host
+                ?? UserDefaults.standard.string(forKey: "zlib.host") else { return nil }
         var allowed = CharacterSet.urlPathAllowed
         allowed.remove(charactersIn: "/?#")
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines).addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
@@ -572,17 +665,12 @@ final class ZAPI {
                 lines.append("\(label): failed, \((error as NSError).localizedDescription)")
             }
         }
-        if let host = origin.host, let url = URL(string: "https://\(host)/s/warm%20bodies") {
-            let t0 = Date()
-            if let html = await WebsiteFetcher.shared.html(for: url, cookies: websiteCookies(for: host)) {
-                let n = WebsiteResults.parse(html, origin: origin).count
-                lines.append("Website search (browser view): \(n) books read, \(Int(Date().timeIntervalSince(t0) * 1000)) ms")
-                if n == 0 {
-                    lines.append("Sample: " + String(html.prefix(240)).replacingOccurrences(of: "\n", with: " "))
-                }
-            } else {
-                lines.append("Website search (browser view): didn't finish loading")
-            }
+        let t0 = Date()
+        do {
+            let r = try await WebsiteFetcher.shared.search(path: "/s/warm%20bodies")
+            lines.append("Website search: \(r.books.count) books on \(r.host), \(Int(Date().timeIntervalSince(t0) * 1000)) ms")
+        } catch {
+            lines.append("Website search: " + ((error as? LocalizedError)?.errorDescription ?? error.localizedDescription))
         }
         if cookie == nil { lines.append("Not signed in, so Search is expected to be refused.") }
         return lines
@@ -671,25 +759,18 @@ final class ZAPI {
         for e in filters.formats { opts.append("extensions%5B%5D=\(e)") }
         if !filters.order.isEmpty, filters.order != "bestmatch" { opts.append("order=\(filters.order)") }
         if page > 1 { opts.append("page=\(page)") }
-        guard let origin = base, let host = origin.host,
-              let url = URL(string: "https://\(host)/s/\(q)" + (opts.isEmpty ? "" : "?" + opts.joined(separator: "&"))) else { throw APIError.noServer }
         websiteIssue = nil
-        // Through a real (hidden) browser view: the website's "Checking your browser" page rejects plain requests.
-        guard let html = await WebsiteFetcher.shared.html(for: url, cookies: websiteCookies(for: host)) else {
-            if Task.isCancelled { throw CancellationError() }
-            websiteIssue = "The website didn't finish loading (it may be showing a browser check). Try again in a moment."
-            throw APIError.badResponse
-        }
-        var books = WebsiteResults.parse(html, origin: origin)
-        // A page with book links we couldn't read is a failure, not "no results".
-        if books.isEmpty, html.contains("/book/") { websiteIssue = "Couldn't read the website's results (\(html.count) characters)."; throw APIError.badResponse }
-        if books.isEmpty, page == 1, !html.localizedCaseInsensitiveContains("nothing") {
-            websiteIssue = "Website search page had no results or isn't the results page (\(html.count) characters). The browser view saw: \(WebsiteFetcher.shared.lastPage)"
-            throw APIError.badResponse
+        let path = "/s/\(q)" + (opts.isEmpty ? "" : "?" + opts.joined(separator: "&"))
+        var books: [ZBook]
+        do { books = try await WebsiteFetcher.shared.search(path: path).books }
+        catch is CancellationError { throw CancellationError() }
+        catch {
+            websiteIssue = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            throw error
         }
         let wanted = Set(filters.formats.map { $0.lowercased() })
         if !wanted.isEmpty { books = books.filter { $0.format.map(wanted.contains) ?? true } }
-        return Page(items: books, hasMore: books.count >= 10)
+        return Page(items: books, hasMore: books.count >= 20)
     }
 
     /// The books you've downloaded on Z-Library (the plugin's "Downloaded" list).
