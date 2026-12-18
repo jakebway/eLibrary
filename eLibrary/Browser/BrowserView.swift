@@ -127,7 +127,7 @@ struct BrowserView: View {
     /// The site's own Download button: the app fetches the book with your account and puts it on the shelf.
     private func sendToLibrary(id: String, hash: String) {
         Task { @MainActor in
-            func say(_ text: String, clearAfter: Double? = nil) {
+            @MainActor func say(_ text: String, clearAfter: Double? = nil) {
                 let n = BrowserNotice(text: text)
                 model.notice = n
                 if let t = clearAfter { Task { @MainActor in try? await Task.sleep(nanoseconds: UInt64(t * 1e9)); if model.notice?.id == n.id { model.notice = nil } } }
@@ -137,7 +137,7 @@ struct BrowserView: View {
             guard let b = try? await ZAPI.shared.book(id: id, hash: hash) else {
                 say("Couldn't get this book. Try the Get in eLibrary button.", clearAfter: 6); return
             }
-            downloads.start(b, library: library, account: account, onDone: { _ in say("Added “\(b.title)” to your library.", clearAfter: 5) })
+            downloads.start(b, library: library, account: account, onDone: { _ in Task { @MainActor in say("Added “\(b.title)” to your library.", clearAfter: 5) } })
             while let st = downloads.states[b.id] {
                 switch st {
                 case .failed(let m): say(m, clearAfter: 6); downloads.dismissError(b); return
