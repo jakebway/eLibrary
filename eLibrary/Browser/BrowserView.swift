@@ -126,11 +126,11 @@ struct BrowserView: View {
 
     /// The site's own Download button: the app fetches the book with your account and puts it on the shelf.
     private func sendToLibrary(id: String, hash: String) {
-        Task {
+        Task { @MainActor in
             func say(_ text: String, clearAfter: Double? = nil) {
                 let n = BrowserNotice(text: text)
                 model.notice = n
-                if let t = clearAfter { Task { try? await Task.sleep(nanoseconds: UInt64(t * 1e9)); if model.notice?.id == n.id { model.notice = nil } } }
+                if let t = clearAfter { Task { @MainActor in try? await Task.sleep(nanoseconds: UInt64(t * 1e9)); if model.notice?.id == n.id { model.notice = nil } } }
             }
             guard account.signedIn else { say("Sign in to Z-Library in Settings to download books.", clearAfter: 5); return }
             say("Getting this book…")
