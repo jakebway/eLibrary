@@ -1,7 +1,7 @@
 Test Case '-[eLibraryUITests.ReaderUITests testHighlight]' started.
 HLTEST menu shown: true
 HLTEST notes: 1 highlight
-Test Case '-[eLibraryUITests.ReaderUITests testHighlight]' passed (107.131 seconds).
-	 Executed 1 test, with 0 failures (0 unexpected) in 107.131 (107.141) seconds
-	 Executed 1 test, with 0 failures (0 unexpected) in 107.131 (107.149) seconds
-	 Executed 1 test, with 0 failures (0 unexpected) in 107.131 (107.156) seconds
+Test Case '-[eLibraryUITests.ReaderUITests testHighlight]' passed (81.399 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 81.399 (81.449) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 81.399 (81.450) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 81.399 (81.454) seconds
