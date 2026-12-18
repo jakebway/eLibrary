@@ -308,7 +308,7 @@ struct LibraryView: View {
             // One cloud button: choose where to get books from.
             Menu {
                 Button { showZLibrary = true } label: { Label("Z-Library", systemImage: "books.vertical") }
-                if readest.signedIn { Button { showReadest = true } label: { Label("Readest", systemImage: "arrow.down.circle") } }
+                if readest.signedIn { Button { showReadest = true } label: { Label("Readest", systemImage: "book") } }
             } label: { chipLabel("Cloud", icon: "icloud.and.arrow.down") }
             .buttonStyle(.plain).accessibilityLabel("Get books from the cloud")
         }

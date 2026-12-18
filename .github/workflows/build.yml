@@ -28,15 +28,23 @@ jobs:
       - name: Check out the code
         uses: actions/checkout@v4
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Restore the build cache
+        uses: actions/cache@v4
+        with:
+          path: build
+          key: build-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: build-${{ runner.os }}-
 
-      - name: Number the build
-        run: |
-          sed -i '' "s/CURRENT_PROJECT_VERSION: '1'/CURRENT_PROJECT_VERSION: '${{ github.run_number }}'/" project.yml
-          grep CURRENT_PROJECT_VERSION project.yml
+      - name: Install XcodeGen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+          HOMEBREW_NO_ANALYTICS: "1"
+        run: command -v xcodegen >/dev/null || brew install xcodegen
 
       - name: Build the app
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
         run: bash Scripts/build-ipa.sh
 
       - name: Save the IPA (Actions artifact)
@@ -46,9 +54,10 @@ jobs:
           name: eLibrary-IPA
           path: eLibrary.ipa
           if-no-files-found: error
+          compression-level: 0
 
       - name: Save the build log
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: build-log

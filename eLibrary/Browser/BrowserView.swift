@@ -293,8 +293,10 @@ struct BrowserView: View {
             tool("chevron.left", enabled: model.canGoBack) { model.webView?.goBack() }
             tool("chevron.right", enabled: model.canGoForward) { model.webView?.goForward() }
             tool(model.isLoading ? "xmark" : "arrow.clockwise", enabled: model.hasPage) { model.reloadOrStop() }
-            tool("house", enabled: true) {
-                if model.homeURL.isEmpty { homeText = ""; askingHome = true } else { model.goHome() }
+            // Two shortcuts: GetComics, and the Z-Library server eLibrary is using now.
+            tool("newspaper", enabled: true) { model.go("https://getcomics.org") }
+            tool("books.vertical", enabled: true) {
+                if let url = ZAPI.shared.base { Task { await model.openZLibrary(url) } }
             }
             Menu {
                 if model.hasPage {

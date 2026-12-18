@@ -7,7 +7,7 @@ SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/null}"
 LOG=build-ipa.log
 
 build() {   # $1 = spec, $2 = log
-  rm -rf build eLibrary.xcodeproj
+  rm -rf eLibrary.xcodeproj              # the build folder is kept (cached between runs) so only what changed is rebuilt
   xcodegen generate --spec "$1" || return 1
   xcodebuild \
     -project eLibrary.xcodeproj \
@@ -18,6 +18,7 @@ build() {   # $1 = spec, $2 = log
     -derivedDataPath build \
     -skipPackagePluginValidation -skipMacroValidation \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+    COMPILER_INDEX_STORE_ENABLE=NO DEBUG_INFORMATION_FORMAT=dwarf SWIFT_COMPILATION_MODE=incremental \
     build 2>&1 | tee "$2"
   return ${PIPESTATUS[0]}
 }
@@ -65,6 +66,12 @@ if [ -z "$APP" ]; then
   exit 1
 fi
 
+# Work on a copy of the app, so the cached build folder is never modified.
+rm -rf Payload eLibrary.ipa
+mkdir Payload
+cp -R "$APP" Payload/
+APP="Payload/$(basename "$APP")"
+
 # iPhone Duo (iOS 27) lays out apps linked against an older SDK with a blank strip on the right.
 # Stamping the binary as linked against SDK 27.1 turns on the native full-screen layout (same trick as PanelSnap).
 BIN="$APP/eLibrary"
@@ -81,10 +88,9 @@ for kv in "DTPlatformVersion:27.1" "DTSDKName:iphoneos27.1"; do
   k="${kv%%:*}"; v="${kv#*:}"
   /usr/libexec/PlistBuddy -c "Set :$k $v" "$PL" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :$k string $v" "$PL" || true
 done
+# The build number is stamped here, not in project.yml, so it never forces a recompile.
+if [ -n "${BUILD_NUMBER:-}" ]; then /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "$PL" || true; fi
 /usr/libexec/PlistBuddy -c "Print :UIFileSharingEnabled" "$PL" || true
 
-rm -rf Payload eLibrary.ipa
-mkdir Payload
-cp -R "$APP" Payload/
 zip -qry eLibrary.ipa Payload
 ls -lh eLibrary.ipa
