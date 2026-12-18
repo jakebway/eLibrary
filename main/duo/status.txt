@@ -1,11 +1,7 @@
-Test Case '-[eLibraryUITests.ReaderUITests testPageNumbers]' started.
-PAGETEST debug open: (no debug)
-PAGETEST start: Optional((page: 1, total: 84))
-PAGETEST pages: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
-PAGETEST debug read: counts=14,14,14,14,14,14 log=r0=14 m1=14 m2=14 m3=14 m4=14 m5=14
-PAGETEST debug reopen: (no debug)
-PAGETEST before=Optional((page: 11, total: 84)) after=Optional((page: 11, total: 84))
-Test Case '-[eLibraryUITests.ReaderUITests testPageNumbers]' passed (222.943 seconds).
-	 Executed 1 test, with 0 failures (0 unexpected) in 222.943 (222.975) seconds
-	 Executed 1 test, with 0 failures (0 unexpected) in 222.943 (222.982) seconds
-	 Executed 1 test, with 0 failures (0 unexpected) in 222.943 (222.987) seconds
+Test Case '-[eLibraryUITests.ReaderUITests testHighlight]' started.
+HLTEST menu shown: true
+HLTEST notes: 1 highlight
+Test Case '-[eLibraryUITests.ReaderUITests testHighlight]' passed (107.131 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 107.131 (107.141) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 107.131 (107.149) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 107.131 (107.156) seconds
