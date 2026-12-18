@@ -155,6 +155,7 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         let place = lastLocator
         layoutTask = Task { [weak self] in
             guard let self else { return }
+            source.setAnchor(place)          // the first word on screen stays the first word, e.g. when the phone unfolds or folds
             source.configure(prefs: prefs, size: configuredSize)
             let start: PageAddress
             if let place, let a = await source.address(for: place) { start = a } else { start = PageAddress(section: 0, page: 0) }

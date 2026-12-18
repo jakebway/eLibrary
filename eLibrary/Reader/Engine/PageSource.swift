@@ -17,6 +17,9 @@ protocol PageSource: AnyObject {
     func attach(to host: UIView)
     /// Called when the page size or any reading setting changes. Forgets everything laid out so far.
     func configure(prefs: ReaderPrefs, size: CGSize)
+    /// Called just before `configure`: the spot whose first word must stay the first word on the page after the new
+    /// layout (Kindle-style: the page before it simply ends a little short). Sources with fixed pages ignore it.
+    func setAnchor(_ locator: Locator?)
 
     func knownPageCount(in section: Int) -> Int?
     func pageCount(in section: Int) async -> Int
@@ -43,6 +46,7 @@ protocol PageSource: AnyObject {
 }
 
 extension PageSource {
+    func setAnchor(_ locator: Locator?) {}
     func confirmLength(of section: Int, force: Bool) async {}
     func confirmLength(of section: Int) async { await confirmLength(of: section, force: false) }
     func word(at point: CGPoint, on a: PageAddress) async -> String? { nil }

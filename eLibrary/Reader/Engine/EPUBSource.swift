@@ -69,6 +69,8 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         var generation = -1
         var lastUsed = 0
         var navigation: CheckedContinuation<Bool, Never>?
+        /// The anchor split applied to this chapter's page (nil: the chapter is as the book has it).
+        var anchorKey: Double?
         init(web: WKWebView) { self.web = web }
     }
 
@@ -108,6 +110,11 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     private static let debugging = ProcessInfo.processInfo.arguments.contains("-pageDebug")
     private let images = NSCache<NSString, UIImage>()
     private var linkRects: [String: [LinkRect]] = [:]
+    /// Where the new layout must start a page: (chapter, how far through its text). See `anchorJS`.
+    private var anchor: (section: Int, progression: Double)?
+    private var pendingAnchor: (section: Int, progression: Double)?
+    /// The page the anchor landed on, per chapter.
+    private var anchorPages: [Int: Int] = [:]
 
     private static let maxSlots = 3
 
@@ -125,7 +132,18 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
 
     func attach(to host: UIView) { self.host = host }
 
+    func setAnchor(_ locator: Locator?) {
+        guard let locator, let s = index.section(ofHref: locator.href.string) else { pendingAnchor = nil; return }
+        let p = index.progression(of: locator)
+        pendingAnchor = p > 0.000001 && p < 1 ? (s, p) : nil
+    }
+
+    private func anchorKey(for section: Int) -> Double? { anchor?.section == section ? anchor?.progression : nil }
+
     func configure(prefs: ReaderPrefs, size: CGSize) {
+        anchor = pendingAnchor
+        pendingAnchor = nil
+        anchorPages = [:]
         self.prefs = prefs
         self.size = CGSize(width: size.width.rounded(.down), height: size.height.rounded(.down))   // whole points, so page N starts exactly at N * width
         generation += 1
@@ -292,14 +310,15 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         if slot.section == section, slot.generation == generation, counts[section] != nil { return slot }
         let gen = generation
         var result: [String: Any]?
-        if slot.section != section {
+        // A chapter that is (or was) split for an anchor is loaded fresh, so an old split never lingers.
+        if slot.section != section || slot.anchorKey != nil || anchorKey(for: section) != nil {
             slot.section = nil
             let r = await load(section, into: slot)
             guard r.loaded else { return nil }        // nothing recorded: a failed load must never pass for a 1-page chapter
             slot.section = section
             result = r.result
         } else {
-            result = await style(slot)
+            result = await style(slot, section: section)
         }
         // A measurement that failed (the page's script was interrupted) is never trusted: load the chapter again and
         // measure once more. Recording "1 page" here is what used to make the reader skip to the next chapter.
@@ -338,10 +357,11 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     /// Loads and styles a chapter in `slot`, falling back to plain HTML when the chapter isn't valid XHTML.
     /// Returns false when the chapter couldn't be loaded at all; otherwise the measurement (nil if the page's script failed).
     private func load(_ section: Int, into slot: Slot) async -> (loaded: Bool, result: [String: Any]?) {
+        slot.anchorKey = nil
         guard let url = chapterURL(section, html: false), await navigate(slot, url) else { return (false, nil) }
-        var result = await style(slot)
+        var result = await style(slot, section: section)
         if (result?["parseError"] as? Bool) == true, let url = chapterURL(section, html: true), await navigate(slot, url) {
-            result = await style(slot)
+            result = await style(slot, section: section)
         }
         return (true, result)
     }
@@ -353,6 +373,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         let changed = counts[section] != n || starts[section] != st
         counts[section] = n
         starts[section] = st
+        if let ap = (result?["anchorPage"] as? NSNumber)?.intValue { anchorPages[section] = min(max(0, ap), n - 1) }
         if changed { scheduleSave(); onMeasured?() }
     }
 
@@ -396,6 +417,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         for (k, v) in f.counts { if let i = Int(k) { counts[i] = v } }
         for (k, v) in f.starts { if let i = Int(k), let n = counts[i], v.count == n { starts[i] = v } }
         for i in counts.keys where starts[i] == nil { counts[i] = nil }
+        if let a = anchor { counts[a.section] = nil; starts[a.section] = nil }      // split for the anchor: measured live
         if Self.debugging { debugLog.append("cache:" + counts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ",")) }
     }
 
@@ -409,9 +431,10 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
 
     private func saveCache() {
         guard let url = cacheURL else { return }
+        let skip = anchor?.section
         let f = CacheFile(sig: cacheSig,
-                          counts: Dictionary(uniqueKeysWithValues: counts.map { (String($0.key), $0.value) }),
-                          starts: Dictionary(uniqueKeysWithValues: starts.map { (String($0.key), $0.value) }))
+                          counts: Dictionary(uniqueKeysWithValues: counts.filter { $0.key != skip }.map { (String($0.key), $0.value) }),
+                          starts: Dictionary(uniqueKeysWithValues: starts.filter { $0.key != skip }.map { (String($0.key), $0.value) }))
         if let d = try? JSONEncoder().encode(f) { try? d.write(to: url, options: .atomic) }
     }
 
@@ -447,7 +470,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     /// What has been laid out so far, for page numbering.
     func layoutSnapshot() -> (counts: [Int: Int], starts: [Int: [Double]]) { (counts, starts) }
 
-    private func style(_ slot: Slot) async -> [String: Any]? {
+    private func style(_ slot: Slot, section: Int) async -> [String: Any]? {
         let css = EPUBStyle.css(prefs: prefs, size: size, fonts: fonts)
         _ = await run(slot, """
         const d = document, h = d.head || d.documentElement;
@@ -458,8 +481,96 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         if (!s) { s = d.createElement('style'); s.id = 'eb-style'; h.appendChild(s); }
         s.textContent = css;
         """, ["css": css])
-        return await measureAgreed(slot)
+        guard let key = anchorKey(for: section) else { return await measureAgreed(slot) }
+        // Kindle-style anchoring: start a page exactly at the anchored word, so it stays the first word on screen.
+        slot.anchorKey = key
+        guard (await run(slot, Self.anchorJS, ["frac": key]) as? Bool) == true else { return await measureAgreed(slot) }
+        var r = await measureAgreed(slot)
+        // With two columns per screen the word may have landed in the right-hand column: push it to the next screen.
+        if (await run(slot, Self.anchorColumnJS) as? Bool) == true { r = await measureAgreed(slot) }
+        if var res = r, let page = (await run(slot, Self.anchorPageJS) as? NSNumber)?.intValue {
+            res["anchorPage"] = page
+            return res
+        }
+        return r
     }
+
+    /// Finds the character `frac` of the way through the chapter's text (counted exactly like `measureJS`), steps back
+    /// to the start of its word, and makes that word begin a new column: the paragraph is split in two there and the
+    /// second half gets a forced column break. The page before it simply ends a little early (as Kindle does).
+    private static let anchorJS = """
+    document.body.style.transform = 'none';
+    const nodes = []; let total = 0;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const tag = n.parentElement ? n.parentElement.tagName : '';
+      if (tag === 'SCRIPT' || tag === 'STYLE' || !n.nodeValue.trim()) continue;
+      nodes.push({ n: n, start: total }); total += n.nodeValue.length;
+    }
+    if (!total || frac <= 0) return false;
+    const target = Math.min(total - 1, Math.round(frac * total));
+    let node = null, off = 0;
+    for (const it of nodes) { if (target < it.start + it.n.nodeValue.length) { node = it.n; off = target - it.start; break; } }
+    if (!node) return false;
+    const t = node.nodeValue;
+    while (off > 0 && !/\\s/.test(t[off - 1])) off--;
+    while (off < t.length && /\\s/.test(t[off])) off++;
+    if (off >= t.length) return false;
+    const inline = e => { const d = getComputedStyle(e).display || ''; return d.startsWith('inline') || d === 'contents'; };
+    let block = node.parentElement;
+    while (block && block !== document.body && inline(block)) block = block.parentElement;
+    if (!block) return false;
+    const pre = document.createRange();
+    pre.setStart(block, 0); pre.setEnd(node, off);
+    let mark = block;
+    if (block === document.body || pre.toString().trim().length > 0) {
+      const r = document.createRange();
+      r.setStart(node, off); r.setEnd(block, block.childNodes.length);
+      const frag = r.extractContents();
+      const c = block === document.body ? document.createElement('div') : block.cloneNode(false);
+      if (c.removeAttribute) c.removeAttribute('id');
+      c.appendChild(frag);
+      if (block === document.body) block.appendChild(c); else block.after(c);
+      if (block !== document.body) {
+        for (const k of ['margin-bottom', 'padding-bottom', 'border-bottom-width']) block.style.setProperty(k, '0', 'important');
+        for (const k of ['text-indent', 'margin-top', 'padding-top', 'border-top-width']) c.style.setProperty(k, '0', 'important');
+        if (c.tagName === 'LI') c.style.setProperty('list-style-type', 'none', 'important');
+      }
+      c.setAttribute('data-eb-cont', '');
+      mark = c;
+      if (!document.getElementById('eb-cont-style')) {
+        const st = document.createElement('style'); st.id = 'eb-cont-style';
+        st.textContent = '[data-eb-cont]::first-letter{font-size:inherit!important;float:none!important;line-height:inherit!important;margin:0!important;padding:0!important;}';
+        (document.head || document.documentElement).appendChild(st);
+      }
+    }
+    mark.setAttribute('data-eb-anchor', '');
+    mark.style.setProperty('-webkit-column-break-before', 'always', 'important');
+    mark.style.setProperty('break-before', 'column', 'important');
+    return true;
+    """
+
+    /// True if it had to add a second break because the anchor sat in the right-hand column of a two-column screen.
+    private static let anchorColumnJS = """
+    document.body.style.transform = 'none';
+    const a = document.querySelector('[data-eb-anchor]');
+    const r = a && a.getClientRects()[0];
+    if (!r) return false;
+    const w = window.innerWidth, x = r.left - Math.floor((r.left + 1) / w) * w;
+    if (x < w / 2) return false;
+    const pad = document.createElement('div');
+    pad.style.cssText = 'height:1px!important;margin:0!important;padding:0!important;-webkit-column-break-before:always!important;break-before:column!important;';
+    a.before(pad);
+    return true;
+    """
+
+    private static let anchorPageJS = """
+    document.body.style.transform = 'none';
+    const a = document.querySelector('[data-eb-anchor]');
+    const r = a && a.getClientRects()[0];
+    return r ? Math.floor((r.left + 1) / window.innerWidth) : null;
+    """
+
 
     /// Measures until two readings in a row agree, and only when the page is as wide as the screen. A reading taken
     /// while the web view was still settling (the cause of the same chapter counting 7 pages one time and 14 the next)
@@ -602,6 +713,9 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         guard let s = index.section(ofHref: locator.href.string) else { return nil }
         let n = await pageCount(in: s)
         let p = index.progression(of: locator)
+        if let a = anchor, a.section == s, abs(a.progression - p) < 1e-9, let ap = anchorPages[s] {
+            return PageAddress(section: s, page: min(ap, n - 1))       // the page that now starts with the anchored word
+        }
         if let st = starts[s], st.count == n {
             // The last page that starts at or before the saved spot in the text.
             var page = 0
