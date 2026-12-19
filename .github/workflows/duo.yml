@@ -59,6 +59,8 @@ jobs:
           python3 Scripts/make-test-epub.py "$DATA/Documents/Books/UITest Book.epub" >/dev/null || true
       - name: Start screen recording
         run: |
+          nohup xcrun simctl spawn "${{ steps.sim.outputs.udid }}" log stream --style compact --level debug --predicate 'eventMessage CONTAINS "RELAYOUT"' > /tmp/relayout.log 2>&1 &
+          echo $! > /tmp/log.pid
           nohup xcrun simctl io "${{ steps.sim.outputs.udid }}" recordVideo --codec h264 --force /tmp/duo.mov > /tmp/rec.log 2>&1 &
           echo $! > /tmp/rec.pid
           sleep 2
@@ -74,7 +76,8 @@ jobs:
         if: always()
         run: |
           mkdir -p report/duo
-          xcrun simctl spawn "${{ steps.sim.outputs.udid }}" log show --last 20m --style compact --predicate 'eventMessage CONTAINS "RELAYOUT"' 2>/dev/null | grep RELAYOUT | sed 's/^.*RELAYOUT/RELAYOUT/' > report/duo/relayout.txt || true
+          kill "$(cat /tmp/log.pid)" 2>/dev/null || true
+          grep "RELAYOUT oldWords" /tmp/relayout.log | sed 's/^.*RELAYOUT/RELAYOUT/' > report/duo/relayout.txt || true
           kill -INT "$(cat /tmp/rec.pid)" 2>/dev/null || true
           sleep 4
           if [ -s /tmp/duo.mov ]; then
