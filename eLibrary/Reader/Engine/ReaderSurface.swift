@@ -96,6 +96,12 @@ class ReaderSurfaceViewController: UIViewController, UIGestureRecognizerDelegate
         view.addSubview(snap)
         cover = snap
         setContentHidden(true)
+        // The page never sits still while the new layout is worked out: it eases back a touch, as if lifted, and the
+        // words then glide out of that state (see `playMorph`), so the whole turn reads as one continuous motion.
+        UIView.animate(withDuration: 0.7, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+            snap.transform = CGAffineTransform(scaleX: 0.96, y: 0.96)
+            snap.alpha = 0.82
+        }
         // If the new layout never arrives (the size changed back, say), don't leave the still up for ever.
         coverTimeout?.cancel()
         coverTimeout = Task { [weak self] in

@@ -271,10 +271,18 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         let ghostView = UIImageView(image: ghost)
         ghostView.frame = CGRect(origin: off, size: oldSize)
         container.addSubview(ghostView)
+        // Pick up exactly where the still's slow "lift" has got to, then settle back to full size while the words glide.
+        let lift = cover?.layer.presentation()
+        container.transform = lift?.affineTransform() ?? .identity
+        container.alpha = CGFloat(lift?.opacity ?? 1)
         view.addSubview(container)
         view.bringSubviewToFront(selectionView)
         view.bringSubviewToFront(container)
         dropCover()
+        UIView.animate(withDuration: 0.55, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
+            container.transform = .identity
+            container.alpha = 1
+        }
         pageView.alpha = 0
         selectionView.alpha = 1
 
