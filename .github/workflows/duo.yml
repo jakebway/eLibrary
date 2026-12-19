@@ -74,6 +74,7 @@ jobs:
         if: always()
         run: |
           mkdir -p report/duo
+          xcrun simctl spawn "${{ steps.sim.outputs.udid }}" log show --last 20m --style compact --predicate 'eventMessage CONTAINS "RELAYOUT"' 2>/dev/null | grep RELAYOUT | sed 's/^.*RELAYOUT/RELAYOUT/' > report/duo/relayout.txt || true
           kill -INT "$(cat /tmp/rec.pid)" 2>/dev/null || true
           sleep 4
           if [ -s /tmp/duo.mov ]; then

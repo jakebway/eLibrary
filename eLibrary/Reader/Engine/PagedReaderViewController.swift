@@ -199,25 +199,35 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         layoutTask?.cancel()
         if pageVC != nil, !busyTurning { freeze() }      // a new size already froze the page; a text-size or theme change does it here
         let place = lastLocator
+        let t0 = CACurrentMediaTime()
         layoutTask = Task { [weak self] in
             guard let self else { return }
             // The old words are being collected (started the moment the page froze); the old layout must outlive that.
             if let t = captureTask { await t.value }
             guard !Task.isCancelled else { return }
+            let t1 = CACurrentMediaTime()
             source.setAnchor(place)          // the first word on screen stays the first word, e.g. when the phone unfolds or folds
             source.configure(prefs: prefs, size: configuredSize)
             let start: PageAddress
             if let place, let a = await source.address(for: place) { start = a } else { start = PageAddress(section: 0, page: 0) }
+            let t2 = CACurrentMediaTime()
             // Lay out and draw the page first; the old page stays on screen until the new one is ready.
             _ = await source.pageCount(in: start.section)
+            let t3 = CACurrentMediaTime()
             let newImage = await source.render(start)
             guard !Task.isCancelled else { return }
+            let t4 = CACurrentMediaTime()
             let newWords = morphStart != nil ? await source.wordBoxes(on: start) : []
             guard !Task.isCancelled else { return }
+            let t5 = CACurrentMediaTime()
             rebuildPageController()
             await show(start)
             releasePinch()
             layoutTask = nil
+            let t6 = CACurrentMediaTime()
+            func ms(_ a: Double, _ b: Double) -> Int { Int((b - a) * 1000) }
+            NSLog("RELAYOUT oldWords=%d configure+address=%d pageCount=%d render=%d newWords=%d build+show=%d total=%d",
+                  ms(t0, t1), ms(t1, t2), ms(t2, t3), ms(t3, t4), ms(t4, t5), ms(t5, t6), ms(t0, t6))
             await finishResize(newImage: newImage, newWords: newWords)
         }
     }
