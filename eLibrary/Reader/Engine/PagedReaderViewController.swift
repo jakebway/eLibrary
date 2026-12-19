@@ -138,7 +138,7 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         let size = view.bounds.size
         // The hidden web views only draw once they are inside a window, so wait until the reader is on screen.
         guard view.window != nil, size.width > 0, size.height > 0, size != configuredSize || configuredPrefs != prefs else {
-            if cover != nil, layoutTask == nil { morphStart = nil; thaw() }      // the size came back to what it was: nothing to wait for
+            if cover != nil, layoutTask == nil { morphStart = nil; captureTask = nil; thaw() }      // the size came back to what it was: nothing to wait for
             return
         }
         // Only the turn style changed: swap the page controller in place, nothing needs laying out again.
@@ -178,24 +178,31 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         var captured = false
     }
     private var morphStart: MorphStart?
+    private var captureTask: Task<Void, Never>?
+
+    /// The page freezes the moment the window starts to turn or resize, so the old words are collected then, while the
+    /// window is still moving, instead of making the new layout wait for them.
+    override func freeze() {
+        super.freeze()
+        guard morphStart == nil, cover != nil, let a = current, let img = source.cachedImage(a) else { return }
+        morphStart = MorphStart(image: img, address: a)
+        captureTask = Task { [weak self] in
+            guard let self else { return }
+            let words = await source.wordBoxes(on: a)
+            morphStart?.words = words
+            morphStart?.captured = true
+        }
+    }
 
     /// Lays the book out again for the current size and settings and returns to the same place.
     private func relayout() {
         layoutTask?.cancel()
         if pageVC != nil, !busyTurning { freeze() }      // a new size already froze the page; a text-size or theme change does it here
-        // Keep the old page and its words for the morph (only the first of several quick relayouts has the true "before").
-        if morphStart == nil, cover != nil, let a = current, let img = source.cachedImage(a) {
-            morphStart = MorphStart(image: img, address: a)
-        }
         let place = lastLocator
         layoutTask = Task { [weak self] in
             guard let self else { return }
-            if var m = morphStart, !m.captured {
-                // Still the old layout here: ask where each word is before it is thrown away.
-                m.words = await source.wordBoxes(on: m.address)
-                m.captured = true
-                morphStart = m
-            }
+            // The old words are being collected (started the moment the page froze); the old layout must outlive that.
+            if let t = captureTask { await t.value }
             guard !Task.isCancelled else { return }
             source.setAnchor(place)          // the first word on screen stays the first word, e.g. when the phone unfolds or folds
             source.configure(prefs: prefs, size: configuredSize)
@@ -218,9 +225,9 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
     private func finishResize(newImage: UIImage?, newWords: [WordBox]) async {
         let start = morphStart
         morphStart = nil
+        captureTask = nil
         guard let m = start, cover != nil, newImage != nil, !m.words.isEmpty, !newWords.isEmpty,
               !UIAccessibility.isReduceMotionEnabled else { thaw(); return }
-        await waitForTransition()          // the window's own turn first, so the morph starts from the page at rest
         guard cover != nil else { return }
         if !playMorph(from: m, newWords: newWords) { thaw() }
     }
@@ -261,7 +268,7 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         pageView.alpha = 0
         selectionView.alpha = 1
 
-        let D: CFTimeInterval = 0.62
+        let D: CFTimeInterval = 0.55
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for p in pairs {
@@ -287,7 +294,7 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
             grow.duration = D; grow.timingFunction = move.timingFunction
             let fade = CABasicAnimation(keyPath: "opacity")
             fade.fromValue = 1; fade.toValue = 0
-            fade.beginTime = l.convertTime(CACurrentMediaTime(), from: nil) + D * 0.8; fade.duration = D * 0.2
+            fade.beginTime = l.convertTime(CACurrentMediaTime(), from: nil) + D * 0.78; fade.duration = D * 0.22
             fade.fillMode = .backwards
             for a in [move, grow] { a.fillMode = .backwards }
             l.add(move, forKey: "move"); l.add(grow, forKey: "grow"); l.add(fade, forKey: "fade")
@@ -295,7 +302,7 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         }
         CATransaction.commit()
         UIView.animate(withDuration: D * 0.55, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) { ghostView.alpha = 0 }
-        UIView.animate(withDuration: D * 0.5, delay: D * 0.5, options: [.curveEaseIn, .allowUserInteraction]) { pageView.alpha = 1 }
+        UIView.animate(withDuration: D * 0.3, delay: D * 0.7, options: [.curveLinear, .allowUserInteraction]) { pageView.alpha = 1 }
         Task { [weak container, weak pageView] in
             try? await Task.sleep(nanoseconds: UInt64((D + 0.1) * 1_000_000_000))
             container?.removeFromSuperview()
