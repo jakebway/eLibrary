@@ -49,6 +49,58 @@ class ReaderSurfaceViewController: UIViewController, UIGestureRecognizerDelegate
     /// Goes to the page of a search match, marking it, where the surface can.
     func go(toSearch query: String, near l: Locator) async { await go(to: l) }
 
+    // MARK: Smooth resizing
+    //
+    // Folding, unfolding and turning the phone change the page size, and the pages are pictures that have to be laid out
+    // again for it. Stretching the old picture while that happens (and then swapping it) looks broken, so the old page is
+    // frozen as a picture at its old size, held in the middle while the window moves, and cross-faded into the new page
+    // once that is ready. (The same trick UIKit's own rotation uses: old and new states cross-fade rather than morph.)
+
+    private(set) var cover: UIView?
+    private var coverTimeout: Task<Void, Never>?
+
+    /// Subclasses say whether this new size means laying the book out again.
+    func needsRelayout(for size: CGSize) -> Bool { false }
+    /// Subclasses hide or show the live content (the cover stands in for it).
+    func setContentHidden(_ hidden: Bool) {}
+
+    override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: coordinator)
+        guard isViewLoaded, view.window != nil, size != view.bounds.size, needsRelayout(for: size) else { return }
+        freeze()
+    }
+
+    /// Puts a still of the current page over the reader until `thaw()`.
+    func freeze() {
+        guard cover == nil, view.transform == .identity, let snap = view.snapshotView(afterScreenUpdates: false) else { return }
+        snap.frame = view.bounds
+        snap.autoresizingMask = [.flexibleLeftMargin, .flexibleRightMargin, .flexibleTopMargin, .flexibleBottomMargin]
+        snap.isUserInteractionEnabled = false
+        view.addSubview(snap)
+        cover = snap
+        setContentHidden(true)
+        // If the new layout never arrives (the size changed back, say), don't leave the still up for ever.
+        coverTimeout?.cancel()
+        coverTimeout = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            if !Task.isCancelled { self?.thaw() }
+        }
+    }
+
+    /// Fades the still away to show the freshly laid-out page.
+    func thaw() {
+        guard let c = cover else { return }
+        cover = nil
+        coverTimeout?.cancel()
+        setContentHidden(false)
+        UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
+            c.alpha = 0
+        } completion: { _ in c.removeFromSuperview() }
+    }
+
+    /// Keeps the still above views added after it.
+    func raiseCover() { if let c = cover { view.bringSubviewToFront(c) } }
+
     func installCommonGestures() {
         view.addGestureRecognizer(UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:))))
         let brightness = UIPanGestureRecognizer(target: self, action: #selector(brightnessPan(_:)))

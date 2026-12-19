@@ -137,7 +137,10 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         super.viewDidLayoutSubviews()
         let size = view.bounds.size
         // The hidden web views only draw once they are inside a window, so wait until the reader is on screen.
-        guard view.window != nil, size.width > 0, size.height > 0, size != configuredSize || configuredPrefs != prefs else { return }
+        guard view.window != nil, size.width > 0, size.height > 0, size != configuredSize || configuredPrefs != prefs else {
+            if cover != nil, layoutTask == nil { thaw() }      // the size came back to what it was: nothing to wait for
+            return
+        }
         // Only the turn style changed: swap the page controller in place, nothing needs laying out again.
         if size == configuredSize, var old = configuredPrefs, let a = current, pageVC != nil {
             old.turn = prefs.turn
@@ -170,6 +173,7 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
     /// Lays the book out again for the current size and settings and returns to the same place.
     private func relayout() {
         layoutTask?.cancel()
+        if pageVC != nil, !busyTurning { freeze() }      // a new size already froze the page; a text-size or theme change does it here
         let place = lastLocator
         layoutTask = Task { [weak self] in
             guard let self else { return }
@@ -184,7 +188,16 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
             rebuildPageController()
             await show(start)
             releasePinch()
+            layoutTask = nil
+            thaw()
         }
+    }
+
+    override func needsRelayout(for size: CGSize) -> Bool { size != configuredSize && pageVC != nil }
+
+    override func setContentHidden(_ hidden: Bool) {
+        pageVC?.view.alpha = hidden ? 0 : 1
+        selectionView.alpha = hidden ? 0 : 1
     }
 
     private func rebuildPageController() {
@@ -205,6 +218,7 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         view.addSubview(vc.view)
         vc.didMove(toParent: self)
         view.bringSubviewToFront(selectionView)
+        raiseCover()
         // Taps are handled by this class (so the middle shows the menus); the page controller keeps only its drag.
         for g in vc.gestureRecognizers where g is UITapGestureRecognizer { g.isEnabled = false }
         pageVC = vc

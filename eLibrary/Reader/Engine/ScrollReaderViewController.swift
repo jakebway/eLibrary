@@ -64,11 +64,18 @@ final class ScrollReaderViewController: ReaderSurfaceViewController, WKNavigatio
         super.viewDidLayoutSubviews()
         let w = view.bounds.width
         defer { lastWidth = w }
-        guard lastWidth > 0, abs(w - lastWidth) > 1, pending == nil, !loading else { return }
+        guard lastWidth > 0, abs(w - lastWidth) > 1, pending == nil, !loading else {
+            if cover != nil, !loading, pending == nil { thaw() }
+            return
+        }
         // Folded or unfolded: lay the chapter out for the new width and put the same words back at the top.
         let p = lastProg
-        Task { await restyle(); await scroll(to: p, fragment: nil) }
+        freeze()
+        Task { await restyle(); await scroll(to: p, fragment: nil); thaw() }
     }
+
+    override func needsRelayout(for size: CGSize) -> Bool { lastWidth > 0 && abs(size.width - lastWidth) > 1 }
+    override func setContentHidden(_ hidden: Bool) { web?.alpha = hidden ? 0 : 1 }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
@@ -88,6 +95,7 @@ final class ScrollReaderViewController: ReaderSurfaceViewController, WKNavigatio
         await scroll(to: progression, fragment: fragment)
         lastProg = progression
         report()
+        thaw()
     }
 
     private func navigate(_ url: URL) async -> Bool {
