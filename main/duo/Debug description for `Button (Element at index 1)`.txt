@@ -1,5 +1,0 @@
-Query chain:
- →Find: Target Application 'com.jakebway.elibrary'
-  ↪︎Find: Descendants matching type Button
-    ↪︎Find: Elements matching predicate 'label == "A"'
-      ↪︎Find: Element at index 1
