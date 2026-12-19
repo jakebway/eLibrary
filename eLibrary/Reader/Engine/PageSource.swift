@@ -17,6 +17,14 @@ struct TextSelection {
     var rects: [CGRect]
 }
 
+/// One word on a rendered page: where it starts in its chapter's text (see `EPUBStyle.textJS`) and where it sits on the page.
+/// The reader uses these to glide every word from its old place to its new one when the page is laid out again.
+struct WordBox {
+    var section: Int
+    var start: Int
+    var rect: CGRect
+}
+
 /// Something that can turn a book into page pictures. The reader (`PagedReaderViewController`) only knows this protocol,
 /// so EPUBs, PDFs and comics all get the same page curl, scrubber and progress saving.
 @MainActor
@@ -66,9 +74,12 @@ protocol PageSource: AnyObject {
     /// The page of the match for `query` closest to `near`; the match is marked until `clearSearchMark()`.
     func address(forSearch query: String, near: Locator) async -> PageAddress?
     func clearSearchMark()
+    /// Where each word of a rendered page sits (EPUB only).
+    func wordBoxes(on a: PageAddress) async -> [WordBox]
 }
 
 extension PageSource {
+    func wordBoxes(on a: PageAddress) async -> [WordBox] { [] }
     func setAnchor(_ locator: Locator?) {}
     func confirmLength(of section: Int, force: Bool) async {}
     func confirmLength(of section: Int) async { await confirmLength(of: section, force: false) }

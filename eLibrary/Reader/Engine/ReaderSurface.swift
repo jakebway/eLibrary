@@ -58,6 +58,21 @@ class ReaderSurfaceViewController: UIViewController, UIGestureRecognizerDelegate
 
     private(set) var cover: UIView?
     private var coverTimeout: Task<Void, Never>?
+    /// True while the window is still turning or resizing.
+    private(set) var transitioning = false
+
+    /// Waits (briefly) for the window's own turn to finish.
+    func waitForTransition() async {
+        var n = 0
+        while transitioning, n < 100 { try? await Task.sleep(nanoseconds: 20_000_000); n += 1 }
+    }
+
+    /// Takes the still away at once (a morph is about to stand in for it).
+    func dropCover() {
+        cover?.removeFromSuperview()
+        cover = nil
+        coverTimeout?.cancel()
+    }
 
     /// Subclasses say whether this new size means laying the book out again.
     func needsRelayout(for size: CGSize) -> Bool { false }
@@ -68,6 +83,8 @@ class ReaderSurfaceViewController: UIViewController, UIGestureRecognizerDelegate
         super.viewWillTransition(to: size, with: coordinator)
         guard isViewLoaded, view.window != nil, size != view.bounds.size, needsRelayout(for: size) else { return }
         freeze()
+        transitioning = true
+        coordinator.animate(alongsideTransition: nil) { [weak self] _ in self?.transitioning = false }
     }
 
     /// Puts a still of the current page over the reader until `thaw()`.

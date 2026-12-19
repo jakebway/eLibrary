@@ -138,7 +138,7 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         let size = view.bounds.size
         // The hidden web views only draw once they are inside a window, so wait until the reader is on screen.
         guard view.window != nil, size.width > 0, size.height > 0, size != configuredSize || configuredPrefs != prefs else {
-            if cover != nil, layoutTask == nil { thaw() }      // the size came back to what it was: nothing to wait for
+            if cover != nil, layoutTask == nil { morphStart = nil; thaw() }      // the size came back to what it was: nothing to wait for
             return
         }
         // Only the turn style changed: swap the page controller in place, nothing needs laying out again.
@@ -170,27 +170,138 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         if isViewLoaded { viewDidLayoutSubviews() }
     }
 
+    /// How the page looked (and where its words sat) just before it was laid out again.
+    private struct MorphStart {
+        let image: UIImage
+        let address: PageAddress
+        var words: [WordBox] = []
+        var captured = false
+    }
+    private var morphStart: MorphStart?
+
     /// Lays the book out again for the current size and settings and returns to the same place.
     private func relayout() {
         layoutTask?.cancel()
         if pageVC != nil, !busyTurning { freeze() }      // a new size already froze the page; a text-size or theme change does it here
+        // Keep the old page and its words for the morph (only the first of several quick relayouts has the true "before").
+        if morphStart == nil, cover != nil, let a = current, let img = source.cachedImage(a) {
+            morphStart = MorphStart(image: img, address: a)
+        }
         let place = lastLocator
         layoutTask = Task { [weak self] in
             guard let self else { return }
+            if var m = morphStart, !m.captured {
+                // Still the old layout here: ask where each word is before it is thrown away.
+                m.words = await source.wordBoxes(on: m.address)
+                m.captured = true
+                morphStart = m
+            }
+            guard !Task.isCancelled else { return }
             source.setAnchor(place)          // the first word on screen stays the first word, e.g. when the phone unfolds or folds
             source.configure(prefs: prefs, size: configuredSize)
             let start: PageAddress
             if let place, let a = await source.address(for: place) { start = a } else { start = PageAddress(section: 0, page: 0) }
             // Lay out and draw the page first; the old page stays on screen until the new one is ready.
             _ = await source.pageCount(in: start.section)
-            _ = await source.render(start)
+            let newImage = await source.render(start)
+            guard !Task.isCancelled else { return }
+            let newWords = morphStart != nil ? await source.wordBoxes(on: start) : []
             guard !Task.isCancelled else { return }
             rebuildPageController()
             await show(start)
             releasePinch()
             layoutTask = nil
-            thaw()
+            await finishResize(newImage: newImage, newWords: newWords)
         }
+    }
+
+    private func finishResize(newImage: UIImage?, newWords: [WordBox]) async {
+        let start = morphStart
+        morphStart = nil
+        guard let m = start, cover != nil, newImage != nil, !m.words.isEmpty, !newWords.isEmpty,
+              !UIAccessibility.isReduceMotionEnabled else { thaw(); return }
+        await waitForTransition()          // the window's own turn first, so the morph starts from the page at rest
+        guard cover != nil else { return }
+        if !playMorph(from: m, newWords: newWords) { thaw() }
+    }
+
+    /// Glides every word that is on both the old and the new page from where it was to where it is now, while the
+    /// rest of the old page fades out and the new one fades in. The words are cut out of the old page's picture.
+    private func playMorph(from m: MorphStart, newWords: [WordBox]) -> Bool {
+        guard let cg = m.image.cgImage, let pageView = pageVC?.view else { return false }
+        let oldSize = m.image.size
+        let bounds = view.bounds
+        let off = CGPoint(x: (bounds.width - oldSize.width) / 2, y: (bounds.height - oldSize.height) / 2)
+        var byStart: [Int: WordBox] = [:]
+        for w in newWords where w.section == m.address.section { byStart[w.start] = w }
+        var pairs: [(old: CGRect, new: CGRect)] = []
+        for w in m.words where w.section == m.address.section {
+            if let n = byStart[w.start], w.rect.width > 0, w.rect.height > 0 { pairs.append((w.rect, n.rect)) }
+        }
+        guard pairs.count >= 3 else { return false }
+
+        // The old page without the words that will travel (they are painted over), so what stays is only what can't move.
+        let fmt = UIGraphicsImageRendererFormat(); fmt.scale = m.image.scale; fmt.opaque = true
+        let bg = prefs.look.bg
+        let ghost = UIGraphicsImageRenderer(size: oldSize, format: fmt).image { ctx in
+            m.image.draw(at: .zero)
+            ctx.cgContext.setFillColor(bg.cgColor)
+            for p in pairs { ctx.cgContext.fill(p.old.insetBy(dx: -1.5, dy: -0.5)) }
+        }
+
+        let container = UIView(frame: bounds)
+        container.isUserInteractionEnabled = false
+        let ghostView = UIImageView(image: ghost)
+        ghostView.frame = CGRect(origin: off, size: oldSize)
+        container.addSubview(ghostView)
+        view.addSubview(container)
+        view.bringSubviewToFront(selectionView)
+        view.bringSubviewToFront(container)
+        dropCover()
+        pageView.alpha = 0
+        selectionView.alpha = 1
+
+        let D: CFTimeInterval = 0.62
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for p in pairs {
+            let src = p.old.insetBy(dx: -1, dy: 0)
+            let l = CALayer()
+            l.contents = cg
+            l.contentsScale = m.image.scale
+            l.contentsRect = CGRect(x: src.minX / oldSize.width, y: src.minY / oldSize.height,
+                                    width: src.width / oldSize.width, height: src.height / oldSize.height)
+            let from = CGPoint(x: p.old.midX + off.x, y: p.old.midY + off.y)
+            let to = CGPoint(x: p.new.midX, y: p.new.midY)
+            l.bounds = CGRect(origin: .zero, size: src.size)
+            l.position = to
+            l.opacity = 0
+            container.layer.addSublayer(l)
+
+            let move = CABasicAnimation(keyPath: "position")
+            move.fromValue = from; move.toValue = to; move.duration = D
+            move.timingFunction = CAMediaTimingFunction(controlPoints: 0.45, 0, 0.2, 1)
+            let grow = CABasicAnimation(keyPath: "bounds.size")
+            grow.fromValue = src.size
+            grow.toValue = CGSize(width: p.new.width + 2, height: p.new.height)
+            grow.duration = D; grow.timingFunction = move.timingFunction
+            let fade = CABasicAnimation(keyPath: "opacity")
+            fade.fromValue = 1; fade.toValue = 0
+            fade.beginTime = l.convertTime(CACurrentMediaTime(), from: nil) + D * 0.8; fade.duration = D * 0.2
+            fade.fillMode = .backwards
+            for a in [move, grow] { a.fillMode = .backwards }
+            l.add(move, forKey: "move"); l.add(grow, forKey: "grow"); l.add(fade, forKey: "fade")
+            l.bounds = CGRect(origin: .zero, size: CGSize(width: p.new.width + 2, height: p.new.height))
+        }
+        CATransaction.commit()
+        UIView.animate(withDuration: D * 0.55, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) { ghostView.alpha = 0 }
+        UIView.animate(withDuration: D * 0.5, delay: D * 0.5, options: [.curveEaseIn, .allowUserInteraction]) { pageView.alpha = 1 }
+        Task { [weak container, weak pageView] in
+            try? await Task.sleep(nanoseconds: UInt64((D + 0.1) * 1_000_000_000))
+            container?.removeFromSuperview()
+            pageView?.alpha = 1
+        }
+        return true
     }
 
     override func needsRelayout(for size: CGSize) -> Bool { size != configuredSize && pageVC != nil }

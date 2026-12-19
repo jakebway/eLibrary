@@ -851,6 +851,51 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     return t.slice(s, e).replace(/^['’-]+|['’-]+$/g, '');
     """
 
+    // MARK: Word positions (for the resize morph)
+
+    func wordBoxes(on a: PageAddress) async -> [WordBox] {
+        let gen = generation
+        return await serialized { [self] in
+            guard gen == generation, let slot = await prepare(a.section) else { return [] }
+            let page = min(a.page, (counts[a.section] ?? 1) - 1)
+            let raw = await run(slot, Self.wordsJS, ["page": page]) as? [[Any]] ?? []
+            return raw.compactMap { r -> WordBox? in
+                guard r.count == 5, let s = (r[0] as? NSNumber)?.intValue,
+                      let x = (r[1] as? NSNumber)?.doubleValue, let y = (r[2] as? NSNumber)?.doubleValue,
+                      let w = (r[3] as? NSNumber)?.doubleValue, let h = (r[4] as? NSNumber)?.doubleValue else { return nil }
+                return WordBox(section: a.section, start: s, rect: CGRect(x: x, y: y, width: w, height: h))
+            }
+        }
+    }
+
+    /// Every word on the shown page: [text offset, x, y, width, height]. Chapters can be long, so a paragraph that
+    /// lies wholly off the page is skipped before its words are measured.
+    private static let wordsJS = EPUBStyle.textJS + """
+    document.body.style.transform = 'translateX(' + (-page * window.innerWidth) + 'px)';
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const W = window.innerWidth, H = window.innerHeight;
+    const T = __ebText();
+    const out = [];
+    const re = /\\S+/g;
+    for (const it of T.nodes) {
+      const n = it.n, t = n.nodeValue;
+      const nr = document.createRange(); nr.selectNodeContents(n);
+      const b = nr.getBoundingClientRect();
+      if (b.right < 0 || b.left > W || b.bottom < 0 || b.top > H) continue;
+      re.lastIndex = 0;
+      let m;
+      while ((m = re.exec(t))) {
+        const r = document.createRange();
+        r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
+        const q = r.getClientRects()[0];
+        if (!q || q.width < 1 || q.right <= 0 || q.left >= W || q.bottom <= 0 || q.top >= H) continue;
+        out.push([it.start + m.index, q.left, q.top, q.width, q.height]);
+        if (out.length >= 900) return out;
+      }
+    }
+    return out;
+    """
+
     // MARK: Links
 
     func link(at point: CGPoint, on a: PageAddress) -> BookLink? {
