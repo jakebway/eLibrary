@@ -1,0 +1,17 @@
+Failed to tap Button (Element at index 1): No matches found for Descendants matching type Button from input {(
+    Application, pid: 25512, label: 'eLibrary'
+)}
+Possibly caused by runtime issues:
+Automation type mismatch: computed Button from legacy attributes vs PopUpButton from modern attribute. Input attributes and values: {
+    "XC_kAXXCAttributeAutomationType" = 14;
+    "XC_kAXXCAttributeElementBaseType" = NSObject;
+    "XC_kAXXCAttributeElementType" = "SwiftUI.AccessibilityNode";
+    "XC_kAXXCAttributeTraits" = 1108101562369;
+}
+Automation type mismatch: computed Button from legacy attributes vs ProgressIndicator from modern attribute. Input attributes and values: {
+    "XC_kAXXCAttributeAutomationType" = 35;
+    "XC_kAXXCAttributeElementBaseType" = NSObject;
+    "XC_kAXXCAttributeElementType" = "SwiftUI.AccessibilityNode";
+    "XC_kAXXCAttributeTraits" = 283467842049;
+}
+See test report attachments for more detail.

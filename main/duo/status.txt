@@ -1,5 +1,7 @@
-Test Case '-[eLibraryUITests.ReaderUITests testRotate]' started.
-Test Case '-[eLibraryUITests.ReaderUITests testRotate]' passed (62.986 seconds).
-	 Executed 1 test, with 0 failures (0 unexpected) in 62.986 (63.000) seconds
-	 Executed 1 test, with 0 failures (0 unexpected) in 62.986 (63.001) seconds
-	 Executed 1 test, with 0 failures (0 unexpected) in 62.986 (63.002) seconds
+Test Case '-[eLibraryUITests.ReaderUITests testMorph]' started.
+Tests/UI/ReaderUITests.swift:148: error: -[eLibraryUITests.ReaderUITests testMorph] : XCTAssertTrue failed - no bigger-text button
+Tests/UI/ReaderUITests.swift:149: error: -[eLibraryUITests.ReaderUITests testMorph] : Failed to tap Button (Element at index 1): No matches found for Descendants matching type Button from input {(
+Test Case '-[eLibraryUITests.ReaderUITests testMorph]' failed (73.554 seconds).
+	 Executed 1 test, with 2 failures (0 unexpected) in 73.554 (73.566) seconds
+	 Executed 1 test, with 2 failures (0 unexpected) in 73.554 (73.567) seconds
+	 Executed 1 test, with 2 failures (0 unexpected) in 73.554 (73.573) seconds
