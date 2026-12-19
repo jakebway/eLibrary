@@ -120,6 +120,21 @@ final class ReaderUITests: XCTestCase {
         XCTAssertTrue(count.exists, "the highlight didn't reach the Notes tab")
     }
 
+    /// Turns the phone sideways and back, photographing the screen as fast as it can all through the turn.
+    func testRotate() {
+        openBook()
+        at(0.93, 0.5).tap(); settle(1.5)
+        shot("rot-00-portrait")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        for i in 1...14 { shot(String(format: "rot-a%02d", i)) }
+        settle(1.5)
+        shot("rot-10-landscape")
+        XCUIDevice.shared.orientation = .portrait
+        for i in 1...14 { shot(String(format: "rot-b%02d", i)) }
+        settle(1.5)
+        shot("rot-20-portrait-again")
+    }
+
     func testPageNumbers() {
         app.terminate()
         app = XCUIApplication()
