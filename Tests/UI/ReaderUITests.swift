@@ -147,9 +147,11 @@ final class ReaderUITests: XCTestCase {
         shot("mo-00-before")
         let bigger = app.buttons.matching(NSPredicate(format: "label == 'A'")).element(boundBy: 1)
         XCTAssertTrue(bigger.waitForExistence(timeout: 3), "no bigger-text button")
-        for _ in 0..<4 { bigger.tap() }
-        for i in 1...16 { shot(String(format: "mo-%02d", i)) }
-        settle(2)
+        settle(1)
+        bigger.tap(); bigger.tap(); settle(4)          // one smooth change (the video shows it)
+        bigger.tap(); bigger.tap(); settle(4)
+        let smaller = app.buttons.matching(NSPredicate(format: "label == 'A'")).element(boundBy: 0)
+        smaller.tap(); smaller.tap(); smaller.tap(); smaller.tap(); settle(4)
         shot("mo-99-after")
     }
 

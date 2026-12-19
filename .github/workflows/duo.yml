@@ -57,6 +57,11 @@ jobs:
           mkdir -p "$DATA/Documents/Books"
           for i in 1 2 3 4 5 6 7 8; do python3 Scripts/make-test-comic.py "$DATA/Documents/Books/UITest Comic 0$i.cbz" >/dev/null || true; done
           python3 Scripts/make-test-epub.py "$DATA/Documents/Books/UITest Book.epub" >/dev/null || true
+      - name: Start screen recording
+        run: |
+          nohup xcrun simctl io "${{ steps.sim.outputs.udid }}" recordVideo --codec h264 --force /tmp/duo.mov > /tmp/rec.log 2>&1 &
+          echo $! > /tmp/rec.pid
+          sleep 2
       - name: Run the tab test
         id: test
         continue-on-error: true
@@ -69,6 +74,13 @@ jobs:
         if: always()
         run: |
           mkdir -p report/duo
+          kill -INT "$(cat /tmp/rec.pid)" 2>/dev/null || true
+          sleep 4
+          if [ -s /tmp/duo.mov ]; then
+            which ffmpeg >/dev/null 2>&1 || brew install ffmpeg >/dev/null 2>&1 || true
+            # keep only the last 18 seconds, small, so the report branch stays light
+            ffmpeg -loglevel error -y -sseof -18 -i /tmp/duo.mov -vf "scale=540:-2,fps=30" -c:v libx264 -crf 30 -preset veryfast -an report/duo/clip.mp4 || true
+          fi
           grep -E "PAGETEST|TABTEST|HLTEST|error:|Test Case|XCTAssert|Executed" test-duo.log | sed 's#^.*/Tests/#Tests/#' > report/duo/status.txt || true
           xcrun xcresulttool export attachments --path duo.xcresult --output-path /tmp/att || true
           python3 - <<'PY'
