@@ -135,6 +135,23 @@ final class ReaderUITests: XCTestCase {
         shot("rot-20-portrait-again")
     }
 
+    /// Makes the text bigger and photographs the page as fast as it can while the words glide to their new places.
+    func testMorph() {
+        openBook()
+        at(0.93, 0.5).tap(); settle(1.5)
+        at(0.5, 0.5).tap(); settle(1)
+        let look = app.buttons["Appearance"]
+        XCTAssertTrue(look.waitForExistence(timeout: 4), "no Appearance button")
+        look.tap(); settle(1.2)
+        shot("mo-00-before")
+        let bigger = app.buttons.matching(NSPredicate(format: "label == 'A'")).element(boundBy: 1)
+        XCTAssertTrue(bigger.waitForExistence(timeout: 3), "no bigger-text button")
+        for _ in 0..<4 { bigger.tap() }
+        for i in 1...16 { shot(String(format: "mo-%02d", i)) }
+        settle(2)
+        shot("mo-99-after")
+    }
+
     func testPageNumbers() {
         app.terminate()
         app = XCUIApplication()
