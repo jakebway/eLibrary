@@ -143,6 +143,7 @@ final class ReaderUITests: XCTestCase {
         let look = app.buttons["Appearance"]
         XCTAssertTrue(look.waitForExistence(timeout: 4), "no Appearance button")
         look.tap(); settle(1.2)
+        app.buttons["Font"].tap(); settle(1)
         shot("mo-00-before")
         let bigger = app.buttons.matching(NSPredicate(format: "label == 'A'")).element(boundBy: 1)
         XCTAssertTrue(bigger.waitForExistence(timeout: 3), "no bigger-text button")
