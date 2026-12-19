@@ -1,5 +1,5 @@
 Test Case '-[eLibraryUITests.ReaderUITests testMorph]' started.
-Test Case '-[eLibraryUITests.ReaderUITests testMorph]' passed (108.830 seconds).
-	 Executed 1 test, with 0 failures (0 unexpected) in 108.830 (108.846) seconds
-	 Executed 1 test, with 0 failures (0 unexpected) in 108.830 (108.851) seconds
-	 Executed 1 test, with 0 failures (0 unexpected) in 108.830 (108.853) seconds
+Test Case '-[eLibraryUITests.ReaderUITests testMorph]' passed (86.264 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 86.264 (86.282) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 86.264 (86.287) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 86.264 (86.289) seconds
