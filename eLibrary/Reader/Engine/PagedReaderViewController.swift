@@ -340,6 +340,8 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         // Taps are handled by this class (so the middle shows the menus); the page controller keeps only its drag.
         for g in vc.gestureRecognizers where g is UITapGestureRecognizer { g.isEnabled = false }
         pageVC = vc
+        // While the old page is held as a still, the new page waits out of sight (it would peek out around the still's edges).
+        if cover != nil { setContentHidden(true) }
     }
 
     // MARK: Going places
