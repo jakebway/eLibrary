@@ -27,6 +27,7 @@ struct BrowserView: View {
     @State private var homeText = ""
 
     /// The address bar shares the status-bar row; the page starts right under it (and runs edge to edge when it tucks away).
+    @Environment(\.stripInset) private var strip
     private func band(_ top: CGFloat) -> CGFloat { max(top, 50) }
 
     var body: some View {
@@ -55,7 +56,7 @@ struct BrowserView: View {
                     Spacer()
                     HStack(alignment: .bottom, spacing: 12) {
                         VStack(spacing: 8) { bookButton; downloadsList; noticeView }.frame(maxWidth: .infinity)
-                        if !hidden { toolbar.transition(.move(edge: .trailing).combined(with: .opacity)) }
+                        if !hidden { toolbar.padding(.trailing, strip > 30 ? max(0, duoWidgetCenter - 25 - 12) : 0).transition(.move(edge: .trailing).combined(with: .opacity)) }
                         else { Color.clear.frame(width: 0) }
                     }
                 }

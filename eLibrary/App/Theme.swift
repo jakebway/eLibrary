@@ -11,6 +11,10 @@ extension EnvironmentValues {
     }
 }
 
+/// How far the middle of the system's status widget sits from the screen's trailing edge on the folded iPhone Duo
+/// (measured from screenshots). The side pill and the browser's control pill centre on this line so all three line up.
+let duoWidgetCenter: CGFloat = 48
+
 /// Room the floating side pill (and Settings' stat circles) take on the unfolded Duo, where it sits over the page.
 /// Pages that must not run under it (Settings) keep this much clear on the trailing edge. 0 everywhere else.
 private struct SideInsetKey: EnvironmentKey { static let defaultValue: CGFloat = 0 }

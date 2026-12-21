@@ -84,7 +84,7 @@ struct RootView: View {
                         if tab == .settings { statCircles.transition(.opacity) }
                         sideBar
                     }
-                    .offset(x: cover ? (strip + 60) / 2 : 0)   // folded: the 60 pt column moves from the content's edge to the strip's middle
+                    .offset(x: cover ? strip - duoWidgetCenter + 30 : 0)   // folded: the 60 pt column moves from the content's edge to sit exactly under the status widget
                     .padding(.trailing, cover ? 0 : 12)
                     .padding(.bottom, 12)
                     .opacity(chrome.menuHidden ? 0 : 1)
