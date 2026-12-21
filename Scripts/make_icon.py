@@ -55,7 +55,7 @@ mask = Image.new("L", (S * K, S * K), 0); md = ImageDraw.Draw(mask)
 for s in (-1, 1):
     top_c = bez((cx + s * 8, top + 20), (cx + s * W * .5, top - 50), (cx + s * W, top + 6), n)
     bot_c = bez((cx + s * W, bot + 6), (cx + s * W * .5, bot - 48), (cx + s * 8, bot + 10), n)[::-1]
-    for f, t0, t1 in ((.24, .20, .86), (.42, .20, .86), (.60, .20, .86), (.78, .20, .58) if s > 0 else (.78, .48, .86)):
+    for f, t0, t1 in ((.24, .20, .86), (.42, .20, .86), (.60, .20, .86), (.78, .20, .86)):
         pts = []
         for i in range(int(t0 * n), int(t1 * n) + 1):
             (tx, ty), (bx, by) = top_c[i], bot_c[i]
