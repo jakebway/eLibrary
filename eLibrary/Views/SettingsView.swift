@@ -81,7 +81,7 @@ struct SettingsView: View {
             }
             Divider().overlay(Theme.line)
             VStack(alignment: .leading, spacing: 12) {
-                Label("Readest", systemImage: "icloud").font(.headline).foregroundStyle(.white)
+                Label("Readest", systemImage: "book").font(.headline).foregroundStyle(.white)
                 if readest.signedIn {
                     row("Connected as", readest.email.isEmpty ? "Your Readest account" : readest.email)
                     textButton("Disconnect", destructive: true) { readest.signOut() }

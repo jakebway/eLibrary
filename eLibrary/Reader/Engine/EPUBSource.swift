@@ -318,8 +318,9 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         if slot.section == section, slot.generation == generation, counts[section] != nil { return slot }
         let gen = generation
         var result: [String: Any]?
-        // A chapter that is (or was) split for an anchor is loaded fresh, so an old split never lingers.
-        if slot.section != section || slot.anchorKey != nil || anchorKey(for: section) != nil {
+        // A chapter that is (or was) split for an anchor is loaded fresh, so an old split never lingers. One that is still
+        // whole (never split) is simply restyled and split in place: no reload, which is most of a rotation's wait.
+        if slot.section != section || slot.anchorKey != nil {
             slot.section = nil
             let r = await load(section, into: slot)
             guard r.loaded else { return nil }        // nothing recorded: a failed load must never pass for a 1-page chapter

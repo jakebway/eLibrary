@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerates the eLibrary app icon: a simple, bold open book with a subtle magic glow rising from its pages.
+"""Regenerates the eLibrary app icon: a simple, bold open book (black lines of writing on its pages) with a subtle magic glow rising from it.
 Needs Pillow, numpy and OpenCV."""
 import os
 import numpy as np, cv2
@@ -48,6 +48,23 @@ for s in (-1, 1):   # pages
     p += [(cx + s * W, bot + 6)]
     p += bez((cx + s * W, bot + 6), (cx + s * W * .5, bot - 48), (cx + s * 8, bot + 10))
     d.polygon(p, fill=(250, 242, 226))
+
+# black lines of writing on both pages: few and bold, so they still read when the icon is tiny
+K = 4; n = 60
+mask = Image.new("L", (S * K, S * K), 0); md = ImageDraw.Draw(mask)
+for s in (-1, 1):
+    top_c = bez((cx + s * 8, top + 20), (cx + s * W * .5, top - 50), (cx + s * W, top + 6), n)
+    bot_c = bez((cx + s * W, bot + 6), (cx + s * W * .5, bot - 48), (cx + s * 8, bot + 10), n)[::-1]
+    for f, t0, t1 in ((.24, .20, .86), (.42, .20, .86), (.60, .20, .86), (.78, .20, .58) if s > 0 else (.78, .48, .86)):
+        pts = []
+        for i in range(int(t0 * n), int(t1 * n) + 1):
+            (tx, ty), (bx, by) = top_c[i], bot_c[i]
+            pts.append(((tx + f * (bx - tx)) * K, (ty + f * (by - ty)) * K))
+        md.line(pts, fill=255, width=30 * K, joint="curve")
+        for (x, y) in (pts[0], pts[-1]):
+            md.ellipse([x - 15 * K, y - 15 * K, x + 15 * K, y + 15 * K], fill=255)
+mask = mask.resize((S, S), Image.LANCZOS)
+pil.paste(Image.new("RGB", (S, S), (22, 18, 26)), (0, 0), mask)
 
 os.makedirs(os.path.dirname(OUT), exist_ok=True); os.makedirs(os.path.dirname(DOC), exist_ok=True)
 pil.save(OUT); pil.resize((512, 512), Image.LANCZOS).save(DOC)
