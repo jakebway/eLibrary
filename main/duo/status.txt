@@ -1,5 +1,34 @@
+Test Case '-[eLibraryUITests.ReaderUITests testAlignment]' started.
+PAGETEST align pages: [11, 21, 31]
+Test Case '-[eLibraryUITests.ReaderUITests testAlignment]' passed (179.896 seconds).
+Test Case '-[eLibraryUITests.ReaderUITests testComic]' started.
+Test Case '-[eLibraryUITests.ReaderUITests testComic]' passed (85.501 seconds).
+Test Case '-[eLibraryUITests.ReaderUITests testConvert]' started.
+Test Case '-[eLibraryUITests.ReaderUITests testConvert]' passed (53.819 seconds).
+Test Case '-[eLibraryUITests.ReaderUITests testFormatAndScroll]' started.
+Tests/UI/ReaderUITests.swift:241: error: -[eLibraryUITests.ReaderUITests testFormatAndScroll] : Failed to tap "Done" Button: No matches found for Descendants matching type Button from input {(
+Test Case '-[eLibraryUITests.ReaderUITests testFormatAndScroll]' failed (57.316 seconds).
+Test Case '-[eLibraryUITests.ReaderUITests testHighlight]' started.
+HLTEST menu shown: true
+HLTEST notes: 1 highlight
+Test Case '-[eLibraryUITests.ReaderUITests testHighlight]' passed (73.200 seconds).
+Test Case '-[eLibraryUITests.ReaderUITests testLinks]' started.
+Tests/UI/ReaderUITests.swift:260: error: -[eLibraryUITests.ReaderUITests testLinks] : failed - no Back to page pill
+Test Case '-[eLibraryUITests.ReaderUITests testLinks]' failed (65.986 seconds).
 Test Case '-[eLibraryUITests.ReaderUITests testMorph]' started.
-Test Case '-[eLibraryUITests.ReaderUITests testMorph]' passed (86.264 seconds).
-	 Executed 1 test, with 0 failures (0 unexpected) in 86.264 (86.282) seconds
-	 Executed 1 test, with 0 failures (0 unexpected) in 86.264 (86.287) seconds
-	 Executed 1 test, with 0 failures (0 unexpected) in 86.264 (86.289) seconds
+Test Case '-[eLibraryUITests.ReaderUITests testMorph]' passed (110.917 seconds).
+Test Case '-[eLibraryUITests.ReaderUITests testPageNumbers]' started.
+PAGETEST debug open: (no debug)
+PAGETEST start: Optional((page: 1, total: 84))
+PAGETEST pages: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+PAGETEST debug read: counts=14,14,14,14,14,14 log=cache:0=14,1=14,2=14,3=14,4=14,5=14 r0=14
+PAGETEST debug reopen: (no debug)
+PAGETEST before=Optional((page: 11, total: 84)) after=Optional((page: 11, total: 84))
+Test Case '-[eLibraryUITests.ReaderUITests testPageNumbers]' passed (198.453 seconds).
+Test Case '-[eLibraryUITests.ReaderUITests testPaging]' started.
+Test Case '-[eLibraryUITests.ReaderUITests testPaging]' passed (94.122 seconds).
+Test Case '-[eLibraryUITests.ReaderUITests testRotate]' started.
+Test Case '-[eLibraryUITests.ReaderUITests testRotate]' passed (55.511 seconds).
+	 Executed 10 tests, with 2 failures (0 unexpected) in 974.720 (974.775) seconds
+	 Executed 10 tests, with 2 failures (0 unexpected) in 974.720 (974.779) seconds
+	 Executed 10 tests, with 2 failures (0 unexpected) in 974.720 (974.782) seconds
