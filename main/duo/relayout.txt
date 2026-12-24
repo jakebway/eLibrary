@@ -1,9 +1,9 @@
-RELAYOUT layout=20 draw=8149 total=8169 gliding=-1
-RELAYOUT layout=314 draw=469 total=784 gliding=113
-RELAYOUT layout=370 draw=409 total=780 gliding=186
-RELAYOUT layout=119 draw=820 total=940 gliding=104
-RELAYOUT layout=106 draw=417 total=524 gliding=110
-RELAYOUT layout=115 draw=581 total=696 gliding=110
-RELAYOUT layout=123 draw=576 total=700 gliding=104
-RELAYOUT layout=149 draw=716 total=866 gliding=186
-RELAYOUT layout=121 draw=698 total=819 gliding=113
+RELAYOUT layout=13 draw=5710 cut=36 total=5760 gliding=-1
+RELAYOUT layout=325 draw=74 cut=59 total=459 gliding=113
+RELAYOUT layout=132 draw=73 cut=29 total=235 gliding=186
+RELAYOUT layout=156 draw=194 cut=27 total=378 gliding=104
+RELAYOUT layout=115 draw=73 cut=26 total=214 gliding=110
+RELAYOUT layout=110 draw=184 cut=37 total=332 gliding=110
+RELAYOUT layout=157 draw=197 cut=26 total=381 gliding=104
+RELAYOUT layout=95 draw=71 cut=32 total=199 gliding=186
+RELAYOUT layout=99 draw=73 cut=28 total=200 gliding=113
