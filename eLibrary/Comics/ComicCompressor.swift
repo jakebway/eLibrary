@@ -30,15 +30,6 @@ enum ComicCompressor {
         var worthIt: Bool { after < before - before / 20 }      // at least 5% smaller
     }
 
-    private static func ext(of data: Data) -> String {
-        let b = [UInt8](data.prefix(12))
-        if b.count >= 3, b[0] == 0xFF, b[1] == 0xD8 { return "jpg" }
-        if b.count >= 4, b[0] == 0x89, b[1] == 0x50, b[2] == 0x4E, b[3] == 0x47 { return "png" }
-        if b.count >= 3, b[0] == 0x47, b[1] == 0x49, b[2] == 0x46 { return "gif" }
-        if b.count >= 12, b[0] == 0x52, b[1] == 0x49, b[8] == 0x57, b[9] == 0x45 { return "webp" }
-        return "jpg"
-    }
-
     private static func heic(_ image: CGImage) -> Data? {
         let data = NSMutableData()
         guard let dest = CGImageDestinationCreateWithData(data, UTType.heic.identifier as CFString, 1, nil) else { return nil }
@@ -82,7 +73,7 @@ enum ComicCompressor {
                     var name = "heic"
                     if let cg = source.pageImage(at: i, maxPixel: maxPixel), let h = heic(cg) { out = h }
                     // Never make a page bigger: if the original is already smaller, keep it as it is.
-                    if let o = original, out == nil || o.count <= out!.count { out = o; name = ext(of: o) }
+                    if let o = original, out == nil || o.count <= out!.count { out = o; name = ArchiveNames.pageExtension(o) }
                     guard let data = out else { throw ComicError.unreadable }
                     try zip.add(String(format: "%05d.%@", i + 1, name), data: data)
                 }

@@ -2,15 +2,10 @@ import UIKit
 import PDFKit
 import ReadiumShared
 
-/// PDFs and comics (CBZ): every page is already a picture, so there is just one section and nothing to lay out.
+/// PDFs: every page is already a picture, so there is just one section and nothing to lay out. (Comics have a reader of their own.)
 @MainActor
 final class FlatSource: PageSource {
-    enum Kind {
-        case pdf(PDFKit.PDFDocument)
-        case images(Publication)
-    }
-
-    private let kind: Kind
+    private let pdf: PDFKit.PDFDocument
     private let index: PositionIndex
     private var size = CGSize(width: 390, height: 844)
     private var background = UIColor.black
@@ -18,18 +13,13 @@ final class FlatSource: PageSource {
     private var inFlight: [Int: Task<UIImage?, Never>] = [:]
     private var generation = 0
 
-    init(kind: Kind, index: PositionIndex) {
-        self.kind = kind
+    init(pdf: PDFKit.PDFDocument, index: PositionIndex) {
+        self.pdf = pdf
         self.index = index
         cache.countLimit = 10
     }
 
-    private var count: Int {
-        switch kind {
-        case .pdf(let d): return d.pageCount
-        case .images: return index.readingOrder.count
-        }
-    }
+    private var count: Int { pdf.pageCount }
 
     var sectionCount: Int { 1 }
     func attach(to host: UIView) {}
@@ -59,24 +49,14 @@ final class FlatSource: PageSource {
         if let running = inFlight[a.page] { return await running.value }
         let gen = generation
         let size = size, bg = background, scale = UIScreen.main.scale
-        let job: Task<UIImage?, Never>
-        switch kind {
-        case .pdf(let doc):
-            guard let page = doc.page(at: a.page) else { return nil }
-            let box = Unchecked(page)
-            job = Task.detached(priority: .userInitiated) { Self.renderPDF(box.value, size: size, background: bg, scale: scale) }
-        case .images(let pub):
-            let link = index.readingOrder[a.page]
-            guard let res = pub.get(link), let data = try? await res.read().get() else { return nil }
-            job = Task.detached(priority: .userInitiated) {
-                guard let img = UIImage(data: data) else { return nil }
-                return UIImage.fitted(img, in: size, background: bg, scale: scale)
-            }
-        }
+        guard let page = pdf.page(at: a.page) else { return nil }
+        let box = Unchecked(page)
+        let job = Task<UIImage?, Never>.detached(priority: .userInitiated) { Self.renderPDF(box.value, size: size, background: bg, scale: scale) }
         inFlight[a.page] = job
         let img = await job.value
+        guard gen == generation else { return img }        // drawn for a size that is gone: neither kept nor counted
         inFlight[a.page] = nil
-        if let img, gen == generation { cache.setObject(img, forKey: key) }
+        if let img { cache.setObject(img, forKey: key) }
         return img
     }
 
@@ -95,7 +75,6 @@ final class FlatSource: PageSource {
         let n = count
         guard n > 0 else { return nil }
         if let p = locator.locations.position, p >= 1 { return PageAddress(section: 0, page: min(p, n) - 1) }
-        if case .images = kind, let s = index.section(ofHref: locator.href.string) { return PageAddress(section: 0, page: s) }
         let t = locator.locations.totalProgression ?? 0
         return PageAddress(section: 0, page: max(0, min(n - 1, Int(t * Double(n)))))
     }

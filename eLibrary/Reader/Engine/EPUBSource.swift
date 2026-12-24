@@ -133,7 +133,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         handler = EBSchemeHandler(publication: publication)
         handler.fontFiles = Dictionary(fonts.map { ($0.route, $0.url) }, uniquingKeysWith: { a, _ in a })
         super.init()
-        images.countLimit = 24
+        images.countLimit = 12           // a page is up to 11 MB; the reader looks at most four ahead and two behind
     }
 
     var sectionCount: Int { index.readingOrder.count }
@@ -149,6 +149,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     private func anchorKey(for section: Int) -> Double? { anchor?.section == section ? anchor?.progression : nil }
 
     func configure(prefs: ReaderPrefs, size: CGSize) {
+        finishSave()
         anchor = pendingAnchor
         pendingAnchor = nil
         anchorPages = [:]
@@ -162,6 +163,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         verified = []
         loadCache()
         linkRects = [:]
+        markRects = [:]
         images.removeAllObjects()
         for slot in slots + [measurer].compactMap({ $0 }) { slot.web.frame = CGRect(origin: .zero, size: self.size) }
         measurer?.section = nil
@@ -247,6 +249,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     const frames = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     // Lay the page out FIRST so the fonts and images it needs start loading, then wait for them. Waiting for
     // `fonts.ready` before any layout returns at once, and the count would depend on how fast the font arrived.
+    // `quick` is for a chapter that is already laid out here (its fonts and pictures are in) and only changes size.
     void el.scrollWidth;
     await frames();
     await document.fonts.ready;
@@ -254,14 +257,16 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
       new Promise(r => { i.addEventListener('load', r, { once: true }); i.addEventListener('error', r, { once: true }); }), nap(2500)])));
     await Promise.all(Array.from(document.images).map(i => i.decode ? i.decode().catch(() => {}) : null));
     // The count is only trusted once the layout stops changing: two equal readings in a row.
-    const w = window.innerWidth;
+    const need = quick ? 1 : 2;
     let last = -1, stable = 0, width = 0;
-    for (let i = 0; i < 12 && stable < 2; i++) {
-      await frames();
+    for (let i = 0; i < 12 && stable < need; i++) {
+      if (i > 0 || !quick) await frames();
       width = el.scrollWidth;
+      if (quick && Math.abs(window.innerWidth - screenW) > 1.5) { last = -1; stable = 0; continue; }   // the web view hasn't resized yet
       if (width === last) stable++; else { stable = 0; last = width; }
-      if (stable < 2) await nap(40);
+      if (stable < need && !quick) await nap(40);
     }
+    const w = window.innerWidth;
     const count = Math.max(1, Math.ceil((width - 2) / w));
     const starts = new Array(count).fill(null);
     starts[0] = 0;
@@ -304,7 +309,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         }
       }
     } catch (e) {}
-    return { count: count, w: w, starts: starts, parseError: !!document.querySelector('parsererror') };
+    return { count: count, w: w, starts: starts, steady: stable >= need, parseError: !!document.querySelector('parsererror') };
     """
 
     private func run(_ slot: Slot, _ js: String, _ args: [String: Any] = [:]) async -> Any? {
@@ -318,8 +323,12 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         if slot.section == section, slot.generation == generation, counts[section] != nil { return slot }
         let gen = generation
         var result: [String: Any]?
-        // A chapter that is (or was) split for an anchor is loaded fresh, so an old split never lingers. One that is still
-        // whole (never split) is simply restyled and split in place: no reload, which is most of a rotation's wait.
+        // A chapter that was split for an anchor is put back together first, so an old split never lingers. If that can't be
+        // done it is loaded fresh. Otherwise it is only restyled in place, which keeps rotating and folding quick.
+        if slot.section == section, slot.anchorKey != nil, (await run(slot, Self.unsplitJS) as? Bool) == true {
+            slot.anchorKey = nil
+            slot.marksVersion = -1
+        }
         if slot.section != section || slot.anchorKey != nil {
             slot.section = nil
             let r = await load(section, into: slot)
@@ -327,7 +336,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
             slot.section = section
             result = r.result
         } else {
-            result = await style(slot, section: section)
+            result = await style(slot, section: section, quick: anchorKey(for: section) != nil)
         }
         // A measurement that failed (the page's script was interrupted) is never trusted: load the chapter again and
         // measure once more. Recording "1 page" here is what used to make the reader skip to the next chapter.
@@ -339,7 +348,10 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
             result = r.result
         }
         guard gen == generation else { return nil }
-        if result?["count"] != nil { record(section, result); verified.insert(section) }
+        if result?["count"] != nil {
+            record(section, result)
+            if result?["quick"] == nil { verified.insert(section) }        // a quick reading is checked again right after (`confirmLength`)
+        }
         else if counts[section] == nil { record(section, nil) }       // still unmeasurable: show it as one page rather than nothing
         slot.generation = gen
         return slot
@@ -353,8 +365,13 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         await serialized { [self] in
             guard gen == generation, force || !verified.contains(section) else { return }
             if let slot = slots.first(where: { $0.section == section && $0.generation == generation }) {
-                let r = await measureAgreed(slot)
-                guard gen == generation, r?["count"] != nil else { return }
+                let r = await withAnchorPage(slot, await measureAgreed(slot))
+                guard gen == generation, let n = r?["count"] as? Int else { return }
+                if n != counts[section] {              // photographed from a layout that hadn't settled: take them again
+                    images.removeAllObjects()
+                    linkRects = [:]
+                    markRects = [:]
+                }
                 record(section, r)
                 verified.insert(section)
             } else {
@@ -401,7 +418,12 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
 
     // MARK: Remembered layouts
 
-    private struct CacheFile: Codable { var sig: String; var counts: [String: Int]; var starts: [String: [Double]] }
+    /// One measured layout: a page size with a set of text settings.
+    private struct SavedLayout: Codable { var sig: String; var counts: [Int: Int]; var starts: [Int: [Double]] }
+    /// The last few layouts of this book, newest first, so turning or folding the phone back, or undoing a text size, finds
+    /// its page numbers ready instead of measuring the whole book again. Nil until read from disk.
+    private var layouts: [SavedLayout]?
+    private static let keptLayouts = 6
 
     private var cacheURL: URL? {
         guard let id = cacheID, !id.isEmpty else { return nil }
@@ -417,16 +439,16 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         var layoutOnly = prefs
         layoutOnly.look = .oled; layoutOnly.turn = nil      // colours and turn style don't move page breaks
         let p = (try? enc.encode(layoutOnly)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
-        return "v4|\(Int(size.width))x\(Int(size.height))|\(sectionCount)|\(p)"
+        return "v5|\(Int(size.width))x\(Int(size.height))|\(sectionCount)|\(p)"
     }
 
     private func loadCache() {
         cacheSig = currentSig()
-        guard let url = cacheURL, let data = try? Data(contentsOf: url),
-              let f = try? JSONDecoder().decode(CacheFile.self, from: data), f.sig == cacheSig else { return }
-        for (k, v) in f.counts { if let i = Int(k) { counts[i] = v } }
-        for (k, v) in f.starts { if let i = Int(k), let n = counts[i], v.count == n { starts[i] = v } }
-        for i in counts.keys where starts[i] == nil { counts[i] = nil }
+        if layouts == nil {
+            layouts = cacheURL.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([SavedLayout].self, from: $0) } ?? []
+        }
+        guard let f = layouts?.first(where: { $0.sig == cacheSig }) else { return }
+        for (i, n) in f.counts { if let st = f.starts[i], st.count == n { counts[i] = n; starts[i] = st } }
         if let a = anchor { counts[a.section] = nil; starts[a.section] = nil }      // split for the anchor: measured live
         if Self.debugging { debugLog.append("cache:" + counts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ",")) }
     }
@@ -439,14 +461,24 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         }
     }
 
-    private func saveCache() {
-        guard let url = cacheURL else { return }
-        let skip = anchor?.section
-        let f = CacheFile(sig: cacheSig,
-                          counts: Dictionary(uniqueKeysWithValues: counts.filter { $0.key != skip }.map { (String($0.key), $0.value) }),
-                          starts: Dictionary(uniqueKeysWithValues: starts.filter { $0.key != skip }.map { (String($0.key), $0.value) }))
-        if let d = try? JSONEncoder().encode(f) { try? d.write(to: url, options: .atomic) }
+    /// A save still waiting its second is done now (the layout is about to be replaced).
+    private func finishSave() {
+        guard let t = saveTask else { return }
+        t.cancel()
+        saveCache()
     }
+
+    private func saveCache() {
+        saveTask = nil
+        guard let url = cacheURL else { return }
+        let old = layouts?.first { $0.sig == cacheSig }
+        var f = SavedLayout(sig: cacheSig, counts: counts, starts: starts)
+        if let s = anchor?.section { f.counts[s] = old?.counts[s]; f.starts[s] = old?.starts[s] }     // the split chapter isn't the book's own layout
+        let list = [f] + (layouts ?? []).filter { $0.sig != cacheSig }.prefix(Self.keptLayouts - 1)
+        layouts = list
+        Self.saveQueue.async { if let d = try? JSONEncoder().encode(list) { try? d.write(to: url, options: .atomic) } }
+    }
+    private static let saveQueue = DispatchQueue(label: "elibrary.layouts", qos: .utility)
 
     /// True once every chapter has a measured page count, so page numbers are exact rather than estimates.
     var fullyMeasured: Bool { counts.count >= sectionCount }
@@ -480,7 +512,9 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     /// What has been laid out so far, for page numbering.
     func layoutSnapshot() -> (counts: [Int: Int], starts: [Int: [Double]]) { (counts, starts) }
 
-    private func style(_ slot: Slot, section: Int) async -> [String: Any]? {
+    /// Applies the settings to a loaded chapter, splits it at the anchor if there is one, and measures it.
+    /// `quick`: the chapter was already laid out here, so one settled reading is enough to show the page.
+    private func style(_ slot: Slot, section: Int, quick: Bool = false) async -> [String: Any]? {
         let css = EPUBStyle.css(prefs: prefs, size: size, fonts: fonts)
         _ = await run(slot, """
         const d = document, h = d.head || d.documentElement;
@@ -493,16 +527,23 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
         """, ["css": css])
         guard let key = anchorKey(for: section) else { return await measureAgreed(slot) }
         // Kindle-style anchoring: start a page exactly at the anchored word, so it stays the first word on screen.
-        slot.anchorKey = key
-        guard (await run(slot, Self.anchorJS, ["frac": key]) as? Bool) == true else { return await measureAgreed(slot) }
-        var r = await measureAgreed(slot)
-        // With two columns per screen the word may have landed in the right-hand column: push it to the next screen.
-        if (await run(slot, Self.anchorColumnJS) as? Bool) == true { r = await measureAgreed(slot) }
-        if var res = r, let page = (await run(slot, Self.anchorPageJS) as? NSNumber)?.intValue {
-            res["anchorPage"] = page
-            return res
-        }
-        return r
+        let split = await run(slot, Self.anchorJS, ["frac": key]) as? Bool
+        if split != false { slot.anchorKey = key }          // unsure (nil) counts as split, so it is undone or reloaded later
+        guard split == true else { return await measureAgreed(slot) }
+        slot.marksVersion = -1                               // the split moved text the highlights were painted on
+        // With two columns per screen the word may land in the right-hand column: push it to the next screen.
+        let two = EPUBStyle.columns(for: prefs, width: size.width) == 2
+        if two { _ = await run(slot, Self.anchorColumnJS) }
+        var r = await measure(slot, quick: quick)
+        if two, (await run(slot, Self.anchorColumnJS) as? Bool) == true { r = await measure(slot, quick: quick) }
+        return await withAnchorPage(slot, r)
+    }
+
+    /// Adds the page the anchored word is on to a measurement.
+    private func withAnchorPage(_ slot: Slot, _ r: [String: Any]?) async -> [String: Any]? {
+        guard var res = r, slot.anchorKey != nil, let page = (await run(slot, Self.anchorPageJS) as? NSNumber)?.intValue else { return r }
+        res["anchorPage"] = page
+        return res
     }
 
     /// Finds the character `frac` of the way through the chapter's text (counted exactly like `measureJS`), steps back
@@ -526,6 +567,8 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     while (off > 0 && !/\\s/.test(t[off - 1])) off--;
     while (off < t.length && /\\s/.test(t[off])) off++;
     if (off >= t.length) return false;
+    // Never leave a scrap of nothing but spaces behind: it would drop out of the text count and shift every later position.
+    if (!t.slice(0, off).trim()) off = 0;
     const inline = e => { const d = getComputedStyle(e).display || ''; return d.startsWith('inline') || d === 'contents'; };
     let block = node.parentElement;
     while (block && block !== document.body && inline(block)) block = block.parentElement;
@@ -533,6 +576,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     const pre = document.createRange();
     pre.setStart(block, 0); pre.setEnd(node, off);
     let mark = block;
+    const keep = block === document.body ? null : block.cloneNode(true);      // for `unsplitJS`
     if (block === document.body || pre.toString().trim().length > 0) {
       const r = document.createRange();
       r.setStart(node, off); r.setEnd(block, block.childNodes.length);
@@ -557,10 +601,24 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     mark.setAttribute('data-eb-anchor', '');
     mark.style.setProperty('-webkit-column-break-before', 'always', 'important');
     mark.style.setProperty('break-before', 'column', 'important');
+    window.__ebUndo = keep ? { keep: keep, block: block, cont: mark === block ? null : mark } : null;
     return true;
     """
 
-    /// True if it had to add a second break because the anchor sat in the right-hand column of a two-column screen.
+    /// Undoes `anchorJS` by putting the untouched copy of the paragraph back. False when it can't (then the chapter is reloaded).
+    private static let unsplitJS = """
+    const u = window.__ebUndo;
+    window.__ebUndo = null;
+    if (!u || !u.block.isConnected || (u.cont && !u.cont.isConnected)) return false;
+    const pad = document.getElementById('eb-pad');
+    if (pad) pad.remove();
+    if (u.cont) u.cont.remove();
+    u.block.replaceWith(u.keep);
+    return true;
+    """
+
+    /// True if the anchor sat in the right-hand column of a two-column screen and was moved to the left one, by adding an
+    /// empty column before it (or taking away one added earlier).
     private static let anchorColumnJS = """
     document.body.style.transform = 'none';
     const a = document.querySelector('[data-eb-anchor]');
@@ -568,7 +626,10 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     if (!r) return false;
     const w = window.innerWidth, x = r.left - Math.floor((r.left + 1) / w) * w;
     if (x < w / 2) return false;
+    const old = document.getElementById('eb-pad');
+    if (old) { old.remove(); return true; }
     const pad = document.createElement('div');
+    pad.id = 'eb-pad';
     pad.style.cssText = 'height:1px!important;margin:0!important;padding:0!important;-webkit-column-break-before:always!important;break-before:column!important;';
     a.before(pad);
     return true;
@@ -581,6 +642,15 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     return r ? Math.floor((r.left + 1) / window.innerWidth) : null;
     """
 
+    private func measure(_ slot: Slot, quick: Bool) async -> [String: Any]? {
+        if quick, var r = await run(slot, Self.measureJS, ["quick": true, "screenW": Double(size.width)]) as? [String: Any],
+           r["count"] is Int, (r["steady"] as? Bool) == true, (r["parseError"] as? Bool) != true,
+           abs(((r["w"] as? NSNumber)?.doubleValue ?? 0) - Double(size.width)) <= 1.5 {
+            r["quick"] = true
+            return r
+        }
+        return await measureAgreed(slot)
+    }
 
     /// Measures until two readings in a row agree, and only when the page is as wide as the screen. A reading taken
     /// while the web view was still settling (the cause of the same chapter counting 7 pages one time and 14 the next)
@@ -588,7 +658,7 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     private func measureAgreed(_ slot: Slot) async -> [String: Any]? {
         var previous: [String: Any]?, loose: [String: Any]?, looseAgreed: [String: Any]?
         for _ in 0..<5 {
-            guard let r = await run(slot, Self.measureJS) as? [String: Any], let n = r["count"] as? Int else { return nil }
+            guard let r = await run(slot, Self.measureJS, ["quick": false, "screenW": Double(size.width)]) as? [String: Any], let n = r["count"] as? Int else { return nil }
             let wide = (r["w"] as? NSNumber)?.doubleValue ?? 0
             if abs(wide - Double(size.width)) <= 1.5 {
                 if let p = previous, (p["count"] as? Int) == n, (p["parseError"] as? Bool) == (r["parseError"] as? Bool) { return r }
@@ -873,7 +943,6 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
     /// lies wholly off the page is skipped before its words are measured.
     private static let wordsJS = EPUBStyle.textJS + """
     document.body.style.transform = 'translateX(' + (-page * window.innerWidth) + 'px)';
-    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     const W = window.innerWidth, H = window.innerHeight;
     const T = __ebText();
     const out = [];
@@ -888,9 +957,15 @@ final class EPUBSource: NSObject, PageSource, WKNavigationDelegate {
       while ((m = re.exec(t))) {
         const r = document.createRange();
         r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
-        const q = r.getClientRects()[0];
-        if (!q || q.width < 1 || q.right <= 0 || q.left >= W || q.bottom <= 0 || q.top >= H) continue;
-        out.push([it.start + m.index, q.left, q.top, q.width, q.height]);
+        // A word can come in several boxes on one line (its first letter is styled apart); one broken by a hyphen keeps its start.
+        let l = 1e9, rt = -1e9, top = null, bot = 0;
+        for (const q of r.getClientRects()) {
+          if (q.width < 0.5) continue;
+          if (top === null) { top = q.top; bot = q.bottom; } else if (Math.abs(q.top - top) > 3) break;
+          l = Math.min(l, q.left); rt = Math.max(rt, q.right);
+        }
+        if (top === null || rt <= 0 || l >= W || bot <= 0 || top >= H) continue;
+        out.push([it.start + m.index, l, top, rt - l, bot - top]);
         if (out.length >= 900) return out;
       }
     }

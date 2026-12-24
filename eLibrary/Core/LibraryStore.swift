@@ -106,6 +106,12 @@ final class LibraryStore: ObservableObject {
     private var indexURL: URL { supportDir.appendingPathComponent("library.json") }
     private let coverCache = NSCache<NSString, UIImage>()
     private var saveTask: Task<Void, Never>?
+    /// The shelf is written here, off the main thread and in order.
+    private let saveQueue = DispatchQueue(label: "elibrary.library-save", qos: .utility)
+    /// Books whose file disappeared (deleted in Files, or their folder became unavailable), by file name. If the file comes
+    /// back, so do its place, highlights, bookmarks and reading time.
+    private var missing: [String: LocalBook] = [:]
+    private var missingURL: URL { supportDir.appendingPathComponent("missing.json") }
 
     init() {
         let docs = fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -115,10 +121,19 @@ final class LibraryStore: ObservableObject {
         coversDir = supportDir.appendingPathComponent("Covers", isDirectory: true)
         for d in [defaultBooksDir, supportDir, coversDir] { try? fm.createDirectory(at: d, withIntermediateDirectories: true) }
         restoreChosenFolder()
-        if let data = try? Data(contentsOf: indexURL), let list = try? JSONDecoder().decode([LocalBook].self, from: data) { books = list }
-        books.removeAll {
+        if let data = try? Data(contentsOf: missingURL), let m = try? JSONDecoder().decode([String: LocalBook].self, from: data) { missing = m }
+        if let data = try? Data(contentsOf: indexURL) {
+            if let list = try? JSONDecoder().decode([LocalBook].self, from: data) { books = list }
+            else { try? data.write(to: supportDir.appendingPathComponent("library-unreadable.json")) }      // never saved over without a copy
+        }
+        let gone = books.filter {
             !fm.fileExists(atPath: booksDir.appendingPathComponent($0.fileName).path)
                 && !fm.fileExists(atPath: booksDir.appendingPathComponent("." + $0.fileName + ".icloud").path)
+        }
+        if !gone.isEmpty {
+            keepForLater(gone)
+            let ids = Set(gone.map(\.id))
+            books.removeAll { ids.contains($0.id) }
         }
     }
 
@@ -126,6 +141,29 @@ final class LibraryStore: ObservableObject {
     /// The downloaded copy of a Z-Library book (in `format`, when given: a converted copy is a different file).
     func localCopy(ofRemote id: String, format: String? = nil) -> LocalBook? {
         books.first { $0.remoteID == id && (format == nil || $0.format.lowercased() == format!.lowercased()) }
+    }
+
+    /// Remembers books that are leaving because their file is out of reach (only the ones with something to lose).
+    private func keepForLater(_ list: [LocalBook]) {
+        let worth = list.filter { $0.progress > 0 || $0.highlights != nil || $0.bookmarks != nil || $0.readSeconds != nil }
+        guard !worth.isEmpty else { return }
+        for b in worth { missing[b.fileName] = b }
+        if missing.count > 300 {
+            let extra = missing.values.sorted { ($0.lastOpened ?? $0.addedAt) < ($1.lastOpened ?? $1.addedAt) }.prefix(missing.count - 300)
+            for b in extra { missing[b.fileName] = nil }
+        }
+        write(missing, to: missingURL)
+    }
+
+    /// `fresh` with everything remembered about the same file, if it was on the shelf before.
+    private func welcomeBack(_ fresh: LocalBook) -> LocalBook {
+        guard var b = missing[fresh.fileName], b.format == fresh.format else { return fresh }
+        missing[fresh.fileName] = nil
+        write(missing, to: missingURL)
+        b.id = fresh.id; b.hasCover = fresh.hasCover; b.addedAt = fresh.addedAt
+        b.remoteID = fresh.remoteID ?? b.remoteID
+        b.pageCount = fresh.pageCount; b.optimized = fresh.optimized
+        return b
     }
 
     // MARK: - Storage location
@@ -199,6 +237,7 @@ final class LibraryStore: ObservableObject {
             }.value
             books = books.compactMap { var b = $0; guard let n = moved[b.id] else { return nil }; b.fileName = n; return b }
         } else {
+            keepForLater(books)
             for b in books { try? fm.removeItem(at: coverURL(b.id)) }
             books = []
         }
@@ -302,6 +341,7 @@ final class LibraryStore: ObservableObject {
         if let image, let jpg = image.jpegData(compressionQuality: 0.85) {
             try? jpg.write(to: coverURL(book.id)); book.hasCover = true
         }
+        book = welcomeBack(book)
         books.insert(book, at: 0)
         persist()
         return book
@@ -318,6 +358,7 @@ final class LibraryStore: ObservableObject {
         if let jpg = info?.cover?.jpegData(compressionQuality: 0.85) {
             try? jpg.write(to: coverURL(book.id)); book.hasCover = true
         }
+        book = welcomeBack(book)
         books.insert(book, at: 0)
         persist()
         if !optimized { ComicOptimizer.shared.enqueue(book.id, library: self) }
@@ -375,7 +416,9 @@ final class LibraryStore: ObservableObject {
         // A book whose file is gone (deleted in the Files app) leaves the shelf. A file iCloud has offloaded shows up
         // as ".name.icloud" and still counts as there.
         let gone = books.filter { !names.contains($0.fileName) && !names.contains("." + $0.fileName + ".icloud") }
-        for b in gone where b.id != openID { forget(b) }
+        let leaving = gone.filter { $0.id != openID }
+        keepForLater(leaving)
+        for b in leaving { remove(b) }
         let bookTypes: Set<String> = ["epub", "pdf", "mobi", "azw3", "fb2", "txt", "cbz", "cbr", "cb7", "djvu"]
         for f in files where !f.lastPathComponent.hasPrefix(".") && bookTypes.contains(f.pathExtension.lowercased()) {
             guard !books.contains(where: { $0.fileName == f.lastPathComponent }) else { continue }
@@ -384,8 +427,8 @@ final class LibraryStore: ObservableObject {
         ComicOptimizer.shared.catchUp(self)
     }
 
-    /// Takes a book off the shelf whose file is already gone.
-    private func forget(_ b: LocalBook) {
+    /// Takes a book off the shelf, with its cover, panels and collection places. Its file is not touched.
+    private func remove(_ b: LocalBook) {
         try? fm.removeItem(at: PanelCache.fileURL(for: b.id))
         try? fm.removeItem(at: coverURL(b.id))
         coverCache.removeObject(forKey: b.id as NSString)
@@ -398,7 +441,8 @@ final class LibraryStore: ObservableObject {
     /// Writes the shelf right now (the app is going to the background), instead of waiting for the usual pause.
     func flush() {
         saveTask?.cancel()
-        if let data = try? JSONEncoder().encode(books) { try? data.write(to: indexURL, options: .atomic) }
+        write(books, to: indexURL)
+        saveQueue.sync {}
     }
 
     // MARK: - Changes
@@ -409,13 +453,8 @@ final class LibraryStore: ObservableObject {
     func setBookmarks(_ id: String, _ marks: [PageMark]) { update(id) { $0.bookmarks = marks.isEmpty ? nil : marks } }
     func setHighlights(_ id: String, _ list: [BookHighlight]) { update(id) { $0.highlights = list.isEmpty ? nil : list } }
 
-    /// Adds reading time and the latest "time left" estimate.
-    func addReading(_ id: String, seconds: Double, left: Double?) {
-        update(id) { b in
-            b.readSeconds = (b.readSeconds ?? 0) + seconds
-            if let left { b.secondsLeft = left }
-        }
-    }
+    /// Adds reading time.
+    func addReading(_ id: String, seconds: Double) { update(id) { $0.readSeconds = ($0.readSeconds ?? 0) + seconds } }
 
     /// Start a custom order from what is on screen now (books not in it yet keep their place at the end).
     func seedManualOrder(_ ids: [String]) {
@@ -438,8 +477,14 @@ final class LibraryStore: ObservableObject {
         UserDefaults.standard.set(manualOrder, forKey: "libraryManualOrder")
     }
 
-    func saveProgress(_ id: String, progress: Double, locator: String?) {
-        update(id) { $0.progress = progress; $0.locator = locator }
+    /// A page was turned: the new place, the time spent on the last one, and the latest "time left" estimate, as one change.
+    func saveProgress(_ id: String, progress: Double, locator: String?, seconds: Double = 0, left: Double? = nil) {
+        update(id) { b in
+            b.progress = progress
+            b.locator = locator
+            if seconds > 0 { b.readSeconds = (b.readSeconds ?? 0) + seconds }
+            if let left { b.secondsLeft = left }
+        }
     }
 
     func setFinished(_ id: String, _ done: Bool) {
@@ -492,14 +537,8 @@ final class LibraryStore: ObservableObject {
     }
 
     func delete(_ b: LocalBook) {
-        try? fm.removeItem(at: PanelCache.fileURL(for: b.id))
         try? fm.removeItem(at: fileURL(for: b))
-        try? fm.removeItem(at: coverURL(b.id))
-        coverCache.removeObject(forKey: b.id as NSString)
-        books.removeAll { $0.id == b.id }
-        for i in collections.indices { collections[i].bookIDs.removeAll { $0 == b.id } }
-        saveCollections()
-        persist()
+        remove(b)
     }
 
     // MARK: Collections
@@ -564,7 +603,8 @@ final class LibraryStore: ObservableObject {
     func cover(for b: LocalBook) -> UIImage? {
         guard b.hasCover else { return nil }
         if let c = coverCache.object(forKey: b.id as NSString) { return c }
-        guard let img = UIImage(contentsOfFile: coverURL(b.id).path) else { return nil }
+        // Decoded at the size covers are shown: some books carry covers thousands of pixels tall, which made scrolling stutter.
+        guard let data = try? Data(contentsOf: coverURL(b.id)), let img = ImageDecoder.decode(data, maxPixel: 900).map({ UIImage(cgImage: $0) }) else { return nil }
         coverCache.setObject(img, forKey: b.id as NSString)
         return img
     }
@@ -573,12 +613,15 @@ final class LibraryStore: ObservableObject {
 
     private func persist(debounced: Bool = false) {
         saveTask?.cancel()
-        let snapshot = books, url = indexURL
+        guard debounced else { write(books, to: indexURL); return }
         saveTask = Task {
-            if debounced { try? await Task.sleep(nanoseconds: 800_000_000) }
-            if Task.isCancelled { return }
-            if let data = try? JSONEncoder().encode(snapshot) { try? data.write(to: url, options: .atomic) }
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            if !Task.isCancelled { write(books, to: indexURL) }
         }
+    }
+
+    private func write<T: Encodable>(_ value: T, to url: URL) {
+        saveQueue.async { if let data = try? JSONEncoder().encode(value) { try? data.write(to: url, options: .atomic) } }
     }
 
     private func uniqueURL(base: String, ext: String) -> URL {

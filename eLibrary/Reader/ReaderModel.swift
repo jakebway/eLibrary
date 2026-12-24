@@ -70,6 +70,7 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
     private var basePositions: [Locator] = []
     private var epubSource: EPUBSource?
     private var tableSig = ""
+    private var tableTask: Task<Void, Never>?
     /// For each chapter: the index of its first page in `positions`, and how many pages it has.
     private var sectionFirst: [Int] = []
     private var sectionCounts: [Int] = []
@@ -118,7 +119,7 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
             case "pdf":
                 guard let doc = PDFKit.PDFDocument(url: url) else { throw ReadiumError.unsupported }
                 pdf = doc
-                source = FlatSource(kind: .pdf(doc), index: index)
+                source = FlatSource(pdf: doc, index: index)
             default:
                 loadedFamilies = Set(fonts.installed.map(\.family))
                 isEPUB = true
@@ -131,6 +132,7 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
             toc = Self.flatten(links, depth: 0)
             totalPages = positions.count
             indexChapters()
+            placeBookmarks()
             if let l = start { updatePage(for: l) }
         } catch {
             self.error = (error as? LocalizedError)?.errorDescription ?? "Couldn't open this book. The file may be damaged or protected."
@@ -164,17 +166,25 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
             let src: PageSource = source ?? EPUBSource(publication: pub, index: index, fonts: fonts.files())
             epubSource = src as? EPUBSource
             epubSource?.cacheID = book.id
-            epubSource?.onMeasured = { [weak self] in
-                guard let self else { return }
-                self.refreshPageTable()
-                if let l = self.lastLocator { self.updatePage(for: l) }
-            }
+            epubSource?.onMeasured = { [weak self] in self?.pagesMeasured() }
             vc = PagedReaderViewController(source: src, prefs: prefs, start: start)
         }
         vc.delegate = self
         vc.setHighlights(highlights)
         surface = vc
         navigatorVC = vc
+    }
+
+    /// Chapters are measured one after another in the background; the page numbers are redone a few times a second at most.
+    private func pagesMeasured() {
+        guard tableTask == nil else { return }
+        tableTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            guard let self else { return }
+            tableTask = nil
+            refreshPageTable()
+            if let l = lastLocator { updatePage(for: l) }
+        }
     }
 
     /// After installing a font while reading: open the book again, at the same place, so the page engine can use it.
@@ -223,7 +233,13 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
         guard !positions.isEmpty else { return 0 }
         let prog = l.locations.progression ?? 0
         var best: Int?
-        for (i, p) in positions.enumerated() where p.href == l.href {
+        // With our own page table the chapter's pages are known: look only there.
+        var range = positions.indices
+        if epubSource != nil, !tableSig.isEmpty, let s = index?.section(ofHref: l.href.string), s < sectionFirst.count {
+            range = sectionFirst[s]..<(sectionFirst[s] + sectionCounts[s])
+        }
+        for i in range where range.count < positions.count || positions[i].href == l.href {
+            let p = positions[i]
             if (p.locations.progression ?? 0) <= prog + (epubSource == nil ? 0.0001 : 0.000001) { best = i }
         }
         if let best { return best + 1 }
@@ -266,6 +282,7 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
         }
         positions = list
         totalPages = list.count
+        placeBookmarks()
         if ProcessInfo.processInfo.arguments.contains("-pageDebug") {
             pageDebug = "counts=" + counts.map(String.init).joined(separator: ",") + " log=" + e.debugLog.joined(separator: " ")
         }
@@ -301,9 +318,7 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
         let target = scrubPage
         scrubbing = false; previewImage = nil
         guard totalPages > 0, target != currentPage, target >= 1, target <= positions.count else { return }
-        if returnLocator == nil || returnPage == nil { returnLocator = lastLocator; returnPage = currentPage > 0 ? currentPage : nil }
-        scheduleReturnExpiry()
-        suppressHide = true
+        rememberPlace()
         let l = positions[target - 1]
         Task { await surface?.go(to: l) }
     }
@@ -314,6 +329,13 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
         returnLocator = nil; returnPage = nil
         suppressHide = true
         Task { await surface?.go(to: l) }
+    }
+
+    /// Before a long jump: keep where you were, so "Back to page N" can return there.
+    private func rememberPlace() {
+        if returnLocator == nil || returnPage == nil { returnLocator = lastLocator; returnPage = currentPage > 0 ? currentPage : nil }
+        scheduleReturnExpiry()
+        suppressHide = true
     }
 
     private func scheduleReturnExpiry() {
@@ -366,15 +388,16 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
 
     func surface(_ s: ReaderSurfaceViewController, didSettleOn locator: Locator) {
         lastLocator = locator
-        let p = locator.locations.totalProgression ?? progress
-        progress = p
         refreshPageTable()
         if let e = epubSource, let s = index?.section(ofHref: locator.href.string) { e.measureAll(from: s) }
         updatePage(for: locator)
         if let t = locator.title, !t.isEmpty { chapter = t }
         if currentPage > 0 { let c = chapterTitle(forPage: currentPage); if !c.isEmpty { chapter = c } }
-        library.saveProgress(book.id, progress: p, locator: try? locator.jsonString())
-        learnSpeed()
+        // The last page is the end of the book. (Its own share, say 39/40, would leave a short book "98% read" for ever.)
+        let atEnd = pagesExact && totalPages > 1 && currentPage == totalPages
+        progress = atEnd ? 1 : locator.locations.totalProgression ?? progress
+        let read = learnSpeed()
+        library.saveProgress(book.id, progress: progress, locator: try? locator.jsonString(), seconds: read?.seconds ?? 0, left: read?.left)
         if settled, chrome, !scrubbing, !suppressHide { withAnimation(.snappy(duration: 0.25)) { chrome = false } }
         suppressHide = false
         settled = true
@@ -386,9 +409,7 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
 
     /// Following a footnote or contents link: remember where you were so "Back to page N" can return.
     func surfaceWillFollowLink(_ s: ReaderSurfaceViewController) {
-        if returnLocator == nil || returnPage == nil { returnLocator = lastLocator; returnPage = currentPage > 0 ? currentPage : nil }
-        scheduleReturnExpiry()
-        suppressHide = true
+        rememberPlace()
     }
 
     /// Pinch to resize the text, like Kindle. Only EPUBs have adjustable text.
@@ -428,24 +449,24 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
 
     /// Every turn adds the time since the last one to the book (capped, so a book left open overnight doesn't count),
     /// and a steady forward turn teaches the app how fast you read, like Kindle's "time left".
-    private func learnSpeed() {
+    private func learnSpeed() -> (seconds: Double, left: Double?)? {
         let now = Date()
         defer { lastTurn = (now, currentPage) }
-        guard let last = lastTurn, !scrubbing else { return }
+        guard let last = lastTurn, !scrubbing else { return nil }
         let dt = now.timeIntervalSince(last.date)
         let pages = currentPage - last.page
         if pages >= 1, pages <= 3, dt > 3, dt < 600 {
             secondsPerPage = secondsPerPage * 0.9 + (dt / Double(pages)) * 0.1
             UserDefaults.standard.set(secondsPerPage, forKey: "readerSecondsPerPage")
         }
-        library.addReading(book.id, seconds: min(dt, 180), left: totalPages > 0 ? secondsLeftInBook : nil)
+        return (min(dt, 180), totalPages > 0 ? secondsLeftInBook : nil)
     }
 
     /// Leaving the book or the app: count the time on the page you're on, which no turn has counted yet.
     func pause() {
         guard let last = lastTurn else { return }
         let dt = Date().timeIntervalSince(last.date)
-        if dt > 1 { library.addReading(book.id, seconds: min(dt, 180), left: nil) }
+        if dt > 1 { library.addReading(book.id, seconds: min(dt, 180)) }
         lastTurn = (Date(), currentPage)
         library.flush()
     }
@@ -459,6 +480,7 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
         if !isEPUB { return (pdfChapterMarks.first(where: { $0.page > page })?.page).map { $0 - 1 } ?? totalPages }
         let order = index?.section(ofHref: positions[page - 1].href.string) ?? 0
         guard let next = chapterMarks.first(where: { $0.order > order }) else { return totalPages }
+        if epubSource != nil, !tableSig.isEmpty, next.order < sectionFirst.count { return sectionFirst[next.order] }
         return positions.firstIndex(where: { (index?.section(ofHref: $0.href.string) ?? 0) >= next.order }) ?? totalPages
     }
 
@@ -469,15 +491,28 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
 
     // MARK: Bookmarks
 
-    var isBookmarked: Bool { currentPage > 0 && bookmarks.contains { $0.page == currentPage } }
+    /// The page each bookmark is on now. A bookmark is a place in the text: its page number changes with the text size and the
+    /// screen, so the number it was made with is only a fallback.
+    private var bookmarkPages: [String: Int] = [:]
+
+    private func placeBookmarks() {
+        bookmarkPages = Dictionary(bookmarks.compactMap { b in (try? Locator(jsonString: b.locator)).map { (b.id, page(for: $0)) } },
+                                   uniquingKeysWith: { a, _ in a })
+    }
+
+    func page(of b: PageMark) -> Int { bookmarkPages[b.id] ?? b.page }
+
+    var isBookmarked: Bool { currentPage > 0 && bookmarks.contains { page(of: $0) == currentPage } }
 
     func toggleBookmark() {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         if isBookmarked {
-            bookmarks.removeAll { $0.page == currentPage }
+            bookmarks.removeAll { page(of: $0) == currentPage }
         } else if let l = lastLocator, let json = try? l.jsonString() {
-            bookmarks.append(PageMark(locator: json, page: currentPage, chapter: chapter))
-            bookmarks.sort { $0.page < $1.page }
+            let mark = PageMark(locator: json, page: currentPage, chapter: chapter)
+            bookmarks.append(mark)
+            bookmarkPages[mark.id] = currentPage
+            bookmarks.sort { page(of: $0) < page(of: $1) }
         }
         library.setBookmarks(book.id, bookmarks)
     }
@@ -492,20 +527,16 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
         jump(to: l)
     }
 
-    /// A jump that offers "Back to page N", for bookmarks and search results.
     /// A search result: the exact match's page, with the match marked on it.
     func jump(to hit: SearchHit) {
-        if returnLocator == nil || returnPage == nil { returnLocator = lastLocator; returnPage = currentPage > 0 ? currentPage : nil }
-        scheduleReturnExpiry()
-        suppressHide = true
+        rememberPlace()
         if pdf != nil { Task { await surface?.go(to: hit.locator) }; return }
         Task { await surface?.go(toSearch: hit.query, near: hit.locator) }
     }
 
+    /// A jump that offers "Back to page N", for bookmarks and search results.
     func jump(to l: Locator) {
-        if returnLocator == nil || returnPage == nil { returnLocator = lastLocator; returnPage = currentPage > 0 ? currentPage : nil }
-        scheduleReturnExpiry()
-        suppressHide = true
+        rememberPlace()
         Task { await surface?.go(to: l) }
     }
 
@@ -564,9 +595,7 @@ final class ReaderModel: NSObject, ObservableObject, ReaderSurfaceDelegate {
     }
 
     func go(to h: BookHighlight) {
-        if returnLocator == nil || returnPage == nil { returnLocator = lastLocator; returnPage = currentPage > 0 ? currentPage : nil }
-        scheduleReturnExpiry()
-        suppressHide = true
+        rememberPlace()
         let fallback = index?.section(ofHref: h.href).flatMap { index?.locator(section: $0, progression: h.progression) }
         Task { await surface?.go(toHighlight: h, fallback: fallback) }
     }

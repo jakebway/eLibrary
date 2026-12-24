@@ -77,7 +77,7 @@ jobs:
         run: |
           mkdir -p report/duo
           kill "$(cat /tmp/log.pid)" 2>/dev/null || true
-          grep "RELAYOUT oldWords" /tmp/relayout.log | sed 's/^.*RELAYOUT/RELAYOUT/' > report/duo/relayout.txt || true
+          grep "RELAYOUT layout" /tmp/relayout.log | sed 's/^.*RELAYOUT/RELAYOUT/' > report/duo/relayout.txt || true
           kill -INT "$(cat /tmp/rec.pid)" 2>/dev/null || true
           sleep 4
           if [ -s /tmp/duo.mov ]; then

@@ -108,6 +108,15 @@ final class ScrollReaderViewController: ReaderSurfaceViewController, WKNavigatio
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finishNavigation(true) }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { finishNavigation(false) }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { finishNavigation(false) }
+    /// iOS can stop the page's process to free memory, which leaves it blank: load the chapter again at the same words.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        finishNavigation(false)
+        let s = section, p = lastProg
+        Task {
+            while loading { try? await Task.sleep(nanoseconds: 50_000_000) }
+            await open(s, progression: p, fragment: nil)
+        }
+    }
     private func finishNavigation(_ ok: Bool) { navigation?.resume(returning: ok); navigation = nil }
 
     private func run(_ js: String, _ args: [String: Any] = [:]) async -> Any? {

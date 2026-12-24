@@ -51,21 +51,13 @@ class ReaderSurfaceViewController: UIViewController, UIGestureRecognizerDelegate
 
     // MARK: Smooth resizing
     //
-    // Folding, unfolding and turning the phone change the page size, and the pages are pictures that have to be laid out
-    // again for it. Stretching the old picture while that happens (and then swapping it) looks broken, so the old page is
-    // frozen as a picture at its old size, held in the middle while the window moves, and cross-faded into the new page
-    // once that is ready. (The same trick UIKit's own rotation uses: old and new states cross-fade rather than morph.)
+    // Folding, unfolding and turning the phone change the page size, and the page has to be laid out again for it. The old
+    // page is frozen as a picture at its old size and moves with the window, its top left corner sliding to where the new
+    // page's will be (text starts at the same spot in both). The new page then takes over: `PageMorph` in page mode, a
+    // cross-fade in scroll mode.
 
     private(set) var cover: UIView?
     private var coverTimeout: Task<Void, Never>?
-    /// True while the window is still turning or resizing.
-    private(set) var transitioning = false
-
-    /// Waits (briefly) for the window's own turn to finish.
-    func waitForTransition() async {
-        var n = 0
-        while transitioning, n < 100 { try? await Task.sleep(nanoseconds: 20_000_000); n += 1 }
-    }
 
     /// Takes the still away at once (a morph is about to stand in for it).
     func dropCover() {
@@ -83,8 +75,7 @@ class ReaderSurfaceViewController: UIViewController, UIGestureRecognizerDelegate
         super.viewWillTransition(to: size, with: coordinator)
         guard isViewLoaded, view.window != nil, size != view.bounds.size, needsRelayout(for: size) else { return }
         freeze()
-        transitioning = true
-        coordinator.animate(alongsideTransition: nil) { [weak self] _ in self?.transitioning = false }
+        coordinator.animate(alongsideTransition: { [weak self] _ in self?.cover?.frame.origin = .zero })
     }
 
     /// Puts a still of the current page over the reader until `thaw()`.
@@ -96,12 +87,6 @@ class ReaderSurfaceViewController: UIViewController, UIGestureRecognizerDelegate
         view.addSubview(snap)
         cover = snap
         setContentHidden(true)
-        // The page never sits still while the new layout is worked out: it eases back a touch, as if lifted, and the
-        // words then glide out of that state (see `playMorph`), so the whole turn reads as one continuous motion.
-        UIView.animate(withDuration: 0.7, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
-            snap.transform = CGAffineTransform(scaleX: 0.96, y: 0.96)
-            snap.alpha = 0.82
-        }
         // If the new layout never arrives (the size changed back, say), don't leave the still up for ever.
         coverTimeout?.cancel()
         coverTimeout = Task { [weak self] in

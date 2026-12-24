@@ -30,12 +30,12 @@ struct eLibraryApp: App {
                     }
                 }
                 .task {
-                    MLPanelDetector.warmUp()
                     BrowserModel.shared.attach(library)
                     // Pick the fastest server in the background, and fetch the quota alongside.
                     Task { await account.pickOnLaunch() }
                     Task { await account.refreshQuota() }
                     await library.rescan()
+                    if library.books.contains(where: \.isComic) { MLPanelDetector.warmUp() }      // no comics: the panel model stays unloaded
                 }
                 .overlay(alignment: .center) { if !selfTest.isEmpty { Text(selfTest).font(.caption.monospaced()).padding(12).background(.black.opacity(0.85)).foregroundStyle(.green) } }
                 .task {

@@ -35,7 +35,6 @@ final class ComicReaderModel: ObservableObject {
     private var panelMemo: [Int: [CGRect]] = [:]
     private var prefetching = Set<Int>()        // pages already being prepared in the background
     private var snap: Bool
-    private let pageFirst = false
     private var observers: [NSObjectProtocol] = []
 
     init(book: LocalBook, source: ComicSource, rtl: Bool, snap: Bool) {
@@ -170,7 +169,7 @@ final class ComicReaderModel: ObservableObject {
         }
         switch target {
         case .first:
-            panelIndex = pageFirst ? -1 : 0
+            panelIndex = 0
         case .last:
             panelIndex = usable.count - 1
         case .overview:
@@ -235,8 +234,6 @@ final class ComicReaderModel: ObservableObject {
         if isLoading { return }
         if panelIndex > 0 {
             panelIndex -= 1
-        } else if panelIndex == 0 && pageFirst {
-            panelIndex = -1
         } else {
             previousPage()
         }
@@ -315,13 +312,15 @@ final class ComicReaderModel: ObservableObject {
         let src = source
         let scale = UIScreen.main.scale
         return await Task.detached(priority: .userInitiated) { () -> UIImage? in
-            guard let probe = src.pageImage(at: page, maxPixel: 1200) else { return nil }
-            let ratio = CGFloat(probe.height) / max(CGFloat(probe.width), 1)
             // Longest side needed so the width comes out at the screen's pixel width.
-            let need = min(max(width * scale * max(ratio, 1), 1200), 4200)
-            if need <= 1200 { return UIImage(cgImage: probe) }
-            guard let cg = src.pageImage(at: page, maxPixel: need) else { return UIImage(cgImage: probe) }
-            return UIImage(cgImage: cg)
+            func need(_ ratio: CGFloat) -> CGFloat { min(max(width * scale * max(ratio, 1), 1200), 4200) }
+            if let data = try? src.pageData(at: page) {
+                return ImageDecoder.decode(data, maxPixel: need(ImageDecoder.ratio(data) ?? 1.5)).map { UIImage(cgImage: $0) }
+            }
+            // PDF pages have no image to measure: draw one small to learn the shape.
+            guard let probe = src.pageImage(at: page, maxPixel: 1200) else { return nil }
+            let n = need(CGFloat(probe.height) / max(CGFloat(probe.width), 1))
+            return UIImage(cgImage: n <= 1200 ? probe : src.pageImage(at: page, maxPixel: n) ?? probe)
         }.value
     }
 
@@ -329,12 +328,7 @@ final class ComicReaderModel: ObservableObject {
     func pageRatio(page: Int) async -> CGFloat? {
         let src = source
         return await Task.detached(priority: .utility) { () -> CGFloat? in
-            guard let data = try? src.pageData(at: page),
-                  let isrc = CGImageSourceCreateWithData(data as CFData, nil),
-                  let props = CGImageSourceCopyPropertiesAtIndex(isrc, 0, nil) as? [CFString: Any],
-                  let w = props[kCGImagePropertyPixelWidth] as? CGFloat,
-                  let h = props[kCGImagePropertyPixelHeight] as? CGFloat, w > 0 else { return nil }
-            return h / w
+            (try? src.pageData(at: page)).flatMap(ImageDecoder.ratio)
         }.value
     }
 
@@ -377,22 +371,5 @@ final class ComicReaderModel: ObservableObject {
             panelIndex = -1
             resumePanel = keepingPlace ? was : nil
         }
-    }
-
-    func focusPanelNearest(to point: CGPoint) {
-        // Used after a pinch-out from the page overview: jump to the panel under the centre.
-        if panels.isEmpty { return }
-        var best = 0
-        var bestDistance = CGFloat.greatestFiniteMagnitude
-        for (i, r) in panels.enumerated() {
-            let dx = r.midX - point.x
-            let dy = r.midY - point.y
-            let d = dx * dx + dy * dy
-            if d < bestDistance {
-                bestDistance = d
-                best = i
-            }
-        }
-        panelIndex = best
     }
 }

@@ -49,6 +49,14 @@ enum ComicError: LocalizedError {
 }
 
 enum ImageDecoder {
+    /// Height / width from the image's header, without decoding it.
+    static func ratio(_ data: Data) -> CGFloat? {
+        guard let src = CGImageSourceCreateWithData(data as CFData, nil),
+              let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+              let w = props[kCGImagePropertyPixelWidth] as? CGFloat, let h = props[kCGImagePropertyPixelHeight] as? CGFloat, w > 0 else { return nil }
+        return h / w
+    }
+
     static func decode(_ data: Data, maxPixel: CGFloat) -> CGImage? {
         guard let src = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         var longest = maxPixel
@@ -80,6 +88,16 @@ enum ArchiveNames {
     }
 
     static func isComicInfo(_ path: String) -> Bool { (path as NSString).lastPathComponent.lowercased() == "comicinfo.xml" }
+
+    /// The right extension for a page image, from its first bytes.
+    static func pageExtension(_ d: Data) -> String {
+        let b = [UInt8](d.prefix(12))
+        if b.starts(with: [0x89, 0x50]) { return "png" }
+        if b.starts(with: [0x47, 0x49]) { return "gif" }
+        if b.count >= 12, b[0] == 0x52, b[1] == 0x49, b[8] == 0x57, b[9] == 0x45 { return "webp" }
+        if b.count >= 12, b[4] == 0x66, b[5] == 0x74, b[6] == 0x79, b[7] == 0x70 { return "heic" }
+        return "jpg"
+    }
 
     /// Natural ordering: page2 comes before page10.
     static func sortKey(_ a: String, _ b: String) -> Bool { a.localizedStandardCompare(b) == .orderedAscending }

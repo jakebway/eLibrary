@@ -95,12 +95,22 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
             for c in ZAPI.shared.websiteCookies(for: host) { await store.setCookie(c) }
         }
         await BrowserShield.shared.prepare()
-        Task { await BrowserShield.shared.refreshIfDue() }
+        Task { await BrowserShield.shared.refreshIfDue(); useNewLists() }
         if webView == nil {
             build()
             if let u = pendingOpen { pendingOpen = nil; webView?.load(URLRequest(url: u)) }
             else if !homeURL.isEmpty { go(homeURL) }
         }
+    }
+
+    private var shieldRevision = 0
+
+    /// Newer ad-block lists arrived: the open browser uses them from its next page.
+    private func useNewLists() {
+        guard let c = webView?.configuration.userContentController, shieldRevision != BrowserShield.shared.revision else { return }
+        shieldRevision = BrowserShield.shared.revision
+        c.removeAllContentRuleLists()
+        for list in BrowserShield.shared.lists { c.add(list) }
     }
 
     /// Opens a Z-Library website page signed in to your account (the app's sign-in cookies go to the site first).
@@ -129,6 +139,9 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         pendingSearch = query
         if webView != nil { go(homeURL) }       // otherwise prepare() goes there when the browser appears
     }
+
+    /// iOS closed the page to free memory (it would come back blank): load it again.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         chromeHidden = false
@@ -183,8 +196,6 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         webView?.load(URLRequest(url: url))
     }
 
-    func goHome() { if !homeURL.isEmpty { go(homeURL) } }
-
     func setHome(_ input: String) {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { homeURL = ""; return }
@@ -222,6 +233,7 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
     private func build() {
         let cfg = WKWebViewConfiguration()
         for list in BrowserShield.shared.lists { cfg.userContentController.add(list) }
+        shieldRevision = BrowserShield.shared.revision
         // Z-Library's Download button: caught inside the page (however the site's own script handles it) and handed to the app.
         cfg.userContentController.add(ZDownloadBridge(self), name: "zdl")
         cfg.userContentController.addUserScript(WKUserScript(source: Self.zDownloadScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -577,6 +589,8 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
                 Console.log("browser: \(name) stays on one connection")
                 return
             }
+            // It may have finished, failed or been stopped while we asked: then there is nothing left to speed up.
+            guard downloadIDs[ObjectIdentifier(download)] == id else { return }
             // The server supports ranges: stop the single-connection download and fetch it in pieces instead.
             if let old = destinations[id] { try? FileManager.default.removeItem(at: old.deletingLastPathComponent()) }
             fastDownloads[id] = nil

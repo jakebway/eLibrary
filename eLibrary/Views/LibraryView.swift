@@ -50,7 +50,7 @@ struct LibraryView: View {
 
     /// The shelf's order: the saved one, with anything not in it yet (new downloads) on top, newest first.
     private func sorted(_ list: [LocalBook]) -> [LocalBook] {
-        let pos = Dictionary(uniqueKeysWithValues: library.manualOrder.enumerated().map { ($1, $0) })
+        let pos = Dictionary(library.manualOrder.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
         return list.sorted {
             switch (pos[$0.id], pos[$1.id]) {
             case let (a?, b?): return a < b

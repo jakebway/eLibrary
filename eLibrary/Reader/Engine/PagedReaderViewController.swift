@@ -170,163 +170,92 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         if isViewLoaded { viewDidLayoutSubviews() }
     }
 
-    /// How the page looked (and where its words sat) just before it was laid out again.
+    /// The page as it was when it froze, and where its words sat (filled in while the window is still turning).
     private struct MorphStart {
         let image: UIImage
-        let address: PageAddress
         var words: [WordBox] = []
-        var captured = false
     }
     private var morphStart: MorphStart?
     private var captureTask: Task<Void, Never>?
+    private var morphView: PageMorphView?
 
     /// The page freezes the moment the window starts to turn or resize, so the old words are collected then, while the
     /// window is still moving, instead of making the new layout wait for them.
     override func freeze() {
+        endMorph()
         super.freeze()
         guard morphStart == nil, cover != nil, let a = current, let img = source.cachedImage(a) else { return }
-        morphStart = MorphStart(image: img, address: a)
+        prefetchTask?.cancel(); source.cancelSpeculative()         // pages about to be thrown away must not hold this up
+        morphStart = MorphStart(image: img)
         captureTask = Task { [weak self] in
-            guard let self else { return }
-            let words = await source.wordBoxes(on: a)
-            morphStart?.words = words
-            morphStart?.captured = true
+            guard let words = await self?.source.wordBoxes(on: a) else { return }
+            self?.morphStart?.words = words
         }
     }
+
+    private static let logsTiming = ProcessInfo.processInfo.arguments.contains("-relayoutTiming")
 
     /// Lays the book out again for the current size and settings and returns to the same place.
     private func relayout() {
         layoutTask?.cancel()
+        pendingTurns = 0
         if pageVC != nil, !busyTurning { freeze() }      // a new size already froze the page; a text-size or theme change does it here
         let place = lastLocator
-        let t0 = CACurrentMediaTime()
+        let began = CACurrentMediaTime()
         layoutTask = Task { [weak self] in
             guard let self else { return }
-            // The old words are being collected (started the moment the page froze); the old layout must outlive that.
-            if let t = captureTask { await t.value }
+            await captureTask?.value                     // the old layout must outlive collecting its words
             guard !Task.isCancelled else { return }
-            let t1 = CACurrentMediaTime()
             source.setAnchor(place)          // the first word on screen stays the first word, e.g. when the phone unfolds or folds
             source.configure(prefs: prefs, size: configuredSize)
-            let start: PageAddress
-            if let place, let a = await source.address(for: place) { start = a } else { start = PageAddress(section: 0, page: 0) }
-            let t2 = CACurrentMediaTime()
-            // Lay out and draw the page first; the old page stays on screen until the new one is ready.
-            _ = await source.pageCount(in: start.section)
-            let t3 = CACurrentMediaTime()
-            let newImage = await source.render(start)
+            var start = PageAddress(section: 0, page: 0)
+            if let place, let a = await source.address(for: place) { start = a }
+            let laidOut = CACurrentMediaTime()
+            // The old page stays on screen until the new one is drawn.
+            let image = await source.render(start)
             guard !Task.isCancelled else { return }
-            let t4 = CACurrentMediaTime()
-            let newWords = morphStart != nil ? await source.wordBoxes(on: start) : []
-            guard !Task.isCancelled else { return }
-            let t5 = CACurrentMediaTime()
+            var morph: PageMorph?
+            if let old = morphStart, let image, !old.words.isEmpty, !UIAccessibility.isReduceMotionEnabled {
+                let words = await source.wordBoxes(on: start)
+                morph = await Task.detached(priority: .userInitiated) {
+                    PageMorph.make(old: old.image, oldWords: old.words, new: image, newWords: words)
+                }.value
+                guard !Task.isCancelled else { return }
+            }
+            morphStart = nil
+            captureTask = nil
             rebuildPageController()
             await show(start)
             releasePinch()
             layoutTask = nil
-            let t6 = CACurrentMediaTime()
-            func ms(_ a: Double, _ b: Double) -> Int { Int((b - a) * 1000) }
-            NSLog("RELAYOUT oldWords=%d configure+address=%d pageCount=%d render=%d newWords=%d build+show=%d total=%d",
-                  ms(t0, t1), ms(t1, t2), ms(t2, t3), ms(t3, t4), ms(t4, t5), ms(t5, t6), ms(t0, t6))
-            await finishResize(newImage: newImage, newWords: newWords)
+            if Self.logsTiming {
+                let now = CACurrentMediaTime()
+                NSLog("RELAYOUT layout=%d draw=%d total=%d gliding=%d", Int((laidOut - began) * 1000), Int((now - laidOut) * 1000),
+                      Int((now - began) * 1000), morph?.moves.count ?? -1)
+            }
+            if let morph, let still = cover { play(morph, over: still) } else { thaw() }
         }
     }
 
-    private func finishResize(newImage: UIImage?, newWords: [WordBox]) async {
-        let start = morphStart
-        morphStart = nil
-        captureTask = nil
-        guard let m = start, cover != nil, newImage != nil, !m.words.isEmpty, !newWords.isEmpty,
-              !UIAccessibility.isReduceMotionEnabled else { thaw(); return }
-        guard cover != nil else { return }
-        if !playMorph(from: m, newWords: newWords) { thaw() }
-    }
-
-    /// Glides every word that is on both the old and the new page from where it was to where it is now, while the
-    /// rest of the old page fades out and the new one fades in. The words are cut out of the old page's picture.
-    private func playMorph(from m: MorphStart, newWords: [WordBox]) -> Bool {
-        guard let cg = m.image.cgImage, let pageView = pageVC?.view else { return false }
-        let oldSize = m.image.size
-        let bounds = view.bounds
-        let off = CGPoint(x: (bounds.width - oldSize.width) / 2, y: (bounds.height - oldSize.height) / 2)
-        var byStart: [Int: WordBox] = [:]
-        for w in newWords where w.section == m.address.section { byStart[w.start] = w }
-        var pairs: [(old: CGRect, new: CGRect)] = []
-        for w in m.words where w.section == m.address.section {
-            if let n = byStart[w.start], w.rect.width > 0, w.rect.height > 0 { pairs.append((w.rect, n.rect)) }
-        }
-        guard pairs.count >= 3 else { return false }
-
-        // The old page without the words that will travel (they are painted over), so what stays is only what can't move.
-        let fmt = UIGraphicsImageRendererFormat(); fmt.scale = m.image.scale; fmt.opaque = true
-        let bg = prefs.look.bg
-        let ghost = UIGraphicsImageRenderer(size: oldSize, format: fmt).image { ctx in
-            m.image.draw(at: .zero)
-            ctx.cgContext.setFillColor(bg.cgColor)
-            for p in pairs { ctx.cgContext.fill(p.old.insetBy(dx: -1.5, dy: -0.5)) }
-        }
-
-        let container = UIView(frame: bounds)
-        container.isUserInteractionEnabled = false
-        let ghostView = UIImageView(image: ghost)
-        ghostView.frame = CGRect(origin: off, size: oldSize)
-        container.addSubview(ghostView)
-        // Pick up exactly where the still's slow "lift" has got to, then settle back to full size while the words glide.
-        let lift = cover?.layer.presentation()
-        container.transform = lift?.affineTransform() ?? .identity
-        container.alpha = CGFloat(lift?.opacity ?? 1)
-        view.addSubview(container)
-        view.bringSubviewToFront(selectionView)
-        view.bringSubviewToFront(container)
+    /// Swaps the still for the moving words, from wherever the still is at this instant.
+    private func play(_ morph: PageMorph, over still: UIView) {
+        let v = PageMorphView(morph, frame: view.bounds, background: prefs.look.bg,
+                              start: still.layer.presentation()?.frame.origin ?? still.frame.origin)
+        view.addSubview(v)
         dropCover()
-        UIView.animate(withDuration: 0.55, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
-            container.transform = .identity
-            container.alpha = 1
+        setContentHidden(false)               // the real page waits underneath; when the words have landed the two look the same
+        morphView = v
+        Task { [weak self, weak v] in
+            try? await Task.sleep(nanoseconds: UInt64((PageMorphView.duration + 0.03) * 1_000_000_000))
+            if let self, let v, morphView === v { endMorph() }
         }
-        pageView.alpha = 0
-        selectionView.alpha = 1
+    }
 
-        let D: CFTimeInterval = 0.55
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        for p in pairs {
-            let src = p.old.insetBy(dx: -1, dy: 0)
-            let l = CALayer()
-            l.contents = cg
-            l.contentsScale = m.image.scale
-            l.contentsRect = CGRect(x: src.minX / oldSize.width, y: src.minY / oldSize.height,
-                                    width: src.width / oldSize.width, height: src.height / oldSize.height)
-            let from = CGPoint(x: p.old.midX + off.x, y: p.old.midY + off.y)
-            let to = CGPoint(x: p.new.midX, y: p.new.midY)
-            l.bounds = CGRect(origin: .zero, size: src.size)
-            l.position = to
-            l.opacity = 0
-            container.layer.addSublayer(l)
-
-            let move = CABasicAnimation(keyPath: "position")
-            move.fromValue = from; move.toValue = to; move.duration = D
-            move.timingFunction = CAMediaTimingFunction(controlPoints: 0.45, 0, 0.2, 1)
-            let grow = CABasicAnimation(keyPath: "bounds.size")
-            grow.fromValue = src.size
-            grow.toValue = CGSize(width: p.new.width + 2, height: p.new.height)
-            grow.duration = D; grow.timingFunction = move.timingFunction
-            let fade = CABasicAnimation(keyPath: "opacity")
-            fade.fromValue = 1; fade.toValue = 0
-            fade.beginTime = l.convertTime(CACurrentMediaTime(), from: nil) + D * 0.78; fade.duration = D * 0.22
-            fade.fillMode = .backwards
-            for a in [move, grow] { a.fillMode = .backwards }
-            l.add(move, forKey: "move"); l.add(grow, forKey: "grow"); l.add(fade, forKey: "fade")
-            l.bounds = CGRect(origin: .zero, size: CGSize(width: p.new.width + 2, height: p.new.height))
-        }
-        CATransaction.commit()
-        UIView.animate(withDuration: D * 0.55, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) { ghostView.alpha = 0 }
-        UIView.animate(withDuration: D * 0.3, delay: D * 0.7, options: [.curveLinear, .allowUserInteraction]) { pageView.alpha = 1 }
-        Task { [weak container, weak pageView] in
-            try? await Task.sleep(nanoseconds: UInt64((D + 0.1) * 1_000_000_000))
-            container?.removeFromSuperview()
-            pageView?.alpha = 1
-        }
-        return true
+    /// Shows the real page, at once if the words are still moving (the reader is already turning or resizing again).
+    private func endMorph() {
+        guard let v = morphView else { return }
+        morphView = nil
+        v.removeFromSuperview()
     }
 
     override func needsRelayout(for size: CGSize) -> Bool { size != configuredSize && pageVC != nil }
@@ -389,6 +318,7 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
             _ = await source.render(a)
             guard current == a, !busyTurning, let pageVC else { return }
             pageVC.setViewControllers([makePage(a)], direction: .forward, animated: false)
+            prefetch(around: a)                // the neighbours' pictures were dropped too
         }
     }
 
@@ -461,10 +391,18 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         source.cancelSpeculative()
         prefetchTask = Task { [weak self] in
             guard let self else { return }
-            _ = await source.pageCount(in: a.section)
+            let count = await source.pageCount(in: a.section)
+            // The very next page first, so an immediate turn doesn't wait for the check below.
+            if !nearEnd(a), let n = next(after: a) { await source.prefetch(n) }
+            guard !Task.isCancelled, current == a else { return }
             // Check the chapter's real length straight away, so a swipe off its last page can't skip anything.
+            let place = lastLocator
             await source.confirmLength(of: a.section, force: nearEnd(a))
             guard !Task.isCancelled, current == a else { return }
+            if source.knownPageCount(in: a.section) != count, !busyTurning, layoutTask == nil, let place, let b = await source.address(for: place) {
+                await show(b)                  // it was shown from a layout that hadn't settled: put the same words back
+                return
+            }
             var ahead = a, behind = a
             for step in 0..<5 {
                 guard !Task.isCancelled, current == a else { return }
@@ -499,9 +437,10 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
         return makePage(p)
     }
 
-    func pageViewController(_ pvc: UIPageViewController, willTransitionTo pending: [UIViewController]) { busyTurning = true }
+    func pageViewController(_ pvc: UIPageViewController, willTransitionTo pending: [UIViewController]) { endMorph(); busyTurning = true }
 
     func pageViewController(_ pvc: UIPageViewController, didFinishAnimating finished: Bool, previousViewControllers: [UIViewController], transitionCompleted completed: Bool) {
+        guard pvc === pageVC, layoutTask == nil else { return }
         busyTurning = false
         guard completed, let a = (pvc.viewControllers?.first as? PageImageViewController)?.address else { return }
         settle(on: a)
@@ -637,8 +576,14 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
             pendingTurns = max(-3, min(3, pendingTurns + (forward ? 1 : -1)))
             return
         }
-        guard let a = current, let pageVC else { return }
+        guard let a = current, let pageVC, layoutTask == nil else { return }      // being laid out again: `a` is about to change
+        endMorph()
         busyTurning = true
+        /// The turn finished, unless the book was laid out again meanwhile (then `target` belongs to the old layout).
+        let done: (PageAddress) -> Void = { [weak self] target in
+            guard let self, self.pageVC === pageVC, layoutTask == nil else { return }
+            settle(on: target)
+        }
         Task { [weak self] in
             guard let self else { return }
             // The next chapter may still be laying out; wait for it rather than ignoring the tap.
@@ -648,15 +593,14 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
                 return
             }
             _ = await source.render(target)
+            guard self.pageVC === pageVC, layoutTask == nil else { return }
             let page = makePage(target)
             if prefs.pageTurn == .fade {
                 UIView.transition(with: pageVC.view, duration: 0.16, options: [.transitionCrossDissolve, .allowUserInteraction]) {
                     pageVC.setViewControllers([page], direction: .forward, animated: false)
-                } completion: { [weak self] _ in self?.settle(on: target) }
+                } completion: { _ in done(target) }
             } else {
-                pageVC.setViewControllers([page], direction: forward ? .forward : .reverse, animated: true) { [weak self] _ in
-                    self?.settle(on: target)
-                }
+                pageVC.setViewControllers([page], direction: forward ? .forward : .reverse, animated: true) { _ in done(target) }
             }
         }
     }

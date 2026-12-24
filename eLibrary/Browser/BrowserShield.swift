@@ -11,6 +11,8 @@ final class BrowserShield: ObservableObject {
     @Published private(set) var isReady = false
     @Published private(set) var status = ""
     private(set) var lists: [WKContentRuleList] = []
+    /// Goes up when `lists` is replaced by a newer set.
+    private(set) var revision = 0
     private var running: Task<Void, Never>?
 
     func prepare() async {
@@ -92,6 +94,7 @@ final class BrowserShield: ObservableObject {
         Console.log("shield: downloaded lists \(version)")
         // Compile them now, so they are ready (and used by new pages) without waiting for a relaunch.
         await compileAll(force: true)
+        revision += 1
     }
 
     private func compileAll(force: Bool = false) async {

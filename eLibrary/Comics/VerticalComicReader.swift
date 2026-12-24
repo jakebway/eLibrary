@@ -154,7 +154,7 @@ final class VerticalScroller: NSObject, UIScrollViewDelegate {
     func scroll(toPage p: Int, animated: Bool = true) {
         guard let sv = scroll, p >= 0, p < tops.count else { return }
         let z = sv.zoomScale
-        let maxY = max(0, sv.contentSize.height * z - sv.bounds.height)
+        let maxY = max(0, sv.contentSize.height - sv.bounds.height)          // the content size already includes the zoom
         sv.setContentOffset(CGPoint(x: sv.contentOffset.x, y: min(tops[p] * z, maxY)), animated: animated)
     }
 
@@ -240,7 +240,7 @@ final class VerticalScroller: NSObject, UIScrollViewDelegate {
         let f = x / max(sv.bounds.width, 1)
         if f < 0.1 || f > 0.9 {
             let step = sv.bounds.height * 0.85 * (f < 0.1 ? -1 : 1)
-            let maxY = max(0, sv.contentSize.height * sv.zoomScale - sv.bounds.height)
+            let maxY = max(0, sv.contentSize.height - sv.bounds.height)
             let y = min(max(0, sv.contentOffset.y + step), maxY)
             sv.setContentOffset(CGPoint(x: sv.contentOffset.x, y: y), animated: true)
         } else {

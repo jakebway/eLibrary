@@ -137,6 +137,10 @@ final class ReaderUITests: XCTestCase {
 
     /// Makes the text bigger and photographs the page as fast as it can while the words glide to their new places.
     func testMorph() {
+        app.terminate()
+        app = XCUIApplication()
+        app.launchArguments += ["-freshReaderPrefs", "-relayoutTiming"]
+        app.launch()
         openBook()
         at(0.93, 0.5).tap(); settle(1.5)
         at(0.5, 0.5).tap(); settle(1)

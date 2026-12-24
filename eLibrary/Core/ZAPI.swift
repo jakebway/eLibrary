@@ -220,6 +220,14 @@ final class ZAPI {
     private static let domainsKey = "zlib.domains", domainsAtKey = "zlib.domainsAt"
 
     private var dynamicDomains: [String] {
+        if let d = domainsInMemory { return d }
+        let d = loadDomains()
+        domainsInMemory = d
+        return d
+    }
+    private var domainsInMemory: [String]?
+
+    private func loadDomains() -> [String] {
         if let saved = UserDefaults.standard.stringArray(forKey: Self.domainsKey), !saved.isEmpty { return saved }
         // Until the first download: the copy of the plugin's assets/domains.json that ships with the app.
         guard let url = Bundle.main.url(forResource: "domains", withExtension: "json"),
@@ -251,13 +259,12 @@ final class ZAPI {
             guard let (data, resp) = try? await URLSession.shared.data(for: req), (resp as? HTTPURLResponse)?.statusCode == 200,
                   let hosts = Self.domains(from: data) else { continue }
             UserDefaults.standard.set(hosts, forKey: Self.domainsKey)
+            domainsInMemory = hosts
             UserDefaults.standard.set(Date(), forKey: Self.domainsAtKey)
             return
         }
     }
 
-    /// Config.getSeedUrls: the plugin's list shuffled, then the downloaded list shuffled; the current server and
-    /// duplicates left out; blocked servers only if nothing else is left.
     // MARK: Server scores
     //
     // Each server keeps a running score from every check and real request: a smoothed response time, and a penalty
@@ -314,6 +321,8 @@ final class ZAPI {
             .prefix(limit).map { $0 }
     }
 
+    /// Config.getSeedUrls: the plugin's list shuffled, then the downloaded list shuffled; the current server and
+    /// duplicates left out; blocked servers only if nothing else is left.
     func seedHosts(includingCurrent: Bool = false) -> [String] {
         var seen = Set<String>()
         if !includingCurrent, let h = configured.host { seen.insert(h) }
@@ -333,9 +342,6 @@ final class ZAPI {
         out = known + out.filter { score($0) == nil }
         return out.isEmpty ? blocked : out
     }
-
-    /// Every server discovery knows about, for the Settings list and the website check.
-    func allServers() -> [String] { seedHosts(includingCurrent: true) }
 
     private var discovering: Task<String?, Never>?
 
@@ -640,7 +646,7 @@ final class ZAPI {
     /// True for any Z-Library server, so the browser knows when it is on the website.
     func isZLibraryHost(_ host: String?) -> Bool {
         guard let h = host?.lowercased() else { return false }
-        return allServers().contains { h == $0 || h.hasSuffix("." + $0) } || h == base?.host
+        return h == base?.host || (Self.seeds + dynamicDomains).contains { h == $0 || h.hasSuffix("." + $0) }
     }
 
     /// A book page on the website: /book/<id>/<hash>/<title>.html

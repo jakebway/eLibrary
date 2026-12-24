@@ -185,7 +185,7 @@ final class Readest: ObservableObject {
                     .appendingPathComponent(LibraryStore.safeName(b.title) + "." + b.format)
                 try? FileManager.default.removeItem(at: named)
                 try FileManager.default.moveItem(at: tmp, to: named)
-                _ = await library.add(from: named, meta: nil, move: true)
+                guard await library.add(from: named, meta: nil, move: true) != nil else { throw ReadestError.message("Couldn't save the file.") }
                 states[b.id] = nil
             } catch { states[b.id] = .failed(error.localizedDescription) }
         }

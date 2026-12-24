@@ -14,6 +14,7 @@ struct SettingsView: View {
     @EnvironmentObject var readest: Readest
     @Environment(\.stripInset) private var strip
     @Environment(\.sideInset) private var sideInset
+    @Environment(\.tabActive) private var active
     @State private var showReadestSignIn = false
     @State private var showSignIn = false
     @State private var showFonts = false
@@ -49,6 +50,7 @@ struct SettingsView: View {
         .sheet(isPresented: $showReadestSignIn) { ReadestSignInView().presentationDetents([.medium, .large]).presentationBackground(Theme.bg) }
         .sheet(isPresented: $showFonts) { FontsView().presentationDetents([.large]).presentationBackground(Theme.bg) }
         .task { await account.refreshQuota(); serverText = account.customServer }
+        .onChange(of: active) { _, on in if on { prefs = ReaderPrefs.load() } }
         .confirmationDialog(storageTitle, isPresented: Binding(get: { pendingStorage != nil }, set: { if !$0 { pendingStorage = nil } }), titleVisibility: .visible) {
             Button("Move my books") { apply(moveBooks: true) }
             Button("Leave them where they are") { apply(moveBooks: false) }
@@ -123,11 +125,20 @@ struct SettingsView: View {
 
     // MARK: Reading and fonts
 
+    /// Changes one reader setting. The rest is read again first: the reader's Aa sheet may have changed it since this page
+    /// was made, and saving an old copy would undo that.
+    private func editPrefs(_ change: (inout ReaderPrefs) -> Void) {
+        var p = ReaderPrefs.load()
+        change(&p)
+        p.save()
+        prefs = p
+    }
+
     private var readingCard: some View {
         card("Reading") {
             HStack(spacing: 12) {
                 ForEach(ReaderPrefs.Look.allCases) { l in
-                    Button { prefs.look = l; prefs.save() } label: {
+                    Button { editPrefs { $0.look = l } } label: {
                         VStack(spacing: 6) {
                             Text("Aa").font(.system(size: 18, weight: .semibold, design: .serif)).foregroundStyle(Color(l.fg))
                                 .frame(maxWidth: .infinity, minHeight: Theme.controlHeight)
@@ -138,7 +149,7 @@ struct SettingsView: View {
                     }.buttonStyle(.plain)
                 }
             }
-            Picker("Page turn", selection: Binding(get: { prefs.pageTurn }, set: { prefs.turn = $0; prefs.save() })) {
+            Picker("Page turn", selection: Binding(get: { prefs.pageTurn }, set: { v in editPrefs { $0.turn = v } })) {
                 ForEach(ReaderPrefs.Turn.allCases, id: \.self) { Text($0.label).tag($0) }
             }.pickerStyle(.segmented)
             Text("Open a book and tap the Aa button for size, fonts, spacing, margins and more.").font(.caption).foregroundStyle(Theme.text3)

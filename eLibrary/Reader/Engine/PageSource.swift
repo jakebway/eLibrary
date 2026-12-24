@@ -98,6 +98,8 @@ struct PositionIndex {
     let positions: [Locator]
     let readingOrder: [ReadiumShared.Link]
     private let sectionByHref: [String: Int]
+    /// Each chapter's positions (indices into `positions`), so finding one doesn't walk the whole book on every page turn.
+    private let bySection: [Int: [Int]]
 
     init(publication: Publication, positions: [Locator]) {
         self.positions = positions
@@ -105,6 +107,7 @@ struct PositionIndex {
         var map: [String: Int] = [:]
         for (i, l) in readingOrder.enumerated() { map[Self.base(l.href)] = i }
         sectionByHref = map
+        bySection = Dictionary(grouping: positions.indices.filter { map[Self.base(positions[$0].href.string)] != nil }) { map[Self.base(positions[$0].href.string)]! }
     }
 
     static func base(_ href: String) -> String {
@@ -124,8 +127,8 @@ struct PositionIndex {
         guard section >= 0, section < readingOrder.count else { return nil }
         let link = readingOrder[section]
         var best: (index: Int, locator: Locator)?
-        for (i, p) in positions.enumerated() where section == self.section(ofHref: p.href.string) {
-            if (p.locations.progression ?? 0) <= progression + 0.0001 { best = (i, p) }
+        for i in bySection[section] ?? [] where (positions[i].locations.progression ?? 0) <= progression + 0.0001 {
+            best = (i, positions[i])
         }
         let total = best?.locator.locations.totalProgression
         return Locator(

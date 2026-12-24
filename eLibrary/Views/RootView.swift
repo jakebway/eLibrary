@@ -16,9 +16,6 @@ struct ReaderRequest: Identifiable { let book: LocalBook; var id: String { book.
 
 struct RootView: View {
     @EnvironmentObject var library: LibraryStore
-    @EnvironmentObject var downloads: Downloads
-    @ObservedObject private var browser = BrowserModel.shared
-    @State private var showDownloads = false
     @EnvironmentObject var fonts: FontStore
     @State private var tab: AppTab = .library
     /// Tabs opened so far. Each stays alive after its first visit, so switching back is instant and nothing is lost.
@@ -62,12 +59,8 @@ struct RootView: View {
                 }
                 // Downloads in progress show as a small pill on the leading side, on every tab.
                 .overlay(alignment: .bottomLeading) {
-                    if downloadCount > 0 && !chrome.menuHidden {
-                        downloadsPill.padding(.leading, 16).padding(.bottom, side ? 16 : 10)
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
-                    }
+                    DownloadsPill(hidden: chrome.menuHidden).padding(.leading, 16).padding(.bottom, side ? 16 : 10)
                 }
-                .animation(.snappy, value: downloadCount)
                 .environment(\.stripInset, cover ? strip : 0)
                 .environment(\.sideInset, inner ? 84 : 0)          // 12 in from the edge + 60 wide + 12 of air
                 .safeAreaInset(edge: .bottom, spacing: 0) { if !side && !chrome.menuHidden { bottomBar.transition(.move(edge: .bottom)) } }
@@ -102,9 +95,6 @@ struct RootView: View {
             .onChange(of: geo.safeAreaInsets.top) { _, v in topSeen = v }
         }
         .environmentObject(chrome)
-        .sheet(isPresented: $showDownloads) {
-            DownloadsSheet().environmentObject(downloads).presentationDetents([.medium, .large]).presentationBackground(Theme.bg)
-        }
         // Only a keyboard that is really on screen hides the menu (folding and unfolding can post stray notifications).
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
             let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue ?? .zero
@@ -124,35 +114,6 @@ struct RootView: View {
                     .statusBarHidden(true)
             }
         }
-    }
-
-    private var browserActive: [BrowserDownload] {
-        browser.downloads.filter { d in
-            switch d.state { case .queued, .downloading, .adding: return true; default: return false }
-        }
-    }
-    private var downloadCount: Int { downloads.active.count + browserActive.count }
-
-    private var downloadsPill: some View {
-        let progress = downloads.overallProgress
-        return Button { showDownloads = true } label: {
-            HStack(spacing: 8) {
-                ZStack {
-                    if let progress {
-                        Circle().stroke(Theme.accent.opacity(0.25), lineWidth: 3)
-                        Circle().trim(from: 0, to: max(0.03, progress)).stroke(Theme.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90))
-                    } else { ProgressView().tint(Theme.accent).scaleEffect(0.8) }
-                }
-                .frame(width: 18, height: 18)
-                Text(downloadCount == 1 ? "1 download" : "\(downloadCount) downloads")
-                    .font(.footnote.weight(.semibold)).foregroundStyle(.white).monospacedDigit()
-            }
-            .padding(.horizontal, 14).frame(height: 40)
-            .background(Color(white: 0.12).opacity(0.9), in: Capsule())
-            .glass(Capsule(), interactive: true)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(downloadCount) downloads in progress")
     }
 
     @ViewBuilder private func page(_ t: AppTab) -> some View {
@@ -245,6 +206,55 @@ struct RootView: View {
 }
 
 
+private extension BrowserDownload {
+    var isRunning: Bool { switch state { case .queued, .downloading, .adding: return true; default: return false } }
+}
+
+/// What's downloading, on every tab; tap it for the list. A view of its own, so progress (and the browser loading a page)
+/// redraws this pill and not the three tabs behind it.
+private struct DownloadsPill: View {
+    @EnvironmentObject var downloads: Downloads
+    @ObservedObject private var browser = BrowserModel.shared
+    let hidden: Bool
+    @State private var showList = false
+
+    init(hidden: Bool) { self.hidden = hidden }
+
+    private var count: Int { downloads.active.count + browser.downloads.filter(\.isRunning).count }
+
+    var body: some View {
+        ZStack {
+            if count > 0 && !hidden { pill.transition(.move(edge: .bottom).combined(with: .opacity)) }
+        }
+        .animation(.snappy, value: count)
+        .sheet(isPresented: $showList) {
+            DownloadsSheet().environmentObject(downloads).presentationDetents([.medium, .large]).presentationBackground(Theme.bg)
+        }
+    }
+
+    private var pill: some View {
+        let progress = downloads.overallProgress
+        return Button { showList = true } label: {
+            HStack(spacing: 8) {
+                ZStack {
+                    if let progress {
+                        Circle().stroke(Theme.accent.opacity(0.25), lineWidth: 3)
+                        Circle().trim(from: 0, to: max(0.03, progress)).stroke(Theme.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90))
+                    } else { ProgressView().tint(Theme.accent).scaleEffect(0.8) }
+                }
+                .frame(width: 18, height: 18)
+                Text(count == 1 ? "1 download" : "\(count) downloads")
+                    .font(.footnote.weight(.semibold)).foregroundStyle(.white).monospacedDigit()
+            }
+            .padding(.horizontal, 14).frame(height: 40)
+            .background(Color(white: 0.12).opacity(0.9), in: Capsule())
+            .glass(Capsule(), interactive: true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(count) downloads in progress")
+    }
+}
+
 /// Everything downloading right now: Z-Library books and files from the browser, each with its progress.
 struct DownloadsSheet: View {
     @EnvironmentObject var downloads: Downloads
@@ -266,20 +276,16 @@ struct DownloadsSheet: View {
                             downloads.cancel(b)
                         }
                     }
-                    ForEach(browser.downloads.filter(isRunning)) { d in
+                    ForEach(browser.downloads.filter(\.isRunning)) { d in
                         row(title: d.name, detail: "From the browser", progress: d.progress > 0 ? d.progress : nil, cancel: nil)
                     }
-                    if downloads.active.isEmpty && !browser.downloads.contains(where: isRunning) {
+                    if downloads.active.isEmpty && !browser.downloads.contains(where: \.isRunning) {
                         EmptyState(icon: "checkmark.circle", title: "All done", message: "Finished downloads are on your shelf.").padding(.top, 30)
                     }
                 }
                 .padding(.horizontal, 20)
             }
         }
-    }
-
-    private func isRunning(_ d: BrowserDownload) -> Bool {
-        switch d.state { case .queued, .downloading, .adding: return true; default: return false }
     }
 
     private func detail(_ s: DownloadState?) -> String {

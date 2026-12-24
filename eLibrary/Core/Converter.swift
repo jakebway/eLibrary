@@ -40,10 +40,14 @@ enum Converter {
         let out = FileManager.default.temporaryDirectory.appendingPathComponent("convert-\(UUID().uuidString).\(dst)")
         switch (src, dst) {
         case ("epub", "txt"):
-            let book = try await Task.detached { try EPUBBook(file) }.value
-            try book.plainText().write(to: out, atomically: true, encoding: .utf8)
+            try await Task.detached {
+                let book = try EPUBBook(file)
+                defer { book.discard() }
+                try book.plainText().write(to: out, atomically: true, encoding: .utf8)
+            }.value
         case ("epub", "pdf"):
             let book = try await Task.detached { try EPUBBook(file) }.value
+            defer { book.discard() }
             try await PDFPrinter.print(files: book.spineFiles, readAccess: book.root, to: out)
         case ("pdf", "txt"):
             try await Task.detached { try PDFText.text(file).write(to: out, atomically: true, encoding: .utf8) }.value
@@ -59,21 +63,18 @@ enum Converter {
                 try EPUBWriter.write(title: title, author: author, chapters: TextFile.chapters(text), to: out)
             }.value
         case ("txt", "pdf"):
-            let text = try TextFile.read(file)
-            try await PDFPrinter.print(html: [TextFile.chapters(text).map(\.body).joined()], to: out)
+            let html = try await Task.detached { try TextFile.chapters(TextFile.read(file)).map(\.html).joined() }.value
+            try await PDFPrinter.print(html: [html], to: out)
         case ("fb2", "epub"), ("fb2", "txt"), ("fb2", "pdf"):
             let fb = try await Task.detached { try FB2Book(file) }.value
             if dst == "epub" {
                 try await Task.detached { try EPUBWriter.write(title: fb.title ?? title, author: fb.author ?? author, chapters: fb.chapters, images: fb.images, cover: fb.cover, to: out) }.value
             } else if dst == "txt" {
-                let parts = fb.chapters.map { ch -> String in
-                    let head = ch.title.map { "<h2>" + XML.escape($0) + "</h2>" } ?? ""
-                    return HTMLText.plain(head + ch.body)
-                }
+                let parts = fb.chapters.map { HTMLText.plain($0.html) }
                 try parts.joined(separator: "\n\n\n").write(to: out, atomically: true, encoding: .utf8)
             } else {
                 // Pictures go inline as data, since the printed HTML has no folder to point at.
-                var html = fb.chapters.map { ch -> String in (ch.title.map { "<h2>" + XML.escape($0) + "</h2>" } ?? "") + ch.body }
+                var html = fb.chapters.map(\.html)
                 for img in fb.images {
                     let uri = "data:\(img.type);base64,\(img.data.base64EncodedString())"
                     html = html.map { $0.replacingOccurrences(of: "src=\"images/\(XML.escape(img.name))\"", with: "src=\"\(uri)\"") }
@@ -122,6 +123,9 @@ struct EPUBBook {
         if spineFiles.isEmpty { throw Converter.Failure.empty }
     }
 
+    /// Deletes the unpacked files.
+    func discard() { try? FileManager.default.removeItem(at: root) }
+
     func plainText() -> String {
         spineFiles.compactMap { try? String(contentsOf: $0, encoding: .utf8) }
             .map { html -> String in
@@ -134,7 +138,12 @@ struct EPUBBook {
 
 // MARK: - EPUB writing
 
-struct Chapter { var title: String?; var body: String }   // body is XHTML
+struct Chapter {
+    var title: String?
+    var body: String        // XHTML
+    /// The heading and the text together.
+    var html: String { (title.map { "<h2>\(XML.escape($0))</h2>\n" } ?? "") + body }
+}
 
 enum EPUBWriter {
     static func write(title: String, author: String, chapters: [Chapter], images: [(name: String, type: String, data: Data)] = [],
@@ -152,13 +161,12 @@ enum EPUBWriter {
         var items = "", spine = "", nav = ""
         for (i, ch) in chapters.enumerated() {
             let name = String(format: "ch%04d.xhtml", i + 1)
-            let heading = ch.title.map { "<h2>\(XML.escape($0))</h2>\n" } ?? ""
             let page = """
             <?xml version="1.0" encoding="UTF-8"?>
             <!DOCTYPE html>
             <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><meta charset="UTF-8"/><title>\(XML.escape(ch.title ?? title))</title>
             <link rel="stylesheet" type="text/css" href="style.css"/></head><body>
-            \(heading)\(ch.body)
+            \(ch.html)
             </body></html>
             """
             try zip.add("OEBPS/\(name)", data: Data(page.utf8))
@@ -273,7 +281,7 @@ enum ComicConvert {
         for i in 0..<src.pageCount {
             try autoreleasepool {
                 if !isPDF, let d = try? src.pageData(at: i) {
-                    try zip.add(String(format: "%05d.%@", i + 1, ext(d)), data: d)
+                    try zip.add(String(format: "%05d.%@", i + 1, ArchiveNames.pageExtension(d)), data: d)
                 } else if let cg = src.pageImage(at: i, maxPixel: 2400), let jpg = UIImage(cgImage: cg).jpegData(compressionQuality: 0.85) {
                     try zip.add(String(format: "%05d.jpg", i + 1), data: jpg)
                 }
@@ -297,15 +305,6 @@ enum ComicConvert {
             }
         }
     }
-
-    private static func ext(_ d: Data) -> String {
-        let b = [UInt8](d.prefix(12))
-        if b.starts(with: [0x89, 0x50]) { return "png" }
-        if b.starts(with: [0x47, 0x49]) { return "gif" }
-        if b.count >= 12, b[8] == 0x57, b[9] == 0x45 { return "webp" }
-        if b.count >= 12, b[4] == 0x66, b[5] == 0x74, b[6] == 0x79, b[7] == 0x70 { return "heic" }
-        return "jpg"
-    }
 }
 
 // MARK: - Plain text
@@ -313,9 +312,14 @@ enum ComicConvert {
 enum TextFile {
     static func read(_ url: URL) throws -> String {
         let data = try Data(contentsOf: url)
-        for enc in [String.Encoding.utf8, .utf16, .windowsCP1251, .windowsCP1252, .isoLatin1] {
-            if let s = String(data: data, encoding: enc) { return s }
-        }
+        if let s = String(data: data, encoding: .utf8) { return s }
+        // UTF-16 only when it says so: nearly any file "decodes" as UTF-16, into nonsense.
+        if data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF]), let s = String(data: data, encoding: .utf16) { return s }
+        // An older encoding: let the system work out which from the text itself.
+        var guess: NSString?
+        let enc = NSString.stringEncoding(for: data, encodingOptions: [.allowLossyKey: false], convertedString: &guess, usedLossyConversion: nil)
+        if enc != 0, let guess { return guess as String }
+        if let s = String(data: data, encoding: .windowsCP1252) ?? String(data: data, encoding: .isoLatin1) { return s }
         throw Converter.Failure.empty
     }
 
@@ -483,10 +487,14 @@ enum PDFPrinter {
 
     private final class LoadWaiter: NSObject, WKNavigationDelegate {
         private var cont: CheckedContinuation<Void, Never>?
+        private var turn = 0
         func wait() async {
+            turn += 1
+            let mine = turn
             await withCheckedContinuation { c in
                 cont = c
-                DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in self?.done() }   // never hang on a broken page
+                // Never hang on a broken page. (Only this page: a timer left from an earlier one used to cut a later one short.)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in if self?.turn == mine { self?.done() } }
             }
         }
         private func done() { cont?.resume(); cont = nil }

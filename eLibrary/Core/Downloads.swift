@@ -81,7 +81,7 @@ final class Downloads: ObservableObject {
         books[b.id] = b
         states[b.id] = .preparing
         tasks[b.id] = Task {
-            defer { tasks[b.id] = nil; if states[b.id] == nil { books[b.id] = nil } }
+            defer { if !Task.isCancelled { tasks[b.id] = nil; if states[b.id] == nil { books[b.id] = nil } } }     // cancelled: the slot may belong to a new download
             do {
                 var (file, ext) = try await fetch(b)
                 var meta = b
@@ -97,9 +97,8 @@ final class Downloads: ObservableObject {
                 states[b.id] = nil
                 await account.refreshQuota()
                 onDone?(local)
-            } catch is CancellationError {
-                states[b.id] = nil
             } catch {
+                if Task.isCancelled { return }          // `cancel` has already cleared it
                 states[b.id] = .failed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
             }
         }
@@ -116,7 +115,10 @@ final class Downloads: ObservableObject {
                 req.setValue(ZAPI.userAgent, forHTTPHeaderField: "User-Agent")
                 if link.scheme == "https", let c = api.cookie { req.setValue(c, forHTTPHeaderField: "Cookie") }
                 let (file, http) = try await FileFetcher().fetch(req) { p in
-                    Task { @MainActor in self.states[b.id] = .downloading(p) }
+                    Task { @MainActor in
+                        // A late report must not bring back a download that was cancelled or has moved on.
+                        switch self.states[b.id] { case .preparing?, .downloading?: self.states[b.id] = .downloading(p); default: break }
+                    }
                 }
                 let type = (http.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
                 let size = (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int) ?? 0

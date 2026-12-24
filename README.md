@@ -35,7 +35,7 @@ It is not KOReader and does not contain any KOReader code. It is built in SwiftU
   - Tap the edges to turn, tap the middle for menus, pinch to change text size, swipe the left edge for brightness
   - Highlights and notes: press and hold, drag, then Highlight or Note; four colours, a Notes list, and Share all
   - Bookmarks, search inside the book (jumps to the exact match and marks it), and Look Up for any word
-  - Folding or unfolding keeps the same first word on the page
+  - Folding, unfolding or turning the phone keeps the same first word on the page, and the words glide to their new places
   - Time left in the chapter or book, learned from your own reading speed (tap the readout to switch, like Kindle)
   - Kindle-style format sheet: fonts, size, spacing, margins, themes (OLED, Slate, Sepia, Paper)
   - Scrubber with a page preview, and a "Back to page" button after following a footnote

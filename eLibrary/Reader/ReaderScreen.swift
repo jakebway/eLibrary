@@ -347,7 +347,7 @@ struct ReaderIndexSheet: View {
                         HStack(spacing: 12) {
                             Image(systemName: "bookmark.fill").foregroundStyle(Theme.accent)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Page \(b.page)").font(.body.weight(.semibold)).foregroundStyle(.white)
+                                Text("Page \(model.page(of: b))").font(.body.weight(.semibold)).foregroundStyle(.white)
                                 if !b.chapter.isEmpty { Text(b.chapter).font(.footnote).foregroundStyle(Theme.text2).lineLimit(1) }
                             }
                             Spacer(minLength: 0)
