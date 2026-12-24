@@ -85,24 +85,24 @@ struct PageMorph {
         /// Turns the background see-through: every pixel becomes the least opaque colour that gives the same picture back
         /// when it is laid over that background.
         func dropBackground() {
-            let b = (Int(pixels[0]), Int(pixels[1]), Int(pixels[2]))
-            func cover(_ v: Int, _ back: Int) -> Int {
+            let b0 = Int(pixels[0]), b1 = Int(pixels[1]), b2 = Int(pixels[2])
+            @inline(__always) func cover(_ v: Int, _ back: Int) -> Int {
                 let d = v - back
                 return d == 0 ? 0 : d > 0 ? (d * 255 + 254 - back) / (255 - back) : (-d * 255 + back - 1) / back
             }
-            var p = pixels
-            for _ in 0..<(width * height) {
-                let r = Int(p[0]), g = Int(p[1]), l = Int(p[2])
-                if r == b.0, g == b.1, l == b.2 {
-                    p[0] = 0; p[1] = 0; p[2] = 0; p[3] = 0
-                } else {
-                    let a = min(255, max(cover(r, b.0), cover(g, b.1), cover(l, b.2)))
-                    p[0] = UInt8(min(a, max(0, r - b.0 * (255 - a) / 255)))
-                    p[1] = UInt8(min(a, max(0, g - b.1 * (255 - a) / 255)))
-                    p[2] = UInt8(min(a, max(0, l - b.2 * (255 - a) / 255)))
+            let count = width * height
+            pixels.withMemoryRebound(to: UInt32.self, capacity: count) { whole in
+                let empty = whole[0]                 // most of a page is background: one comparison each
+                for i in 0..<count {
+                    if whole[i] == empty { whole[i] = 0; continue }
+                    let p = pixels + i * 4
+                    let r = Int(p[0]), g = Int(p[1]), l = Int(p[2])
+                    let a = min(255, max(cover(r, b0), max(cover(g, b1), cover(l, b2))))
+                    p[0] = UInt8(min(a, max(0, r - b0 * (255 - a) / 255)))
+                    p[1] = UInt8(min(a, max(0, g - b1 * (255 - a) / 255)))
+                    p[2] = UInt8(min(a, max(0, l - b2 * (255 - a) / 255)))
                     p[3] = UInt8(a)
                 }
-                p += 4
             }
         }
 

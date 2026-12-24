@@ -214,6 +214,7 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
             // The old page stays on screen until the new one is drawn.
             let image = await source.render(start)
             guard !Task.isCancelled else { return }
+            let drawn = CACurrentMediaTime()
             var morph: PageMorph?
             if let old = morphStart, let image, !old.words.isEmpty, !UIAccessibility.isReduceMotionEnabled {
                 let words = await source.wordBoxes(on: start)
@@ -230,8 +231,8 @@ final class PagedReaderViewController: ReaderSurfaceViewController, UIPageViewCo
             layoutTask = nil
             if Self.logsTiming {
                 let now = CACurrentMediaTime()
-                NSLog("RELAYOUT layout=%d draw=%d total=%d gliding=%d", Int((laidOut - began) * 1000), Int((now - laidOut) * 1000),
-                      Int((now - began) * 1000), morph?.moves.count ?? -1)
+                NSLog("RELAYOUT layout=%d draw=%d cut=%d total=%d gliding=%d", Int((laidOut - began) * 1000), Int((drawn - laidOut) * 1000),
+                      Int((now - drawn) * 1000), Int((now - began) * 1000), morph?.moves.count ?? -1)
             }
             if let morph, let still = cover { play(morph, over: still) } else { thaw() }
         }

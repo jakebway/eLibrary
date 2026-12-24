@@ -120,22 +120,7 @@ final class ReaderUITests: XCTestCase {
         XCTAssertTrue(count.exists, "the highlight didn't reach the Notes tab")
     }
 
-    /// Turns the phone sideways and back, photographing the screen as fast as it can all through the turn.
-    func testRotate() {
-        openBook()
-        at(0.93, 0.5).tap(); settle(1.5)
-        shot("rot-00-portrait")
-        XCUIDevice.shared.orientation = .landscapeLeft
-        for i in 1...14 { shot(String(format: "rot-a%02d", i)) }
-        settle(1.5)
-        shot("rot-10-landscape")
-        XCUIDevice.shared.orientation = .portrait
-        for i in 1...14 { shot(String(format: "rot-b%02d", i)) }
-        settle(1.5)
-        shot("rot-20-portrait-again")
-    }
-
-    /// Makes the text bigger and photographs the page as fast as it can while the words glide to their new places.
+    /// Makes the text bigger and smaller; the time each new layout takes is logged (`-relayoutTiming`). The simulator can't turn the phone, but this runs the same code.
     func testMorph() {
         app.terminate()
         app = XCUIApplication()
@@ -238,7 +223,7 @@ final class ReaderUITests: XCTestCase {
         let scroll = app.buttons["Scroll"]
         if scroll.waitForExistence(timeout: 3) { scroll.tap() } else { XCTFail("no Scroll option") }
         settle(1)
-        app.buttons["Done"].tap(); settle(5)
+        at(0.115, 0.44).tap(); settle(5)              // the sheet's close button
         shot("11-scroll-mode")
         at(0.5, 0.8).press(forDuration: 0.05, thenDragTo: at(0.5, 0.3)); settle(1.5)
         shot("12-scrolled")
@@ -250,7 +235,7 @@ final class ReaderUITests: XCTestCase {
         openBook()
         at(0.5, 0.5).tap(); settle(1)               // hide menus
         let before = shot("20-footnote-page")
-        at(0.767, 0.843).tap(); settle(10)           // the [1] marker on page 1
+        at(0.767, 0.896).tap(); settle(10)           // the [1] marker on page 1
         let after = shot("21-after-footnote-tap")
         XCTAssertGreaterThan(diff(before, after), 0.02, "tapping the footnote should jump to its note")
         // The menus should show a way back.
