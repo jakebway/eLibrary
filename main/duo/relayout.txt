@@ -1,9 +1,0 @@
-RELAYOUT layout=13 draw=5710 cut=36 total=5760 gliding=-1
-RELAYOUT layout=325 draw=74 cut=59 total=459 gliding=113
-RELAYOUT layout=132 draw=73 cut=29 total=235 gliding=186
-RELAYOUT layout=156 draw=194 cut=27 total=378 gliding=104
-RELAYOUT layout=115 draw=73 cut=26 total=214 gliding=110
-RELAYOUT layout=110 draw=184 cut=37 total=332 gliding=110
-RELAYOUT layout=157 draw=197 cut=26 total=381 gliding=104
-RELAYOUT layout=95 draw=71 cut=32 total=199 gliding=186
-RELAYOUT layout=99 draw=73 cut=28 total=200 gliding=113

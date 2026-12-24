@@ -1,5 +1,0 @@
-Query chain:
- →Find: Target Application 'com.jakebway.elibrary'
-  ↪︎Find: Descendants matching type Any
-    ↪︎Find: Elements matching predicate 'label CONTAINS[c] "Back to page"'
-      ↪︎Find: First Match
