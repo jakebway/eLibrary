@@ -235,7 +235,7 @@ final class ReaderUITests: XCTestCase {
         openBook()
         at(0.5, 0.5).tap(); settle(1)               // hide menus
         let before = shot("20-footnote-page")
-        at(0.767, 0.896).tap(); settle(10)           // the [1] marker on page 1
+        at(0.767, 0.896).tap(); settle(4)            // the [1] marker on page 1 ("Back to page" shows for 12 seconds)
         let after = shot("21-after-footnote-tap")
         XCTAssertGreaterThan(diff(before, after), 0.02, "tapping the footnote should jump to its note")
         // The menus should show a way back.
