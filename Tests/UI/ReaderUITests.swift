@@ -122,6 +122,9 @@ final class ReaderUITests: XCTestCase {
 
     /// The server list is read from the plugin's repository when the app opens; Settings says how long it is and how fresh.
     func testServerList() {
+        app.terminate()
+        app.launchArguments += ["-freshServerList"]
+        app.launch()
         settle(25)
         app.buttons.matching(NSPredicate(format: "label == 'Settings'")).firstMatch.tap()
         settle(2)

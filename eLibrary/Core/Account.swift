@@ -94,7 +94,7 @@ final class Account: ObservableObject {
 
     /// Opening the app or coming back to it: keep up with the plugin's server lists.
     func refreshServerList() async {
-        await api.refreshServers()
+        await api.refreshServers(force: ProcessInfo.processInfo.arguments.contains("-freshServerList"))      // UI test: always download
         noteServerList()
     }
 
