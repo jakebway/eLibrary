@@ -14,7 +14,7 @@ SwiftUI app, iOS 17+ (Liquid Glass on iOS 26+ with a material fallback). No Mac 
 | `Reader/Engine/` | Our own page engine (below) |
 | `Comics/` | The comic reader from PanelSnap: panel detection, Panel Zoom, vertical scroll, Space Saver (below) |
 | `Browser/` | The ad-free browser from PanelSnap (compass button on Discover; home is GetComics) |
-| `Resources/` | Assets and `domains.json` (the Z-Library mirror list) |
+| `Resources/` | Assets and `servers.json` (the zlibrary plugin's server lists; refreshed by every build) |
 
 ## Core classes, one line each
 
@@ -22,6 +22,7 @@ SwiftUI app, iOS 17+ (Liquid Glass on iOS 26+ with a material fallback). No Mac 
 - `ZAPI` : the Z-Library app API client (mirror failover, login, search, download links). Only `Account`, `Downloads`, `DiscoverStore` and a few views call it.
 - `LibraryStore` : the books on the shelf, covers, progress, and where files are stored (default folder or a user-picked one).
 - `LibraryStore` keeps the place, highlights and bookmarks of books whose file disappears (`missing.json`) and gives them back if the file returns.
+- `ServerList` : the plugin's two server lists (its built-in `SEED_URLS` and `assets/domains.json`), read straight from its repository when older than 6 hours. Servers the plugin drops are dropped here, and the app moves off one in use. Never add third-party proxies as a source: the list decides who is sent the password.
 - `Downloads` : Z-Library downloads into the library (optionally converted first; a network failure fails over to another server and retries once).
 - `Converter` : on-device format conversion (EPUB→PDF/TXT, PDF→EPUB/CBZ/TXT, TXT→EPUB/PDF, FB2→EPUB/PDF/TXT, comics→CBZ/PDF). Picked from the Format chip on a book's page.
 - `Readest` : Readest cloud sign-in, library listing and downloads (a second source of books).

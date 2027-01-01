@@ -70,6 +70,9 @@ final class Account: ObservableObject {
     // The plugin's way (see ZAPI): the saved server is used until a request finds it dead, then discovery picks the
     // first that answers. This button is its "Auto-discover base URL": test every server, pick one of the fastest five.
 
+    /// How many servers are known, and when the plugin's lists were last read.
+    @Published private(set) var serverList: (count: Int, updated: Date) = (0, .distantPast)
+
     func findFastestServer() async {
         guard !testing else { return }
         testing = true; serverResults = []; testTotal = 0; testNote = nil
@@ -78,6 +81,7 @@ final class Account: ObservableObject {
             self?.serverResults = results; self?.testTotal = total
         }
         serverResults = r.results
+        noteServerList()
         if let chosen = r.chosen {
             customServer = ""
             host = chosen
@@ -88,10 +92,19 @@ final class Account: ObservableObject {
 
     private var lastVerify = Date.distantPast
 
+    /// Opening the app or coming back to it: keep up with the plugin's server lists.
+    func refreshServerList() async {
+        await api.refreshServers()
+        noteServerList()
+    }
+
+    private func noteServerList() { serverList = (api.serverCount, api.serversUpdated) }
+
     /// App launch: pick the fastest server, quietly (a server you chose yourself is left alone).
     func pickOnLaunch() async {
         guard customServer.isEmpty, !testing else { return }
         if let h = await api.pickFastest() { host = h }
+        noteServerList()
         lastVerify = Date()
     }
 

@@ -120,6 +120,18 @@ final class ReaderUITests: XCTestCase {
         XCTAssertTrue(count.exists, "the highlight didn't reach the Notes tab")
     }
 
+    /// The server list is read from the plugin's repository when the app opens; Settings says how long it is and how fresh.
+    func testServerList() {
+        settle(25)
+        app.buttons.matching(NSPredicate(format: "label == 'Settings'")).firstMatch.tap()
+        settle(2)
+        let line = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'servers, updated'")).firstMatch
+        for _ in 0..<8 where !(line.exists && line.isHittable) { app.swipeUp(); settle(1) }
+        print("PAGETEST servers: \(line.exists ? line.label : "missing")")
+        shot("30-server-list")
+        XCTAssertTrue(line.exists, "no server list line in Settings")
+    }
+
     /// Makes the text bigger and smaller; the time each new layout takes is logged (`-relayoutTiming`). The simulator can't turn the phone, but this runs the same code.
     func testMorph() {
         app.terminate()

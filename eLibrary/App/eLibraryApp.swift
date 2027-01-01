@@ -25,6 +25,7 @@ struct eLibraryApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         Task { await library.rescan() }
+                        Task { await account.refreshServerList() }
                     } else if phase == .background {
                         library.flush()          // progress is never lost if iOS closes the app while it's away
                     }

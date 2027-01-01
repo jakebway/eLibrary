@@ -35,6 +35,8 @@ report() {
   } >> "$SUMMARY"
 }
 
+python3 Scripts/update-servers.py || true      # the plugin's current server lists
+
 echo "::group::xcodebuild"
 build project.yml "$LOG"
 STATUS=$?

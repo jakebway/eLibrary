@@ -245,6 +245,9 @@ struct SettingsView: View {
     private var serverCard: some View {
         card("Server") {
             row("Current", account.customServer.isEmpty ? account.host : "\(account.host) (yours)")
+            if account.serverList.count > 0 {
+                row("Server list", "\(account.serverList.count) servers, updated \(account.serverList.updated.formatted(.relative(presentation: .named)))")
+            }
 
             Button { Task { await account.findFastestServer() } } label: {
                 HStack(spacing: 10) {

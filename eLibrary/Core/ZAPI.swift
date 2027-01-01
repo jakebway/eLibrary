@@ -79,12 +79,6 @@ final class ZAPI {
 
     struct Resp { let data: Data; let status: Int; let url: URL; let headers: [AnyHashable: Any] }
 
-    /// The plugin's own list (Config.SEED_URLS, "extracted from the Android app"), in its order. z-lib.fo, the first,
-    /// is the server used until discovery has found another.
-    static let seeds = [
-        "z-lib.fo", "library-oceania.sk", "library-latin.sk", "z-lib.fm", "library-asia.sk", "lib-africa.sk",
-        "z-library.do", "z-lib.gd", "1lib.sk", "z-lib.gl", "z-library.rs", "z-lib.do", "z-lib.gs",
-    ]
     let pageSize = 30
     static let userAgent = "eLibrary/1.0 (iPhone; +https://github.com/jakebway/elibrary)"
     /// Since 2026-11-23 the app API refuses a search unless the request has a non-empty `source` header. Like the plugin
@@ -125,7 +119,8 @@ final class ZAPI {
     // * Anything else (429, 5xx, a refusal) is an error for that request only. The server stays.
     // * A server that moves (a redirect to another host) is followed for 10 minutes, like the plugin's real-url cache.
     // * A server that showed a browser check is skipped for 14 days.
-    // * The downloaded list is refreshed from the plugin's CDN when it is more than 48 hours old.
+    // * Both of the plugin's lists are kept up to date (`ServerList`): checked on opening the app when older than 6 hours.
+    //   A server the plugin has dropped is dropped here too, even if it is the one in use.
     // * Settings' button probes every server and picks at random from the fastest five.
 
     private static let hostKey = "zlib.host"
@@ -139,8 +134,8 @@ final class ZAPI {
     /// The configured server: your own address, else the saved one, else the first seed.
     var configured: URL {
         if let c = Self.customOrigin { return c }
-        let h = UserDefaults.standard.string(forKey: Self.hostKey) ?? Self.seeds[0]
-        return URL(string: "https://\(h)") ?? URL(string: "https://\(Self.seeds[0])")!
+        let h = UserDefaults.standard.string(forKey: Self.hostKey) ?? firstServer
+        return URL(string: "https://\(h)") ?? URL(string: "https://z-lib.fo")!
     }
 
     /// Where a server moved to (a redirect to another host), used for 10 minutes. The plugin's "api_real_url".
@@ -216,53 +211,66 @@ final class ZAPI {
         return Date().timeIntervalSince1970 - t < Self.blockedFor
     }
 
-    // The downloaded server list (the plugin's "_domains_cache"), refreshed when older than 48 hours.
-    private static let domainsKey = "zlib.domains", domainsAtKey = "zlib.domainsAt"
+    // MARK: The plugin's server lists
 
-    private var dynamicDomains: [String] {
-        if let d = domainsInMemory { return d }
-        let d = loadDomains()
-        domainsInMemory = d
-        return d
-    }
-    private var domainsInMemory: [String]?
+    private static let listsKey = "zlib.lists"
+    private lazy var lists: ServerList = {
+        let saved = UserDefaults.standard.data(forKey: Self.listsKey).flatMap { try? JSONDecoder().decode(ServerList.self, from: $0) }
+        // Right after installing a build, its own copy can be the newer one.
+        if let saved, saved.updated >= ServerList.bundled.updated { return saved }
+        return ServerList.bundled
+    }()
+    /// Servers named by Z-Library itself while the plugin's lists couldn't be reached. Not saved.
+    private var extraHosts: [String] = []
+    private var refreshing: Task<Void, Never>?
+    private var lastTry = Date.distantPast
 
-    private func loadDomains() -> [String] {
-        if let saved = UserDefaults.standard.stringArray(forKey: Self.domainsKey), !saved.isEmpty { return saved }
-        // Until the first download: the copy of the plugin's assets/domains.json that ships with the app.
-        guard let url = Bundle.main.url(forResource: "domains", withExtension: "json"),
-              let data = try? Data(contentsOf: url) else { return [] }
-        return Self.domains(from: data) ?? []
-    }
+    private var firstServer: String { lists.seeds.first ?? "z-lib.fo" }
 
-    private static func domains(from data: Data) -> [String]? {
-        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let list = obj["domains"] as? [[String: Any]] else { return nil }
-        let hosts = list.compactMap { $0["domain"] as? String }.filter { !$0.hasSuffix(".onion") }
-        return hosts.isEmpty ? nil : hosts
-    }
+    /// For Settings: how many servers there are to choose from, and when the plugin's lists were last read.
+    var serverCount: Int { lists.all.union(extraHosts).count }
+    var serversUpdated: Date { Date(timeIntervalSince1970: lists.updated) }
 
-    /// Api.fetchDynamicDomains: the plugin's CDNs first (they stay reachable when Z-Library isn't), then the
-    /// operator's own list from the current server. Up to three tries, each on the next source.
-    private func refreshDomainsIfStale() async {
-        if let t = UserDefaults.standard.object(forKey: Self.domainsAtKey) as? Date, Date().timeIntervalSince(t) < 48 * 3600 { return }
-        var sources = [
-            "https://fastly.jsdelivr.net/gh/ZlibraryKO/zlibrary.koplugin@main/assets/domains.json",
-            "https://cdn.jsdelivr.net/gh/ZlibraryKO/zlibrary.koplugin@main/assets/domains.json",
-            "https://raw.githubusercontent.com/ZlibraryKO/zlibrary.koplugin/main/assets/domains.json",
-        ]
-        if let b = base { sources.append(b.absoluteString + "/eapi/info/domains/singlelogin") }
-        for src in sources.prefix(3) + sources.suffix(1) {
-            guard let url = URL(string: src) else { continue }
-            var req = URLRequest(url: url, timeoutInterval: 10)
-            Self.applyHeaders(&req)
-            guard let (data, resp) = try? await URLSession.shared.data(for: req), (resp as? HTTPURLResponse)?.statusCode == 200,
-                  let hosts = Self.domains(from: data) else { continue }
-            UserDefaults.standard.set(hosts, forKey: Self.domainsKey)
-            domainsInMemory = hosts
-            UserDefaults.standard.set(Date(), forKey: Self.domainsAtKey)
+    /// Reads the plugin's lists again when they are older than 6 hours (or right away with `force`). After a failure it
+    /// waits 10 minutes before the next try, so a dead network isn't asked again and again.
+    func refreshServers(force: Bool = false) async {
+        if let refreshing { return await refreshing.value }
+        guard force || (Date().timeIntervalSince(serversUpdated) > 6 * 3600 && Date().timeIntervalSince(lastTry) > 600) else {
+            dropRemovedServers()
             return
         }
+        lastTry = Date()
+        let task = Task { [self] in
+            if let new = await ServerList.fetch(keeping: lists.seeds) {
+                lists = new
+                extraHosts = []
+            } else if let b = base {
+                extraHosts = await ServerList.fromServer(b)
+            }
+            dropRemovedServers()
+        }
+        refreshing = task
+        await task.value
+        refreshing = nil
+    }
+
+    /// Forgets servers that were on the plugin's lists and no longer are. If one of them is in use, another is found.
+    private func dropRemovedServers() {
+        let store = UserDefaults.standard
+        let before = store.data(forKey: Self.listsKey).flatMap { try? JSONDecoder().decode(ServerList.self, from: $0) }
+        guard before?.updated != lists.updated else { return }
+        // The list kept by builds before this one was called "zlib.domains".
+        let old = before?.all ?? Set(store.stringArray(forKey: "zlib.domains") ?? [])
+        if let d = try? JSONEncoder().encode(lists) { store.set(d, forKey: Self.listsKey) }
+        store.removeObject(forKey: "zlib.domains")
+        store.removeObject(forKey: "zlib.domainsAt")
+        let gone = old.subtracting(lists.all)
+        guard !gone.isEmpty else { return }
+        for h in gone { stats[h] = nil }
+        saveStatsSoon()
+        guard Self.customOrigin == nil, let h = store.string(forKey: Self.hostKey), gone.contains(h.lowercased()) else { return }
+        pin(host: firstServer)
+        Task { await pickFastest() }
     }
 
     // MARK: Server scores
@@ -316,7 +324,8 @@ final class ZAPI {
 
     /// Known-good servers, best first (for the website search and failover).
     func preferredHosts(limit: Int) -> [String] {
-        stats.keys.filter { !isBlocked($0) && (decayed(stats[$0]!) < 1) }
+        let known = lists.all.union(extraHosts)             // not one the plugin has dropped since
+        return stats.keys.filter { known.contains($0) && !isBlocked($0) && (decayed(stats[$0]!) < 1) }
             .sorted { (score($0) ?? .infinity) < (score($1) ?? .infinity) }
             .prefix(limit).map { $0 }
     }
@@ -327,7 +336,7 @@ final class ZAPI {
         var seen = Set<String>()
         if !includingCurrent, let h = configured.host { seen.insert(h) }
         var out: [String] = [], blocked: [String] = []
-        for group in [Self.seeds, dynamicDomains] {
+        for group in [lists.seeds, lists.domains + extraHosts] {
             var ok: [String] = [], bad: [String] = []
             for raw in group {
                 let h = raw.lowercased().trimmingCharacters(in: .whitespaces)
@@ -355,7 +364,7 @@ final class ZAPI {
             throw APIError.noServer
         }
         let task = Task<String?, Never> { [self] in
-            await refreshDomainsIfStale()
+            await refreshServers()
             let hosts = seedHosts()
             return await Self.race(hosts)
         }
@@ -373,7 +382,7 @@ final class ZAPI {
     @discardableResult
     func pickFastest(maxProbes: Int = 10) async -> String? {
         if Self.customOrigin != nil { return base?.host }
-        await refreshDomainsIfStale()
+        await refreshServers()
         var wanted: [String] = []
         if let h = base?.host { wanted.append(h) }
         wanted += preferredHosts(limit: 5)
@@ -439,7 +448,7 @@ final class ZAPI {
     /// Discovery.run, interactive (Settings): probes every server, three at a time, reporting as results come in, then
     /// picks at random from the fastest five (_pickFastestRandom), so repeated runs don't all land on one server.
     func discoverAll(onUpdate: @escaping ([ServerResult], Int) -> Void) async -> (results: [ServerResult], chosen: String?) {
-        await refreshDomainsIfStale()
+        await refreshServers(force: true)
         let hosts = seedHosts(includingCurrent: false)
         var results: [ServerResult] = []
         var next = 0
@@ -595,9 +604,17 @@ final class ZAPI {
         }
         if (301...308).contains(http.statusCode), let loc = http.value(forHTTPHeaderField: "Location"),
            let target = URL(string: loc, relativeTo: url)?.absoluteURL {
-            // A move to another host: follow it for 10 minutes (never down to plain http), and repeat once.
+            // A move to another host: follow it for 10 minutes (never down to plain http), and repeat once. First make sure
+            // it really is a Z-Library server, with a check that carries nothing of yours: a provider that blocks a server
+            // redirects it to a page of its own, which must not be sent your sign-in.
             if target.scheme == "https", let host = target.host, host != base.host, !retried,
                let moved = URL(string: "https://\(host)\(target.port.map { ":\($0)" } ?? "")") {
+                guard await Self.probe(host, hops: 3).ms != nil else {
+                    record(base.host ?? "", ms: nil)
+                    guard Self.customOrigin == nil else { throw APIError.noServer }
+                    try await failOver()
+                    return try await send(path, method: method, form: form, authed: authed, accept: accept, retried: true)
+                }
                 movedTo = (moved, Date().addingTimeInterval(600))
                 onBaseChange?(moved)
                 return try await send(path, method: method, form: form, authed: authed, accept: accept, retried: true)
@@ -646,7 +663,7 @@ final class ZAPI {
     /// True for any Z-Library server, so the browser knows when it is on the website.
     func isZLibraryHost(_ host: String?) -> Bool {
         guard let h = host?.lowercased() else { return false }
-        return h == base?.host || (Self.seeds + dynamicDomains).contains { h == $0 || h.hasSuffix("." + $0) }
+        return h == base?.host || (lists.seeds + lists.domains + extraHosts).contains { h == $0 || h.hasSuffix("." + $0) }
     }
 
     /// A book page on the website: /book/<id>/<hash>/<title>.html
@@ -718,6 +735,9 @@ final class ZAPI {
     // MARK: - Account
 
     func login(email: String, password: String) async throws {
+        // Check the server before the password leaves the phone: on a network that blocks Z-Library, its address can lead
+        // to someone else's server. (Your own address is taken at your word.)
+        if Self.customOrigin == nil, let h = base?.host, await Self.healthCheck(h).ms == nil { try await failOver() }
         var lastMessage: String?
         for attempt in 0..<2 {
             let origin = base?.absoluteString ?? ""
